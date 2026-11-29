@@ -10698,6 +10698,9 @@ function triggerBackyardChevron(car,from,to){
 
 function buildBackyardTrack(course) {
   const {frames,halfWidth:width,railInset}=course, stride=4;
+  const innerWidth=width-railInset;
+  const finishColumns=10, finishCell=2*innerWidth/finishColumns;
+  const finishRowSpan=finishCell/(stride*course.metresPerSegment);
   const launchers=new Map();
   for(const pad of BACKYARD_PADS){
     for(let i=pad.start;i<pad.start+BACKYARD_PAD_LENGTH;i+=stride)launchers.set(i,pad);
@@ -10708,7 +10711,7 @@ function buildBackyardTrack(course) {
     paint.strip(-width+.34,-width+.46,.019,'#ff9525');
     paint.strip(width-.46,width-.34,.019,'#ff9525');
     for(const side of [-1,1]){
-      addWorldRail(mesh,a,b,side,width-railInset,width,.24,-.25,
+      addWorldRail(mesh,a,b,side,innerWidth,width,.24,-.25,
         ['#ffa62c','#e05b0c','#da4c09','#f5871a']);
       if(i%16===0){
         const offset=side*(width+.24);
@@ -10716,9 +10719,13 @@ function buildBackyardTrack(course) {
       }
     }
     if(i===0||i+stride===course.length){
-      for(let cell=0;cell<10;cell++){
-        const left=(cell/5-1)*width;
-        paint.strip(left,left+width/5,.025,(cell+Number(i===0))%2===0?'#fff7de':'#282b37');
+      // Paint one row of squares on each side of the lap boundary.
+      const afterLine=i===0;
+      const start=afterLine?0:1-finishRowSpan, end=afterLine?finishRowSpan:1;
+      for(let cell=0;cell<finishColumns;cell++){
+        const left=-innerWidth+cell*finishCell;
+        const color=(cell+Number(afterLine))%2===0?'#fff7de':'#282b37';
+        paint.strip(left,left+finishCell,.025,color,start,end);
       }
       continue;
     }
