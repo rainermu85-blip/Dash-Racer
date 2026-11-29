@@ -10806,6 +10806,7 @@ function renderWorldCourse(course) {
 // Concrete River. All cross-sections, markings and contacts use metres in the
 // same local frame. Race progress still uses the game's usual segment length.
 const RIVER_WIDTH=10.8,RIVER_TOE=5.1,RIVER_STEP=1.49,RIVER_CAR_WIDTH=2.70;
+const RIVER_WATER_CONTACT_SCALE=Math.sqrt(.95);
 const RIVER_GATE=270,RIVER_ENTRY_CROSS=259,RIVER_JOIN=357,RIVER_FORK=2205,RIVER_EXIT_CROSS=2343,RIVER_HIGHWAY=2468;
 const RIVER_STREET_Y=6.1,RIVER_DECK_STRIDE=5;
 const RIVER_BRIDGES=[
@@ -10911,12 +10912,13 @@ function buildRiverHazards(course){
   ];
   for(const [index,x,w,l] of pools){
     const h=riverHazard(course,'water',index,x,w,l);
-    // Convex shoreline shared by water, reflections and the swept tyre footprint.
+    // The visible shoreline includes a small margin around the tyre contact area.
     h.outline=Array.from({length:24},(_,k)=>{
       const angle=(k+.19*Math.sin(k*1.83+index))*Math.PI/12;
       const radius=.93+.055*Math.cos(2*angle+index)+.027*Math.sin(3*angle+index*.2);
       return [Math.cos(angle)*w*radius+.14*Math.sin(angle),Math.sin(angle)*l*radius];
     });
+    h.contactOutline=h.outline.map(([x,z])=>[x*RIVER_WATER_CONTACT_SCALE,z*RIVER_WATER_CONTACT_SCALE]);
     buildRiverPuddle(course,h);
   }
   for(const [kind,index,x] of [['cart',405,1.35],['tyre',762,-3.25],['cart',879,-1.25],
@@ -10931,9 +10933,10 @@ function riverWaterEntry(h,from,to,carHalf){
   const x0=from.x*RIVER_WIDTH-h.x, z0=(from.z/SEGMENT_LENGTH-h.index)*RIVER_STEP;
   const dx=(to.x-from.x)*RIVER_WIDTH,dz=(to.z-from.z)/SEGMENT_LENGTH*RIVER_STEP;
   let enter=0,exit=1;
-  // Clip the movement against each shoreline edge expanded by the car footprint.
-  for(let k=0;k<h.outline.length;k++){
-    const a=h.outline[k],b=h.outline[(k+1)%h.outline.length];
+  // Clip against the inset water outline expanded by the swept car footprint.
+  const outline=h.contactOutline;
+  for(let k=0;k<outline.length;k++){
+    const a=outline[k],b=outline[(k+1)%outline.length];
     const nx=b[1]-a[1],nz=a[0]-b[0];
     const clearance=nx*(a[0]-x0)+nz*(a[1]-z0)+Math.abs(nx)*carHalf+Math.abs(nz)*1.35;
     const velocity=nx*dx+nz*dz;
@@ -11104,19 +11107,23 @@ function buildRiverChannel(course){
 function buildRiverPuddle(course,h){
   const frame=riverFrame(course,h.index),m=coasterMesh(course,frame.point,12);
   const p=(x,z,lift)=>riverPoint(course,h.index+z/RIVER_STEP,h.x+x,lift);
-  const pool=(factor,height,color)=>m.faces.push([h.outline.map(([x,z])=>p(x*factor,z*factor,height)),color,false,.012]);
-  pool(1,.032,'#4d737e');pool(.966,.044,'#293952');pool(.84,.052,'#314261');
+  const outline=(factor,height)=>h.outline.map(([x,z])=>p(x*factor,z*factor,height));
+  const shoreline=outline(1,.032);
+  // Sort the rim, water and reflections against the same surface in Canvas.
+  m.faces.push([shoreline,'#70adc5',false,.012,shoreline,.032],
+    [outline(.89,.044),'#315e86',false,.012,shoreline,.044],
+    [outline(.74,.052),'#477fa7',false,.012,shoreline,.052]);
   // A broken reflection of the strip light stretches along the water.
   for(let j=0;j<3;j++){
     const x=(j-1)*.11+(h.x<0?-.42:.42)*h.halfWidth,l=h.halfLength*(.53-j*.11);
     m.faces.push([[p(x-.036,-l,.066),p(x+.13,l*.82,.066),p(x+.21,l,.066),p(x+.044,-l*.94,.066)],
-      h.x<0?'#a4769b':'#6a9aa9',false,.015]);
+      h.x<0?'#ab8cb4':'#8fc3d8',false,.015,shoreline,.066]);
   }
   for(let i=0;i<7;i++){
     const z=(i-3)*h.halfLength*.225, width=h.halfWidth*(.34+.23*Math.cos(i*2.6+h.index));
     const x=h.halfWidth*Math.sin(i*1.7+h.index)*.26;
-    m.faces.push([[p(x-width,z,.072),p(x+width*.72,z+.042,.072),p(x+width,z+.115,.072),p(x-width*.72,z+.07,.072)],
-      ['#84d5dd','#d28ebf','#6586b2'][i%3],false,.022]);
+    m.faces.push([[p(x-width,z,.072),p(x+width*.72,z+.051,.072),p(x+width,z+.22,.072),p(x-width*.72,z+.16,.072)],
+      ['#91d5e6','#b59ac4','#71a4cc'][i%3],false,.022,shoreline,.072]);
   }
 }
 function riverTube(mesh,frame,points,width,color){
@@ -12062,7 +12069,8 @@ function makeRiverSkyline(){
   return {art,stars,cloud:makeRiverStarCloud(rand)};
 }
 function drawRiverSky(course,camera,time){
-  const horizon=camera.horizon(W/2);
+  // The distant backdrop stays on a level horizon as the road camera follows ramps.
+  const horizon=Math.trunc(H*.5),pitchOffset=camera.horizon(W/2)-horizon;
   const sky=ctx.createLinearGradient(0,Math.min(0,horizon-H*.60),0,Math.max(H*.31,horizon+H*.08));
   sky.addColorStop(0,'#090c24');sky.addColorStop(.37,'#1b2044');sky.addColorStop(.66,'#36305b');
   sky.addColorStop(.89,'#795274');sky.addColorStop(1,'#bd7792');
@@ -12080,7 +12088,7 @@ function drawRiverSky(course,camera,time){
   for(const star of course.skyline.stars){
     const d=star.dir,p=camera.view([ex+d[0]*1000,ey+d[1]*1000,ez+d[2]*1000]);
     if(p.z<120)continue;
-    const [sx,sy]=camera.screen(p);
+    const [sx,y]=camera.screen(p),sy=y-pitchOffset;
     if(sx<0||sx>W||sy<0||sy>horizon-3)continue;
     const shimmer=worldReducedMotion.matches?.75:.7+.28*Math.sin(time*1.2+star.phase*3);
     const r=star.size*clamp(W/475,.92,1.24);
@@ -12093,18 +12101,23 @@ function drawRiverSky(course,camera,time){
   ctx.globalAlpha=1;
   const moon=camera.view([ex-338,ey+291,ez+960]);
   if(moon.z>0){
-    const [sx,sy]=camera.screen(moon),r=Math.max(6,Math.min(W,H)*.025);
+    const [sx,y]=camera.screen(moon),sy=y-pitchOffset,r=Math.max(6,Math.min(W,H)*.025);
     glow(sx,sy,r*3.6,r*3.6,'rgba(161,193,248,.19)');
     ctx.fillStyle='#fff2de';ctx.beginPath();ctx.moveTo(sx+r*.41,sy-r);
     ctx.bezierCurveTo(sx-r*1.55,sy-r*.48,sx-r*.72,sy+r*1.68,sx+r*.84,sy+r*.63);
     ctx.bezierCurveTo(sx-r*.18,sy+r*.75,sx-r*.37,sy-r*.43,sx+r*.41,sy-r);ctx.fill();
   }
   ctx.fillStyle='#312d46';ctx.fillRect(0,horizon,W,Math.max(0,H-horizon));
-  const end=course.frames[RIVER_LENGTH],center=worldLocalPoint(end,29,-14,480);
+  const end=course.frames[RIVER_LENGTH],center=worldLocalPoint(end,29,0,480);
   const v=camera.view(center);
   if(v.z>40){
-    const [x,y]=camera.screen(v),w=1090*camera.focalX/v.z,h=263*camera.focalY/v.z;
-    ctx.drawImage(course.skyline.art,x-w/2,y-h,w,h);
+    const [x]=camera.screen(v),w=1090*camera.focalX/v.z,h=263*camera.focalY/v.z;
+    const bottom=horizon+h*.067;
+    ctx.save();
+    // Filter window lights and roof outlines as they pass through fractional pixels.
+    ctx.imageSmoothingQuality='high';
+    ctx.drawImage(course.skyline.art,x-w/2,bottom-h,w,h);
+    ctx.restore();
   }
 }
 

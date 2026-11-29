@@ -81,6 +81,24 @@ module.exports = async function assessConcreteRiver(browser,baseUrl) {
           maxHeadingJump=Math.max(maxHeadingJump,Math.hypot(a[0]-b[0],a[2]-b[2]));
         }
         record('camera-heading-crosses-segments-continuously',maxHeadingJump<.00001,maxHeadingJump);
+        const drawImage=ctx.drawImage,skylineFrames=[];
+        ctx.drawImage=function(image,x,y,width,height){
+          if(image===riverCourse.skyline.art)skylineFrames.push({y,height});
+          return drawImage.apply(this,arguments);
+        };
+        try{
+          for(const index of [RIVER_HIGHWAY,RIVER_LENGTH-20]){
+            player.z=index*seg;player.fovOffset=0;
+            for(const pitch of [-10,10]){
+              player.pitch=pitch;
+              drawRiverSky(riverCourse,getRiverRaceCamera(riverCourse),0);
+            }
+          }
+        }finally{ctx.drawImage=drawImage;}
+        record('skyline-keeps-level-horizon-and-grows-on-the-highway',skylineFrames.length===4&&
+          Math.abs(skylineFrames[0].y-skylineFrames[1].y)<.01&&
+          Math.abs(skylineFrames[2].y-skylineFrames[3].y)<.01&&
+          skylineFrames[2].height>skylineFrames[0].height,skylineFrames);
         const sidewaysFrom=(index,anchor)=>{
           const {point,right}=riverCourse.frames[anchor],p=riverCourse.frames[index].point;
           return (p[0]-point[0])*right[0]+(p[2]-point[2])*right[2];
@@ -104,7 +122,24 @@ module.exports = async function assessConcreteRiver(browser,baseUrl) {
         };
         testGate('player');testGate('opponent');
         reset();
-        const water=riverCourse.hazards.find(h=>h.kind==='water');
+        const pools=riverCourse.hazards.filter(h=>h.kind==='water');
+        const area=outline=>Math.abs(outline.reduce((sum,[x,z],i)=>{
+          const [nextX,nextZ]=outline[(i+1)%outline.length];
+          return sum+x*nextZ-z*nextX;
+        },0))*.5;
+        const ratios=pools.map(h=>area(h.contactOutline)/area(h.outline));
+        record('water-contact-covers-95-percent-of-each-pool',ratios.every(ratio=>Math.abs(ratio-.95)<1e-8),ratios);
+        const carHalf=getCarCollisionHalfWidth(player)*RIVER_WIDTH;
+        const touchesAt=(h,scale)=>{
+          const [[ax,az],[bx,bz]]=h.outline;
+          const cornerX=Math.sign(bz-az)*carHalf,cornerZ=Math.sign(ax-bx)*1.35;
+          const position={x:(h.x+(ax+bx)*.5*scale+cornerX)/RIVER_WIDTH,
+            z:(h.index+((az+bz)*.5*scale+cornerZ)/RIVER_STEP)*seg};
+          return riverWaterEntry(h,position,position,carHalf)!==null;
+        };
+        record('water-margin-lets-tyres-graze-the-visible-rim',
+          pools.every(h=>!touchesAt(h,.99)&&touchesAt(h,.97)));
+        const [water]=pools;
         for(const car of [player,opponents[0]]){
           car.x=water.x/RIVER_WIDTH;car.z=(water.index-2)*seg;car.speed=4000;car.normalSpeed=3500;
           const drive=()=>{car.z+=riverRaceTravel(car,{x:car.x,z:car.z},dt);};
