@@ -9282,7 +9282,7 @@ function coasterDeckPlane(a,b) {
 function buildWorldDeck(mesh,a,b,width,color,drop,bottomColor) {
   const corners=[coasterOffset(a,-width),coasterOffset(b,-width),
     coasterOffset(b,width),coasterOffset(a,width)];
-  mesh.faces.push([corners,color,true]);
+  mesh.faces.push([corners,color]);
   const bottom=corners.map(([x,y,z])=>[x,y-drop,z]).reverse();
   mesh.faces.push([bottom,bottomColor,true]);
   const diagonal=([across,along])=>along-(across+width)/(2*width);
