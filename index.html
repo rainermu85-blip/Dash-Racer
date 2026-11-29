@@ -9391,15 +9391,10 @@ function buildCoasterSteel(course) {
       paint.strip(-.10,.10,.024,indoor?'#8b829d':'#aaa3ab',.08,.90);
     }
     const dropping=i>=COASTER_DROP_START&&i<COASTER_DROP_END;
-    const beat=i%(dropping?24:40);
     for (const side of [-1,1]) {
-      if(!indoor&&!finishDeck&&i>step&&(beat===0||beat===step)){
-        const reflector=side*(width-.75);
-        paint.strip(reflector-.27,reflector+.27,.027,beat===0?'#ffc29b':'#cf7d81',.10,.46);
-        if(beat===0){
-          const inside=side*(width-2);
-          paint.strip(Math.min(inside,reflector),Math.max(inside,reflector),.023,'#796a78',.55,.68);
-        }
+      if(!indoor&&!finishDeck&&i>step&&i%(dropping?24:40)===0){
+        const inside=side*(width-2),outside=side*(width-.75);
+        paint.strip(Math.min(inside,outside),Math.max(inside,outside),.023,'#796a78',.55,.68);
       }
       const outer=side*(width+.13);
       addWorldRail(mesh,a,b,side,width-COASTER_RAIL_INSET,width+.13,.24,-.55,
