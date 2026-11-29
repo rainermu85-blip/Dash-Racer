@@ -27,6 +27,49 @@ module.exports = async function assessConcreteRiver(browser,baseUrl) {
         const record=(name,pass,actual)=>checks.push({name,pass,actual});
         const dt=1/120, seg=SEGMENT_LENGTH;
         const reset=()=>{startRace();state='playing';keys.left=keys.right=keys.boost=false;};
+        const steeringTrace=(level,index)=>{
+          selectLevel(level);reset();opponents.length=0;
+          player.z=index*seg;player.speed=player.normalSpeed=3900;
+          const positions=[];
+          for(let i=0;i<54;i++){
+            keys.right=i<17;keys.left=i>=28&&i<46;
+            advanceRaceStep(dt);
+            const pose=getPlayerRenderPose();
+            positions.push([player.x,pose.x,pose.y,pose.scale]);
+          }
+          return positions;
+        };
+        const standard=steeringTrace(1,10);
+        const coastal=steeringTrace(2,10);
+        const river=steeringTrace(LEVEL_RIVER,211);
+        const sameSteering=(a,b)=>a.every((p,i)=>p.every((v,j)=>Math.abs(v-b[i][j])<.0001));
+        record('same-steering-and-car-placement-as-neon-city-and-ocean-drive',
+          sameSteering(standard,river)&&sameSteering(coastal,river),{straightFrames:river.length});
+        for(const offset of [0,-.40]){
+          player.fovOffset=offset;player.z=464.5*seg;player.x=.72;player.pitch=.2;curveCamera.look=.1;
+          const camera=getRiverRaceCamera(riverCourse),pose=getPlayerRenderPose();
+          const lane=player.x*RIVER_WIDTH,car=coasterOffset(camera.car,lane,riverCarHeight(464.5,lane,RIVER_CAR_WIDTH));
+          const view=camera.view(car),[x,y]=camera.screen(view);
+          const size=RIVER_CAR_WIDTH*camera.focalX/view.z,expected=getCarGeometry(pose.x,pose.y,pose.scale,true).bw;
+          record('camera-keeps-car-position-scale-and-contact-'+offset,
+            Math.abs(x-pose.x)<.01&&Math.abs(y-pose.y)<.01&&Math.abs(size-expected)<.01&&view.z>WORLD_NEAR,
+            {x,y,size,expected});
+        }
+        let maxHeadingJump=0;
+        for(let i=200;i<=RIVER_LENGTH;i++){
+          const a=riverFrame(riverCourse,i-.0001).forward,b=riverFrame(riverCourse,i+.0001).forward;
+          maxHeadingJump=Math.max(maxHeadingJump,Math.hypot(a[0]-b[0],a[2]-b[2]));
+        }
+        record('camera-heading-crosses-segments-continuously',maxHeadingJump<.00001,maxHeadingJump);
+        const sidewaysFrom=(index,anchor)=>{
+          const {point,right}=riverCourse.frames[anchor],p=riverCourse.frames[index].point;
+          return (p[0]-point[0])*right[0]+(p[2]-point[2])*right[2];
+        };
+        record('side-entrance-and-right-exit',
+          sidewaysFrom(RIVER_GATE,RIVER_JOIN)>RIVER_WIDTH*2&&sidewaysFrom(RIVER_EXIT_CROSS,RIVER_FORK)>RIVER_WIDTH*3&&
+          riverElevation(RIVER_GATE)-riverElevation(RIVER_JOIN)>6&&riverElevation(RIVER_EXIT_CROSS)-riverElevation(RIVER_FORK)>6&&
+          riverWidth(RIVER_HIGHWAY)>riverWidth(RIVER_EXIT_CROSS)+2,
+          {entryOffset:sidewaysFrom(RIVER_GATE,RIVER_JOIN),exitOffset:sidewaysFrom(RIVER_EXIT_CROSS,RIVER_FORK)});
         const testGate=who=>{
           reset();
           const car=who==='player'?player:opponents[0];

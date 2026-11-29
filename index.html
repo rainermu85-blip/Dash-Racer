@@ -4756,7 +4756,7 @@ const LEVELS = [
   { id: LEVEL_BACKYARD, name: 'BACKYARD BLAST', tag: 'TOY CIRCUIT', color: '#ff9952', segments: BACKYARD_LENGTH,
     description: "Someone snapped an orange track together across the lawn. Duck under the laundry and climb to the treehouse porch. Hit the last set of arrows and blast under the picnic table." },
   { id: LEVEL_RIVER, name: 'CONCRETE RIVER', tag: 'L.A. FLOOD CHANNEL', color: '#65f3e1', segments: RIVER_LENGTH,
-    description: "The first car through tears open the flood district gate. Ride the banks under the viaducts while the neon breaks into ripples below. The last climb brings the whole Los Angeles skyline into view." }
+    description: "Cross the industrial junction and break through the flood district gate. Ride the painted banks beneath the viaducts, then take the ramp out on the right. The feeder leads straight toward the Los Angeles skyline." }
 ];
 
 const TRACKS_PER_WORLD = 4;
@@ -6033,7 +6033,7 @@ function getChevronShape(index,side,projection=getProjAt){
   return{left:{x:center-CHEVRON_HALF_WIDTH*wings.w,y:wings.y},right:{x:center+CHEVRON_HALF_WIDTH*wings.w,y:wings.y},tip:{x:peak.x+side*.5*peak.w,y:peak.y},roadHalf:wings.w,stroke:Math.max(5,wings.w*.07)};
 }
 function getPlayerRenderPose(){
-  const steer=keys.left?-1:keys.right?1:0,look=curveCamera.look*W;
+  const steer=player.steerLean,look=curveCamera.look*W;
   return{x:clamp(W/2-look*.37+player.x*W*.18+steer*5,W*.1,W*.9),y:H-76+Math.max(0,-player.pitch*.5),scale:1.64*clamp(W/1000,.85,1),lean:clamp(player.steerLean*.12-player.x*.018,-.16,.16)};
 }
 function getPlayerChevronFootprint(){
@@ -9876,31 +9876,54 @@ function getWorldRaceCamera(course) {
   const back = sampleWorldCourse(course,player.z - course.cameraGap*metre);
   const ahead = sampleWorldCourse(course,player.z + (5.1+1.9*clamp(player.speed/player.maxSpeed,0,1.4))*metre);
   const eye = coasterOffset(back,player.x*course.halfWidth*.78,course.cameraHeight);
-  if(course.surfaceHeight)eye[1]+=course.surfaceHeight(player.z/SEGMENT_LENGTH,player.x*course.halfWidth);
   const dx=ahead.point[0]-back.point[0], dy=ahead.point[1]-back.point[1], dz=ahead.point[2]-back.point[2];
   const yaw=Math.atan2(dx,dz);
   const pitch=clamp(Math.atan2(dy,Math.hypot(dx,dz))-course.cameraDip,-.88,.42);
   const roll=car.bank*(worldReducedMotion.matches?.14:.48);
+  const zoom=1+player.fovOffset*.16;
+  const lens={focalX:W*.94*zoom,focalY:H*.57*zoom,centerX:W*.5,centerY:H*.625};
+  return makeWorldCamera(car,eye,yaw,pitch,roll,lens);
+}
+
+function getRiverRaceCamera(course){
+  const index=player.z/SEGMENT_LENGTH,car=riverFrame(course,index),pose=getPlayerRenderPose();
+  const lane=player.x*course.halfWidth;
+  const ground=coasterOffset(car,lane,riverCarHeight(index,lane,course.carWidth));
+  const zoom=(CAMERA_DEPTH+player.fovOffset)/CAMERA_DEPTH;
+  const width=getCarGeometry(pose.x,pose.y,pose.scale,true).bw;
+  const lens={
+    focalX:Math.max(W*.87*zoom,(WORLD_NEAR+.3)*width/course.carWidth),focalY:H*.53*zoom,
+    centerX:W*.5-curveCamera.look*W,centerY:Math.trunc(H*.5)+player.pitch*1.5
+  };
+  // Locate the physical camera from the common screen position and car width.
+  // Both the tyres and the road therefore use the same projected contact point.
+  const gap=course.carWidth*lens.focalX/width;
+  const slide=(pose.x-lens.centerX)*gap/lens.focalX;
+  const rise=(pose.y-lens.centerY)*gap/lens.focalY;
+  const eye=ground.map((v,axis)=>v-car.forward[axis]*gap-car.right[axis]*slide+(axis===1?rise:0));
+  const yaw=Math.atan2(car.forward[0],car.forward[2]);
+  return makeWorldCamera(car,eye,yaw,0,0,lens);
+}
+
+function makeWorldCamera(car,eye,yaw,pitch,roll,lens){
+  const {focalX,focalY,centerX,centerY}=lens;
   const sy=Math.sin(yaw), cy=Math.cos(yaw), sp=Math.sin(pitch), cp=Math.cos(pitch);
   const sr=Math.sin(roll), cr=Math.cos(roll);
   const forward=[sy*cp,sp,cy*cp];
   const right=[cy*cr-sy*sp*sr,cp*sr,-sy*cr-cy*sp*sr];
   const up=[-sy*sp*cr-cy*sr,cp*cr,-cy*sp*cr+sy*sr];
-  const zoom=1+player.fovOffset*.16;
-  const focalX=W*.94*zoom, focalY=H*.57*zoom, centerY=H*.625;
   function view(point) {
     const x=point[0]-eye[0],y=point[1]-eye[1],z=point[2]-eye[2];
     return {x:x*right[0]+y*right[1]+z*right[2],y:x*up[0]+y*up[1]+z*up[2],z:x*forward[0]+y*forward[1]+z*forward[2]};
   }
   function screen(point) {
-    return [W*.5+point.x/point.z*focalX,centerY-point.y/point.z*focalY];
+    return [centerX+point.x/point.z*focalX,centerY-point.y/point.z*focalY];
   }
   function horizon(x) {
-    return centerY+focalY*(forward[1]+right[1]*(x-W*.5)/focalX)/up[1];
+    return centerY+focalY*(forward[1]+right[1]*(x-centerX)/focalX)/up[1];
   }
-  return {eye,car,yaw,focalX,focalY,view,screen,horizon,basis:[...right,...up,...forward]};
+  return {...lens,eye,car,yaw,view,screen,horizon,basis:[...right,...up,...forward]};
 }
-
 const worldReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 function drawCoasterSky(camera) {
@@ -9951,7 +9974,9 @@ function worldDepthQueue(camera,viewDistance) {
   // deck sections attached even when the camera passes through their Z range.
   function intersection(a,b) {
     const t=(WORLD_NEAR-a.z)/(b.z-a.z);
-    return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:WORLD_NEAR};
+    const result={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:WORLD_NEAR};
+    if(a.u!==undefined){result.u=a.u+(b.u-a.u)*t;result.v=a.v+(b.v-a.v)*t;}
+    return result;
   }
   function clipPolygon(points){
     if(points.every(point=>point.z>=WORLD_NEAR))return points;
@@ -10029,13 +10054,31 @@ function worldDepthQueue(camera,viewDistance) {
     // Conservative bounds for the whole batch. Only faces touching the
     // viewport enter the painter's queue after clipping.
     if(p.z+r<WORLD_NEAR||p.z-r>viewDistance)return;
-    const xSlant=W/(2*camera.focalX);
-    const maxY=(H*.625)/camera.focalY, minY=(H*.375)/camera.focalY;
-    if(Math.abs(p.x)>p.z*xSlant+r*1.22||p.y>p.z*maxY+r*1.7||-p.y>p.z*minY+r*1.3)return;
+    const left=camera.centerX/camera.focalX,right=(W-camera.centerX)/camera.focalX;
+    const top=camera.centerY/camera.focalY,bottom=(H-camera.centerY)/camera.focalY;
+    if(-p.x>p.z*left+r*1.22||p.x>p.z*right+r*1.22||p.y>p.z*top+r*1.7||-p.y>p.z*bottom+r*1.3)return;
     for(const area of batch.faces)face(...area);
     for(const member of batch.beams)beam(...member);
   }
-  return {queue,face,beam,sprite,mesh};
+  function decal(mark) {
+    const viewCenter=camera.view(mark.point);
+    if(viewCenter.z+mark.radius<WORLD_NEAR||viewCenter.z-mark.radius>viewDistance)return;
+    for(let i=0;i<mark.vertices.length;i+=3){
+      const triangle=mark.vertices.slice(i,i+3).map(vertex=>{
+        const p=camera.view(vertex);
+        return {...p,u:vertex[3],v:vertex[4]};
+      });
+      const clipped=clipPolygon(triangle);
+      if(clipped.length<3)continue;
+      const p=clipped.map(camera.screen);
+      if(p.every(v=>v[0]<0)||p.every(v=>v[0]>W)||p.every(v=>v[1]<0)||p.every(v=>v[1]>H))continue;
+      for(let j=1;j+1<p.length;j++){
+        const points=[p[0],p[j],p[j+1]],uv=[clipped[0],clipped[j],clipped[j+1]];
+        queue.push({kind:'decal',image:mark.image,points,uv,depth:depthOf(uv)-.16});
+      }
+    }
+  }
+  return {queue,face,beam,sprite,mesh,decal};
 }
 
 function projectWorldSprite(object, point, camera, viewDistance) {
@@ -10047,7 +10090,7 @@ function projectWorldSprite(object, point, camera, viewDistance) {
   const scale = Math.max(actor.scaleX,actor.scaleY);
   let halfWidth, above, below;
   if (actor.kind==='car') {
-    const width = Math.min(260, WORLD_CAR_WIDTH*actor.scaleX);
+    const width = Math.min(270, actor.carWidth*actor.scaleX);
     const spraying=currentLevel===LEVEL_RIVER&&raceElapsed-actor.car.riverSplashAt<650;
     halfWidth = width*(spraying?1.82:.84)+23;
     above = below = width*.82+22;
@@ -10145,7 +10188,7 @@ function createWorldDepthRenderer() {
     attribute vec2 aMaterial;
     uniform vec3 uEye;
     uniform mat3 uView;
-    uniform vec3 uLens;
+    uniform vec4 uLens;
     varying vec3 vColor;
     varying float vOneSided;
     void main() {
@@ -10156,7 +10199,7 @@ function createWorldDepthRenderer() {
       float near=${WORLD_NEAR};
       // Small decal offsets affect depth, keeping the projected position fixed.
       float decal=1.0+aMaterial.y/max(near,z-aMaterial.y);
-      gl_Position=vec4(view.x*uLens.x,view.y*uLens.y+z*uLens.z,z-2.0*near*decal,z);
+      gl_Position=vec4(view.xy*uLens.xy+z*uLens.zw,z-2.0*near*decal,z);
     }
   `,`
     precision mediump float;
@@ -10178,7 +10221,10 @@ function createWorldDepthRenderer() {
     varying vec2 vUV;
     void main() { gl_FragColor=texture2D(uAtlas,vUV); }
   `,['aPosition','aUV'],['uAtlas']);
-  const staticBuffers=new WeakMap(), movingBuffer=gl.createBuffer(), spriteBuffer=gl.createBuffer();
+  const staticBuffers=new WeakMap(),paintBuffers=new WeakMap(),movingBuffer=gl.createBuffer(),spriteBuffer=gl.createBuffer();
+  let decalProgram;
+  const anisotropic=gl.getExtension('EXT_texture_filter_anisotropic');
+  const paintAnisotropy=anisotropic?Math.min(8,gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1;
   const atlas=document.createElement('canvas'), atlasContext=atlas.getContext('2d');
   const texture=gl.createTexture();
   atlas.width=512;
@@ -10244,13 +10290,14 @@ function createWorldDepthRenderer() {
   }
   function drawStaticGeometry(course,camera){
     const {buffer,batches}=staticGeometry(course);
-    const side=W/(2*camera.focalX), top=H*.625/camera.focalY, bottom=H*.375/camera.focalY;
-    const sideLength=Math.hypot(1,side),topLength=Math.hypot(1,top),bottomLength=Math.hypot(1,bottom);
+    const left=camera.centerX/camera.focalX,right=(W-camera.centerX)/camera.focalX;
+    const top=camera.centerY/camera.focalY,bottom=(H-camera.centerY)/camera.focalY;
     bindBuffer(solid,buffer,[3,3,2]);
     for(const batch of batches){
       const {x,y,z}=camera.view(batch.center),{radius}=batch;
       if(z+radius<WORLD_NEAR||z-radius>course.viewDistance+100)continue;
-      if(Math.abs(x)>z*side+radius*sideLength||y>z*top+radius*topLength||-y>z*bottom+radius*bottomLength)continue;
+      if(-x>z*left+radius*Math.hypot(1,left)||x>z*right+radius*Math.hypot(1,right)||
+          y>z*top+radius*Math.hypot(1,top)||-y>z*bottom+radius*Math.hypot(1,bottom))continue;
       gl.drawArrays(gl.TRIANGLES,batch.start,batch.count);
     }
     for(const attribute of solid.attributes)gl.disableVertexAttribArray(attribute);
@@ -10300,6 +10347,61 @@ function createWorldDepthRenderer() {
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STREAM_DRAW);
     drawBuffer(textured,spriteBuffer,[3,2],vertices.length/5);
   }
+  function drawDecals(course,camera){
+    if(!course.decals?.length)return;
+    decalProgram??=compileWorldProgram(gl,`
+      attribute vec3 aPosition;
+      attribute vec2 aUV;
+      uniform vec3 uEye;
+      uniform mat3 uView;
+      uniform vec4 uLens;
+      varying vec2 vUV;
+      void main() {
+        vec3 p=(aPosition-uEye)*uView;
+        float z=p.z;
+        vUV=aUV;
+        gl_Position=vec4(p.xy*uLens.xy+z*uLens.zw,z-2.0*${WORLD_NEAR}*(1.0+.18/max(${WORLD_NEAR},z-.18)),z);
+      }
+    `,`
+      precision mediump float;
+      uniform sampler2D uPaint;
+      varying vec2 vUV;
+      void main(){gl_FragColor=texture2D(uPaint,vUV);}
+    `,['aPosition','aUV'],['uEye','uView','uLens','uPaint']);
+    gl.useProgram(decalProgram.program);
+    setWorldView(decalProgram,camera);
+    gl.uniform1i(decalProgram.uniforms.uPaint,0);
+    gl.depthMask(false);
+    gl.enable(gl.BLEND);
+    for(const mark of course.decals){
+      const p=camera.view(mark.point);
+      if(p.z+mark.radius<WORLD_NEAR||p.z-mark.radius>course.viewDistance)continue;
+      if(!paintBuffers.has(mark)){
+        const buffer=gl.createBuffer(),rgba=gl.createTexture();
+        gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+        gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(mark.vertices.flat()),gl.STATIC_DRAW);
+        gl.bindTexture(gl.TEXTURE_2D,rgba);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,mark.image);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+        if(anisotropic)gl.texParameterf(gl.TEXTURE_2D,anisotropic.TEXTURE_MAX_ANISOTROPY_EXT,paintAnisotropy);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        paintBuffers.set(mark,{buffer,rgba});
+      }
+      const {buffer,rgba}=paintBuffers.get(mark);
+      gl.bindTexture(gl.TEXTURE_2D,rgba);
+      drawBuffer(decalProgram,buffer,[3,2],mark.vertices.length);
+    }
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+  }
+  function setWorldView(shader,camera){
+    gl.uniform3fv(shader.uniforms.uEye,camera.eye);
+    gl.uniformMatrix3fv(shader.uniforms.uView,false,camera.basis);
+    gl.uniform4f(shader.uniforms.uLens,2*camera.focalX/W,2*camera.focalY/H,2*camera.centerX/W-1,1-2*camera.centerY/H);
+  }
   function draw(course,camera,moving,sprites,time,backyard) {
     if(surface.width!==W||surface.height!==H){surface.width=W;surface.height=H;}
     gl.viewport(0,0,W,H);
@@ -10307,9 +10409,7 @@ function createWorldDepthRenderer() {
     gl.disable(gl.BLEND);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.useProgram(solid.program);
-    gl.uniform3fv(solid.uniforms.uEye,camera.eye);
-    gl.uniformMatrix3fv(solid.uniforms.uView,false,camera.basis);
-    gl.uniform3f(solid.uniforms.uLens,2*camera.focalX/W,2*camera.focalY/H,-.25);
+    setWorldView(solid,camera);
     surface.hidden=false;
     drawStaticGeometry(course,camera);
     if(moving.vertices.length){
@@ -10317,6 +10417,7 @@ function createWorldDepthRenderer() {
       gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(moving.vertices),gl.STREAM_DRAW);
       drawBuffer(solid,movingBuffer,[3,3,2],moving.vertices.length/8);
     }
+    drawDecals(course,camera);
     drawBillboards(sprites,time,backyard);
   }
   // Let the browser composite the transparent world over the 2D sky.
@@ -10515,10 +10616,13 @@ function drawCoasterActor(actor,time) {
   const {x,y,scaleX,scaleY,kind}=actor;
   if (kind==='car') {
     const {car,lean}=actor, isPlayer=car===player;
-    const sc=clamp(WORLD_CAR_WIDTH*scaleX/((isPlayer?164:136)*CAR_RENDER_WIDTH_SCALE),0,1.75);
+    const sc=clamp(actor.carWidth*scaleX/((isPlayer?164:136)*CAR_RENDER_WIDTH_SCALE),0,1.75);
     const pivot=sc*(isPlayer?92:76)*.45;
-    const angle=clamp(lean+(car.steerLean||0)*.055,-.82,.82);
-    const cx=x+pivot*Math.sin(angle), cy=y+pivot*(1-Math.cos(angle));
+    const river=currentLevel===LEVEL_RIVER;
+    const bank=river?clamp(lean,-.46,.46):lean;
+    const angle=clamp(bank+(river&&isPlayer?getPlayerRenderPose().lean:(car.steerLean||0)*.055),-.82,.82);
+    const pivotAngle=river?bank:angle;
+    const cx=x+pivot*Math.sin(pivotAngle),cy=y+pivot*(1-Math.cos(pivotAngle));
     if(isPlayer)playerLastScreenX=cx;
     if(currentLevel===LEVEL_BACKYARD)drawBackyardCar(cx,cy,sc,car,angle,time);
     else drawCarSprite(cx,cy,sc,car.color||'#ffe066',isPlayer,angle,clamp(car.speed/player.maxSpeed,0,1),car.hitFlash,
@@ -10526,7 +10630,7 @@ function drawCoasterActor(actor,time) {
     if(currentLevel===LEVEL_RIVER)drawRiverSpray(actor);
     if(isPlayer&&car.wallContactSide&&car.speed>80) {
       const side=car.wallContactSide||Math.sign(car.x);
-      const strike=x+side*WORLD_CAR_WIDTH*scaleX*.57;
+      const strike=x+side*actor.carWidth*scaleX*.57;
       for(let i=0;i<6;i++){
         const drift=(time*13+i*.163)%1;
         sceneLine([[strike+side*drift*12,y+drift*9],[strike+side*(4+drift*22),y+drift*17+2]],'#ffc58b',1);
@@ -10589,15 +10693,29 @@ function drawWorldActor(actor,time,backyard) {
   else if(!backyard||!drawBackyardActor(actor,time))drawCoasterActor(actor,time);
 }
 
+function drawWorldDecal({image,points,uv:[a,b,c]}){
+  const w=image.width,h=image.height,ux=(b.u-a.u)*w,uy=(b.v-a.v)*h,vx=(c.u-a.u)*w,vy=(c.v-a.v)*h;
+  const det=ux*vy-uy*vx;
+  if(Math.abs(det)<.001)return;
+  const [[x,y],[bx,by],[cx,cy]]=points;
+  const sx=bx-x,sy=by-y,tx=cx-x,ty=cy-y;
+  const xx=(sx*vy-tx*uy)/det,xy=(sy*vy-ty*uy)/det,yx=(tx*ux-sx*vx)/det,yy=(ty*ux-sy*vx)/det;
+  ctx.save();ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(bx,by);ctx.lineTo(cx,cy);ctx.closePath();ctx.clip();
+  ctx.transform(xx,xy,yx,yy,x-xx*a.u*w-yx*a.v*h,y-xy*a.u*w-yy*a.v*h);
+  ctx.drawImage(image,0,0);ctx.restore();
+}
+
 function renderWorldCourse(course) {
   // Both layers must follow small viewport changes from mobile browser chrome.
   if(C.width!==W||C.height!==H){C.width=W;C.height=H;}
   const time=state==='countdown'?3-cntVal+cntTimer:4+raceElapsed/1000;
-  const camera=getWorldRaceCamera(course), depthRenderer=getWorldDepthRenderer();
+  const river=currentLevel===LEVEL_RIVER;
+  const camera=river?getRiverRaceCamera(course):getWorldRaceCamera(course);
+  const depthRenderer=getWorldDepthRenderer();
   const painter=depthRenderer ? makeWorldTriangles() : worldDepthQueue(camera,course.viewDistance);
   const backyard=currentLevel===LEVEL_BACKYARD;
   const sprites=[];
-  const river=currentLevel===LEVEL_RIVER;
+  const carWidth=course.carWidth??WORLD_CAR_WIDTH;
   if(river)drawRiverSky(course,camera,time);
   else if(backyard)drawBackyardSky(camera);
   else drawCoasterSky(camera);
@@ -10612,6 +10730,7 @@ function renderWorldCourse(course) {
     for(const item of painter.queue)scenePoly(item.points,item.color);
     painter.queue.length=0;
     for(const batch of course.meshes)painter.mesh(batch);
+    if(river)for(const mark of course.decals)painter.decal(mark);
   }
   if(river)drawRiverMotion(course,painter,time);
   else if(backyard)drawBackyardMotion(painter,time,camera);
@@ -10641,13 +10760,15 @@ function renderWorldCourse(course) {
     const frame=car===player?camera.car:sampleWorldCourse(course,car.z);
     const lane=car.x*course.halfWidth;
     const index=car.z/SEGMENT_LENGTH;
-    const leftY=.11+(course.surfaceHeight?.(index,lane-1)??0),rightY=.11+(course.surfaceHeight?.(index,lane+1)??0);
+    const half=carWidth*.5;
+    const leftY=.11+(course.surfaceHeight?.(index,lane-half)??0);
+    const rightY=.11+(course.surfaceHeight?.(index,lane+half)??0);
     const point=coasterOffset(frame,lane,(leftY+rightY)*.5);
     if(camera.view(point).z<WORLD_NEAR)continue;
-    const left=camera.screen(camera.view(coasterOffset(frame,lane-1,leftY)));
-    const right=camera.screen(camera.view(coasterOffset(frame,lane+1,rightY)));
+    const left=camera.screen(camera.view(coasterOffset(frame,lane-half,leftY)));
+    const right=camera.screen(camera.view(coasterOffset(frame,lane+half,rightY)));
     const lean=Math.atan2(right[1]-left[1],right[0]-left[0]);
-    painter.sprite({kind:'car',car,lean},point);
+    painter.sprite({kind:'car',car,carWidth,lean},point);
   }
   if(depthRenderer){
     if(lastLapElapsed!==null&&!player.finished){
@@ -10661,6 +10782,7 @@ function renderWorldCourse(course) {
   painter.queue.sort((a,b)=>b.depth-a.depth);
   for(const item of painter.queue) {
     if(item.kind==='face')scenePoly(item.points,item.color);
+    else if(item.kind==='decal')drawWorldDecal(item);
     else drawWorldActor(item,time,backyard);
   }
   drawLastLapBanner();
@@ -10668,19 +10790,24 @@ function renderWorldCourse(course) {
 
 // Concrete River. All cross-sections, markings and contacts use metres in the
 // same local frame. Race progress still uses the game's usual segment length.
-const RIVER_WIDTH=10.8, RIVER_TOE=5.1, RIVER_STEP=1.32, RIVER_GATE=270;
+const RIVER_WIDTH=10.8,RIVER_TOE=5.1,RIVER_STEP=1.49,RIVER_CAR_WIDTH=2.70;
+const RIVER_GATE=270,RIVER_ENTRY_CROSS=259,RIVER_JOIN=357,RIVER_FORK=2205,RIVER_EXIT_CROSS=2343,RIVER_HIGHWAY=2468;
+const RIVER_STREET_Y=6.1,RIVER_DECK_STRIDE=5;
 const RIVER_BRIDGES=[
   {index:580,kind:'deco',pier:.82,depth:2.45,ink:'#ed549f',lamp:'#ffd696'},
   {index:1224,kind:'pipes',pier:.88,depth:2.85,ink:'#38cdd3',lamp:'#86f8f2'},
   {index:1872,kind:'rail',pier:.94,depth:3.25,ink:'#af7df6',lamp:'#ffce89'}
 ];
-const RIVER_BOLTS=new Map([[112,-.34],[386,.27],[674,-.67],[951,.58],[1296,-.38],[1558,.66],[1785,-.56],[2036,.31],[2258,-.39]]);
+const RIVER_BOLTS=new Map([[112,-.32],[386,.27],[674,-.67],[951,.58],[1296,-.38],[1558,.66],[1785,-.56],[2036,.31],[2280,-.29]]);
 const RIVER_BEARINGS=[
-  [0,-.31],[55,-.31],[143,.12],[202,.04],[298,.04],[382,-.45],[450,-.46],
-  [515,.10],[651,.10],[773,.57],[843,.53],[964,-.41],[1028,-.48],[1164,-.07],
-  [1275,-.07],[1392,.43],[1462,.55],[1572,-.30],[1640,-.46],[1760,.14],
-  [1915,.14],[2028,-.52],[2096,-.52],[2177,-.08],[2223,.05],[2344,.60],
-  [2423,.19],[2492,.13]
+  [0,.10],[56,.10],[126,-.38],[155,-.52],[289,-.52],[357,.13],
+  [422,.48],[450,.43],[516,-.20],[550,-.21],[610,-.21],[675,.20],
+  [738,.24],[801,.64],[833,.59],[909,-.25],[969,-.52],
+  [1015,-.44],[1090,.23],[1132,.23],[1180,-.10],[1260,-.10],
+  [1325,.47],[1377,.51],[1453,-.25],[1500,-.41],[1567,.19],[1612,.35],
+  [1669,-.41],[1734,-.40],[1795,.16],[1836,.14],[1905,.14],
+  [1969,-.44],[2018,-.46],[2078,.12],[2143,-.10],[2205,-.10],
+  [2274,.62],[2371,.62],[2445,.50]
 ];
 let riverCourse=null;
 function riverFade(start,end,x){
@@ -10688,13 +10815,28 @@ function riverFade(start,end,x){
   return t*t*(3-2*t);
 }
 function riverChannel(index){
-  return riverFade(RIVER_GATE-5,RIVER_GATE+76,index)*(1-riverFade(2220,2408,index));
+  return riverFade(315,RIVER_JOIN,index)*(1-riverFade(RIVER_FORK,RIVER_FORK+42,index));
 }
-function riverWidth(index){return 7.65+(RIVER_WIDTH-7.65)*riverChannel(index);}
-function riverHeight(index,across){return Math.max(0,Math.min(riverWidth(index),Math.abs(across))-RIVER_TOE)*.79*riverChannel(index);}
+function riverWidth(index){
+  const entry=7.65-1.68*riverFade(252,RIVER_GATE,index)+4.83*riverFade(303,RIVER_JOIN,index);
+  const exit=4.94*riverFade(RIVER_FORK,2257,index)-1.53*riverFade(2324,2363,index)-2.83*riverFade(2428,RIVER_HIGHWAY,index);
+  return entry-exit;
+}
+function riverBankHeight(across){
+  const climb=Math.max(0,Math.abs(across)-RIVER_TOE);
+  // Round the junction between the floor and the sloping walls.
+  return .79*(climb<.7?climb*climb/1.4:climb-.35);
+}
+function riverHeight(index,across){
+  return riverBankHeight(Math.min(riverWidth(index),Math.abs(across)))*riverChannel(index);
+}
+function riverCarHeight(index,across,width){
+  return .11+(riverHeight(index,across-width*.5)+riverHeight(index,across+width*.5))*.5;
+}
 function riverElevation(index){
-  return 6.2-6.2*riverFade(RIVER_GATE-3,RIVER_GATE+103,index)
-    +.42*Math.sin(index*.011)*riverChannel(index)+14*riverFade(2225,2396,index);
+  if(index<RIVER_JOIN)return RIVER_STREET_Y*(1-riverFade(RIVER_GATE+5,321,index));
+  if(index>RIVER_FORK)return RIVER_STREET_Y*riverFade(2226,2288,index)+2.8*riverFade(2370,2460,index);
+  return 0;
 }
 function riverBearing(index){
   for(let i=1;i<RIVER_BEARINGS.length;i++){
@@ -10707,26 +10849,29 @@ function riverFrame(course,index){
   const n=Math.floor(index), last=course.frames.length-1;
   if(n===index&&n>=0&&n<=last)return course.frames[n];
   const i=clamp(n,0,last-1),a=course.frames[i],b=course.frames[i+1],f=index-i;
-  return {point:a.point.map((v,k)=>v+(b.point[k]-v)*f),right:a.right,forward:a.forward,bank:0};
+  const dx=a.forward[0]+(b.forward[0]-a.forward[0])*f,dz=a.forward[2]+(b.forward[2]-a.forward[2])*f;
+  const length=Math.hypot(dx,dz);
+  return {point:a.point.map((v,k)=>v+(b.point[k]-v)*f),right:[dz/length,0,-dx/length],forward:[dx/length,0,dz/length],bank:0};
 }
 function riverPoint(course,index,across,height=0){
   return coasterOffset(riverFrame(course,index),across,riverHeight(index,across)+height);
 }
 function buildRiverRoute(){
   if(riverCourse)return riverCourse.track;
-  const frames=[], track=[];
+  const frames=[],track=[];
   let x=0,z=0;
   for(let i=0;i<=RIVER_LENGTH+200;i++){
     const yaw=riverBearing(i),dx=Math.sin(yaw),dz=Math.cos(yaw);
     frames.push({point:[x,riverElevation(i),z],right:[dz,0,-dx],forward:[dx,0,dz],bank:0});
-    if(i<RIVER_LENGTH)track.push({curve:clamp((riverBearing(i+1)-yaw)*59,-1.1,1.1),hill:(riverElevation(i+1)-riverElevation(i))*95});
+    if(i<RIVER_LENGTH)track.push({curve:clamp((riverBearing(i+1)-yaw)*56,-1.12,1.12),hill:(riverElevation(i+1)-riverElevation(i))*95});
     const mid=riverBearing(i+.5);
     x+=Math.sin(mid)*RIVER_STEP;z+=Math.cos(mid)*RIVER_STEP;
   }
-  riverCourse={frames,track,length:RIVER_LENGTH,open:true,halfWidth:RIVER_WIDTH,surfaceHeight:riverHeight,metresPerSegment:RIVER_STEP,
-    viewDistance:215,cameraGap:7.4,cameraHeight:3.65,cameraDip:.145,boosts:RIVER_BOLTS,
-    ground:[],meshes:[],props:[],visitors:[],hazards:[],outfalls:[]};
+  riverCourse={frames,track,length:RIVER_LENGTH,open:true,halfWidth:RIVER_WIDTH,carWidth:RIVER_CAR_WIDTH,
+    surfaceHeight:riverHeight,metresPerSegment:RIVER_STEP,viewDistance:220,boosts:RIVER_BOLTS,
+    ground:[],meshes:[],props:[],visitors:[],hazards:[],outfalls:[],decals:[]};
   buildRiverChannel(riverCourse);
+  buildRiverChannelBranches(riverCourse);
   buildRiverWorks(riverCourse);
   buildRiverHazards(riverCourse);
   riverCourse.skyline=makeRiverSkyline();
@@ -10856,67 +11001,91 @@ function updateRiverEvents(beforePlayer,beforeOpponents,start,dt){
   if(course.trainAt===null&&player.z>=(RIVER_BRIDGES[2].index-85)*SEGMENT_LENGTH)course.trainAt=raceElapsed;
 }
 function buildRiverChannel(course){
-  const stride=5;
-  for(let i=-30;i<RIVER_LENGTH+195;i+=stride){
-    const end=i+stride,w=riverWidth(i),farW=riverWidth(end),mix=riverChannel(i),inCut=mix>.15;
-    const f=riverFrame(course,i), mesh=coasterMesh(course,f.point,63,course.ground);
-    const p=(at,x,h=0)=>riverPoint(course,at,x,h);
-    const strip=(xa,xb,fa,fb,color,h=0)=>{
-      mesh.faces.push([[p(i,xa,h),p(end,fa,h),p(end,fb,h),p(i,xb,h)],color]);
-    };
-    const slab=Math.floor(i/27);
-    const floor=inCut?['#414559','#434657','#404456','#414659'][(slab%4+4)%4]:'#303248';
-    let shade=0;
-    for(const bridge of RIVER_BRIDGES)shade=Math.max(shade,1-riverFade(1,6.5,Math.abs(i+stride*.5-bridge.index)));
-    const concrete=shade>0?interpolateColor(floor,'#1e2337',shade*.7):floor;
-    strip(-RIVER_TOE,RIVER_TOE,-RIVER_TOE,RIVER_TOE,concrete);
-    if(mix>.95&&i%10===0){
-      const x=-1.34+.20*Math.sin(i*.018);
-      mesh.faces.push([[p(i,x,.018),p(end,x+.07,.018),p(end,x+.092,.018),p(i,x+.03,.018)],'#3c4051']);
-    }
-    for(const side of [-1,1]){
-      const toe=side*RIVER_TOE,edge=side*w,farEdge=side*farW;
-      const wall=side<0?['#666176','#696479','#645f74']:['#505d72','#536175','#546074'];
-      const wallTone=wall[Math.abs(slab)%3];
-      strip(toe,edge,toe,farEdge,inCut&&shade>0?interpolateColor(wallTone,'#343448',shade*.69):inCut?wallTone:floor);
-      // The cap, service walk and earth beyond the lip meet the drivable bank.
-      strip(edge,edge+side*1.15,farEdge,farEdge+side*1.15,inCut?'#79788c':'#757286',.012);
-      const lip=riverHeight(i,w),farLip=riverHeight(end,farW);
-      mesh.faces.push([[coasterOffset(f,edge+side*1.15,lip),coasterOffset(riverFrame(course,end),farEdge+side*1.15,farLip),
-        coasterOffset(riverFrame(course,end),farEdge+side*49,farLip-.55),coasterOffset(f,edge+side*49,lip-.55)],'#353349']);
-      if(inCut){
-        strip(toe,toe+side*.16,toe,toe+side*.16,'#333e55',.022);
-        if((i>=322&&i<1035)||(i>=1110&&i<1615)||(i>=1745&&i<2285)){
-          const pink=side<0, x=edge-side*.48, y=farEdge-side*.48;
-          const wash=(.31+.15*Math.cos(i*.027))*mix;
-          strip(edge-side*1.87,edge-side*.30,farEdge-side*1.87,farEdge-side*.30,
-            interpolateColor(wallTone,pink?'#c56d9f':'#4aabb4',wash),.011);
-          strip(edge-side*.96,edge-side*.34,farEdge-side*.96,farEdge-side*.34,
-            interpolateColor(wallTone,pink?'#d974aa':'#52bcc4',wash+.16),.016);
-          strip(x-side*.20,x+side*.20,y-side*.20,y+side*.20,pink?'#925179':'#417986',.020);
-          strip(x-side*.048,x+side*.048,y-side*.048,y+side*.048,pink?'#ff6ab5':'#61f9ef',.045);
+  const breaks=[-30,RIVER_JOIN,RIVER_FORK,RIVER_LENGTH+195];
+  for(let part=1;part<breaks.length;part++){
+    const start=breaks[part-1],last=breaks[part];
+    for(let i=start;i<last;i+=RIVER_DECK_STRIDE){
+      const end=Math.min(i+RIVER_DECK_STRIDE,last),w=riverWidth(i),farW=riverWidth(end),mix=riverChannel(i),inCut=mix>.22;
+      const frame=course.frames[Math.max(0,i)],mesh=coasterMesh(course,frame.point,66,course.ground);
+      const p=(at,x,h=0)=>riverPoint(course,at,x,h);
+      const strip=(xa,xb,fa,fb,color,h=0)=>{
+        mesh.faces.push([[p(i,xa,h),p(end,fa,h),p(end,fb,h),p(i,xb,h)],color]);
+      };
+      const slab=Math.floor(i/14);
+      const apron=Math.floor(i/24)%2===0?'#373747':'#363646';
+      const floor=inCut?['#414559','#434657','#404456','#414659'][(slab%4+4)%4]:apron;
+      let shade=0;
+      for(const bridge of RIVER_BRIDGES)shade=Math.max(shade,1-riverFade(1,6.5,Math.abs((i+end)*.5-bridge.index)));
+      const concrete=shade>0?interpolateColor(floor,'#1e2337',shade*.70):floor;
+      strip(-RIVER_TOE,RIVER_TOE,-RIVER_TOE,RIVER_TOE,concrete);
+      for(const side of [-1,1]){
+        const toe=side*RIVER_TOE,slope=side*(RIVER_TOE+.7),edge=side*w,farEdge=side*farW;
+        const wall=side<0?['#666176','#696479','#645f74']:['#505d72','#536175','#546074'];
+        const raw=wall[Math.abs(slab)%3],tone=inCut?interpolateColor(raw,'#343448',shade*.69):floor;
+        strip(toe,slope,toe,slope,tone);
+        strip(slope,edge,slope,farEdge,tone);
+        strip(edge,edge+side*1.15,farEdge,farEdge+side*1.15,inCut?'#79788c':'#827b8b',.012);
+        if(part===2){
+          const lip=riverHeight(i,w),farLip=riverHeight(end,farW);
+          const far=riverFrame(course,end);
+          mesh.faces.push([[coasterOffset(frame,edge+side*1.15,lip+.012),coasterOffset(far,farEdge+side*1.15,farLip+.012),
+            coasterOffset(far,farEdge+side*70,RIVER_STREET_Y-.2),coasterOffset(frame,edge+side*70,RIVER_STREET_Y-.2)],'#383448']);
         }
-        if(i%30===0){
-          const a=p(i,toe+side*.10,.018), b=p(i,edge-side*.12,.018);
-          mesh.faces.push([[a,b,p(i+.065,edge-side*.12,.018),p(i+.065,toe+side*.10,.018)],'#46485c']);
+        if(inCut){
+          strip(toe,toe+side*.13,toe,toe+side*.13,'#384252',.029);
+          const lit=i<1035||(i>=1110&&i<1615)||i>=1745;
+          if(lit&&i<RIVER_FORK){
+            const pink=side<0,x=edge-side*.48,y=farEdge-side*.48,wash=(.32+.14*Math.cos(i*.027))*mix;
+            strip(edge-side*1.87,edge-side*.30,farEdge-side*1.87,farEdge-side*.30,
+              interpolateColor(raw,pink?'#c56d9f':'#4aabb4',wash),.022);
+            strip(edge-side*.98,edge-side*.34,farEdge-side*.98,farEdge-side*.34,
+              interpolateColor(raw,pink?'#e17ab2':'#60d4cf',wash+.17),.037);
+            strip(x-side*.19,x+side*.19,y-side*.19,y+side*.19,pink?'#aa6390':'#4da3a4',.050);
+            strip(x-side*.047,x+side*.047,y-side*.047,y+side*.047,pink?'#ff80c6':'#73fff1',.073);
+          }
+          if((i-start)%15===0){
+            const span=.10;
+            mesh.faces.push([[p(i,slope,.035),p(i,edge-side*.14,.035),p(i+span,farEdge-side*.14,.035),
+              p(i+span,slope,.035)],'#524f64']);
+          }
+        }else{
+          strip(edge-side*.40,edge-side*.30,farEdge-side*.40,farEdge-side*.30,i>=RIVER_HIGHWAY?'#b8c6d3':'#d5b08d',.025);
         }
-      }else{
-        strip(edge-side*.45,edge-side*.35,farEdge-side*.45,farEdge-side*.35,'#e3b894',.025);
+      }
+      const nearCross=Math.min(Math.abs(i-RIVER_ENTRY_CROSS),Math.abs(i-RIVER_EXIT_CROSS))<8;
+      if(!inCut&&!nearCross&&Math.abs(i-RIVER_LENGTH)>8){
+        const paint=(x1,x2,s,e,color)=>mesh.faces.push([[p(s,x1,.042),p(e,x1,.042),p(e,x2,.042),p(s,x2,.042)],color]);
+        if(i>=RIVER_HIGHWAY-36){
+          if((i-start)%10===0)for(const x of [-3.15,3.15])paint(x-.06,x+.06,i,Math.min(end,i+2.35),'#d9dce2');
+          paint(-w+.78,-w+.87,i,end,'#d7b98f');
+        }else if((i-start)%10===0&&(i<RIVER_GATE-20||i>RIVER_EXIT_CROSS)){
+          paint(-.13,-.044,i,Math.min(end,i+2.4),'#ddbf8e');paint(.044,.13,i,Math.min(end,i+2.4),'#ddbf8e');
+        }
+      }
+      if(part===2&&inCut&&(i-start)%15===0){
+        for(const side of [-1,1]){
+          const x=side*(RIVER_TOE+.26),z=Math.min(i+.42,end);
+          mesh.faces.push([[p(i,x-side*.12,.056),p(z,x-side*.12,.056),
+            p(z,x+side*.20,.056),p(i,x+side*.20,.056)],side<0?'#cf9b9f':'#81b7b4',false,.010]);
+        }
+      }
+      if(part===2&&inCut&&(i-start)%10===0){
+        const stripOffset=Math.sin(i*.018)*.92-1.2;
+        const length=Math.min(end,i+3.2);
+        mesh.faces.push([[p(i,stripOffset,.019),p(length,stripOffset+.19,.019),p(length,stripOffset+.81,.019),
+          p(i,stripOffset+.64,.019)],i%3?'#3a4053':'#3d485c']);
       }
     }
-    if(!inCut&&i%15===0&&Math.abs(i-RIVER_LENGTH)>8){
-      const dash=(x1,x2)=>mesh.faces.push([[p(i,x1,.03),p(i+2.8,x1,.03),p(i+2.8,x2,.03),p(i,x2,.03)],'#d4bf92']);
-      dash(-.14,-.05);dash(.05,.14);
-    }
   }
-  const finish=coasterMesh(course,course.frames[RIVER_LENGTH].point,14);
-  const width=riverWidth(RIVER_LENGTH)-.35,cell=width*2/14;
-  for(let row=0;row<2;row++)for(let col=0;col<14;col++){
+  const finish=coasterMesh(course,course.frames[RIVER_LENGTH].point,16);
+  const width=riverWidth(RIVER_LENGTH)-.40,cell=width*2/16;
+  for(let row=0;row<2;row++)for(let col=0;col<16;col++){
     const a=RIVER_LENGTH+(row-1)*cell/RIVER_STEP,b=a+cell/RIVER_STEP,x=-width+col*cell;
-    finish.faces.push([[riverPoint(course,a,x,.042),riverPoint(course,b,x,.042),riverPoint(course,b,x+cell,.042),riverPoint(course,a,x+cell,.042)],
-      (row+col)%2?'#202435':'#fff4df']);
+    finish.faces.push([[riverPoint(course,a,x,.058),riverPoint(course,b,x,.058),
+      riverPoint(course,b,x+cell,.058),riverPoint(course,a,x+cell,.058)],(row+col)%2?'#202435':'#fff4df']);
   }
 }
+
 function buildRiverPuddle(course,h){
   const frame=riverFrame(course,h.index),m=coasterMesh(course,frame.point,12);
   const p=(x,z,lift)=>riverPoint(course,h.index+z/RIVER_STEP,h.x+x,lift);
@@ -11017,13 +11186,13 @@ function riverFencePanel(mesh,at,width,height,wire='#8c8b9e'){
 function buildRiverGate(course){
   const f=riverFrame(course,RIVER_GATE),m=coasterMesh(course,f.point,39);
   for(const side of [-1,1]){
-    const x=side*7.71;
+    const x=side*(riverWidth(RIVER_GATE)+.08);
     worldLocalBox(m,f,x-.22,-.10,-.29,x+.22,3.33,.29,['#b4a5a2','#656071','#d3c3ad']);
     worldLocalBox(m,f,x-.16,3.33,-.16,x+.16,3.68,.16,['#ffb578','#d97d69','#ffdfa1']);
     riverFencePanel(m,(u,v)=>worldLocalPoint(f,x+side*(.24+u),v,0),8.8,2.8);
-    for(let j=0;j<4;j++){
-      const z=-4-j*5.0;
-      riverFencePanel(m,(u,v)=>worldLocalPoint(f,x+side*9.04,v,z+u),5,2.8,'#767489');
+    for(let j=0;j<3;j++){
+      const index=RIVER_GATE+2+j*3.8;
+      riverFencePanel(m,(u,v)=>riverPoint(course,index+u/RIVER_STEP,side*(riverWidth(index)+1.12),v),5.5,2.45,'#767489');
     }
   }
 }
@@ -11032,11 +11201,12 @@ function riverGateMotion(course,painter){
   const swing=(1-Math.exp(-age*6.8))*(Math.PI*.54)+Math.sin(age*12)*Math.exp(-age*3.9)*.19;
   const m={faces:[],beams:[]};
   for(const side of [-1,1]){
-    const at=(u,v)=>worldLocalPoint(f,side*(7.71-u*Math.cos(swing)),v-u*.052*Math.sin(swing),u*Math.sin(swing));
-    riverFencePanel(m,at,7.67,2.82);
-    m.beams.push([at(.08,.24),at(7.58,2.75),.081,'#97939f']);
+    const width=riverWidth(RIVER_GATE)+.08;
+    const at=(u,v)=>worldLocalPoint(f,side*(width-u*Math.cos(swing)),v-u*.052*Math.sin(swing),u*Math.sin(swing));
+    riverFencePanel(m,at,width-.04,2.82);
+    m.beams.push([at(.08,.24),at(width-.14,2.75),.081,'#97939f']);
     if(side===1&&Math.cos(swing)>.10){
-      const notice=at(4,1.72);
+      const notice=at(3.25,1.72);
       notice[2]-=.12*f.forward[2];notice[0]-=.12*f.forward[0];
       painter.sprite({kind:'riverNotice',size:3.5,angle:swing},notice);
     }
@@ -11084,26 +11254,157 @@ function buildRiverGauge(course,index,side){
     stroke(index,x,index+(j%2===0?1.1:.58),x,.082,j>5?'#ff968c':'#f2cf96');
   }
 }
-function buildRiverMural(course,index,side,heron){
-  const m=coasterMesh(course,course.frames[index].point,32);
-  const pt=([u,v])=>riverPoint(course,index+u/RIVER_STEP,side*(5.45+v),.075);
-  const stroke=(points,width,color)=>{for(let i=1;i<points.length;i++)m.beams.push([pt(points[i-1]),pt(points[i]),width,color]);};
-  if(heron){
-    const sun=Array.from({length:19},(_,i)=>[3.1+2.65*Math.cos(i*Math.PI/9),2.65+1.76*Math.sin(i*Math.PI/9)]);
-    m.faces.push([sun.map(pt),'#bb557f']);
-    for(let i=0;i<3;i++)stroke([[1.1,1.5+i*.41],[5.05,1.5+i*.41]],.085,'#e8909b');
-    const wing=[[-10,4.56],[-6.6,3.15],[-3.2,2.32],[-.9,.97],[1.7,1.0],[3.6,1.78],[3.12,3.12],[4.76,3.68],[7.55,3.47],[4.93,3.15],[4.5,2.88],[5.08,1.50],[3.4,.42],[.35,.35],[-3.5,1.67],[-8.7,2.8]];
-    m.faces.push([wing.slice(0,5).map(pt),'#564f74']);
-    stroke(wing,.14,'#6bf9ef');stroke([[-9.5,4.14],[-4.65,2.37],[-2.9,2.13]],.115,'#fa81cd');
-    stroke([[-7.9,3.25],[-4.22,1.96],[-2.7,1.86]],.105,'#f57dc3');
-    stroke([[1,.36],[-1.75,.14],[-4.7,.16]],.10,'#ffd478');
+// Wide, hand-drawn letterforms make the pieces readable from the racing line.
+const RIVER_LETTER_STROKES={
+  A:[[[.04,-.03],[.44,.96],[.62,1.01],[1,.07]],[[.24,.34],[.81,.44]]],
+  D:[[[.10,.04],[.10,.93],[.53,.98],[.89,.78],[.95,.43],[.68,.13],[.26,.06],[.10,.04]]],
+  E:[[[.90,.96],[.12,.90],[.09,.07],[.91,.13]],[[.12,.54],[.74,.58]]],
+  F:[[[.11,.04],[.17,.91],[.86,1.02]],[[.15,.52],[.68,.56]]],
+  I:[[[.12,.88],[.84,1.0]],[[.49,.94],[.44,.09]],[[.07,.035],[.86,.14]]],
+  L:[[[.18,.96],[.12,.08],[.91,.12]]],
+  N:[[[.06,.05],[.13,.98],[.87,.15],[.97,1.04]]],
+  O:[[[.81,.94],[.39,.95],[.13,.74],[.08,.35],[.33,.12],[.75,.10],[.98,.39],[.96,.71],[.81,.94]]],
+  P:[[[.09,.05],[.16,.92],[.80,1.00],[.97,.79],[.86,.55],[.17,.47]]],
+  R:[[[.08,.03],[.14,.94],[.79,1],[.99,.76],[.80,.53],[.19,.46]],[[.5,.51],[1.05,.045]]],
+  S:[[[.91,.91],[.58,1.02],[.19,.90],[.095,.68],[.83,.47],[.96,.21],[.55,.07],[.11,.10]]],
+  T:[[[.05,.91],[.97,1.04]],[[.49,.95],[.39,.03]]],
+  U:[[[.09,.94],[.08,.32],[.25,.12],[.66,.12],[.91,.34],[.98,1]]],
+  W:[[[.05,.96],[.19,.07],[.49,.61],[.73,.14],[.97,1.05]]]
+};
+function riverBankPainter(course,index,side,half){
+  const image=document.createElement('canvas');
+  image.width=512;image.height=128;
+  const paint=image.getContext('2d'),toe=.39,top=5.52;
+  paint.setTransform(image.width/(2*half),0,0,-image.height/(top-toe),image.width*.5,image.height*top/(top-toe));
+  // Split at the same deck diagonal so the texture lies on the actual mesh.
+  const first=index-half/RIVER_STEP,last=index+half/RIVER_STEP,vertices=[];
+  const start=RIVER_JOIN+Math.floor((first-RIVER_JOIN)/RIVER_DECK_STRIDE)*RIVER_DECK_STRIDE;
+  for(let a=start;a<last;a+=RIVER_DECK_STRIDE){
+    const b=a+RIVER_DECK_STRIDE,lo=(Math.max(first,a)-a)/RIVER_DECK_STRIDE,hi=(Math.min(last,b)-a)/RIVER_DECK_STRIDE;
+    for(const [lower,upper] of [[0,.7],[.7,RIVER_WIDTH-RIVER_TOE]]){
+      const height=upper-lower,v1=(Math.max(toe,lower)-lower)/height,v2=(Math.min(top,upper)-lower)/height;
+      if(v1>=v2)continue;
+      const outline=[[lo,v1],[hi,v1],[hi,v2],[lo,v2]];
+      const corners=[[a,lower],[b,lower],[b,upper],[a,upper]].map(([n,v])=>riverPoint(course,n,side*(RIVER_TOE+v)));
+      for(const half of [-1,1]){
+        const clipped=[];
+        for(let i=0;i<outline.length;i++){
+          const p=outline[i],q=outline[(i+1)%outline.length];
+          const near=half*(p[0]-p[1]),far=half*(q[0]-q[1]);
+          if(near>=0)clipped.push(p);
+          if((near<0&&far>0)||(near>0&&far<0)){
+            const f=near/(near-far);
+            clipped.push([p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f]);
+          }
+        }
+        const mapped=clipped.map(([along,across])=>{
+          const weights=half>0?[1-along,along-across,across,0]:[1-across,0,along,across-along];
+          const point=[0,1,2].map(axis=>corners.reduce((sum,v,i)=>sum+v[axis]*weights[i],axis===1?.035:0));
+          return [...point,side<0?(a+along*RIVER_DECK_STRIDE-first)/(last-first):
+            (last-a-along*RIVER_DECK_STRIDE)/(last-first),(top-lower-across*height)/(top-toe)];
+        });
+        for(let i=1;i+1<mapped.length;i++)vertices.push(mapped[0],mapped[i],mapped[i+1]);
+      }
+    }
+  }
+  course.decals.push({image,vertices,point:course.frames[index].point,radius:half+12});
+  const face=(points,color)=>{
+    paint.fillStyle=color;paint.beginPath();
+    points.forEach(([x,y],i)=>i?paint.lineTo(x,y):paint.moveTo(x,y));
+    paint.closePath();paint.fill();
+  };
+  const ellipse=(u,v,w,h,color)=>{
+    paint.fillStyle=color;paint.beginPath();paint.ellipse(u,v,w,h,0,0,Math.PI*2);paint.fill();
+  };
+  return {face,ellipse};
+}
+function buildRiverGraffiti(course,index,side,word,colors,style){
+  const [mist,shadow,trim,fill,flash]=colors,rounded=style==='bubble';
+  const advance=style==='wild'?4.42:style==='block'?4.10:3.92;
+  const {face,ellipse}=riverBankPainter(course,index,side,word.length*advance*.5+2.8);
+  let cursor=-word.length*advance*.5;
+  for(let letter=0;letter<word.length;letter++){
+    const glyph=RIVER_LETTER_STROKES[word[letter]];
+    if(!glyph){cursor+=advance*.58;continue;}
+    const x0=cursor,bob=.19*Math.sin(letter*1.7+index),y0=1.33+bob;
+    cursor+=advance;
+    const skew=style==='wild'?.78:rounded?-.20:.22;
+    const paths=glyph.map(path=>path.map(([x,y])=>[x0+x*(advance-.88)+skew*y,
+      y0+y*(2.85+.14*Math.cos(letter*1.6))+(x-.5)*bob]));
+    const stroke=(p,q,r,color,dx=0,dy=0,cap=rounded)=>{
+      const len=Math.hypot(q[0]-p[0],q[1]-p[1]),nx=(q[1]-p[1])*r/len,ny=(p[0]-q[0])*r/len;
+      const a=[p[0]+dx,p[1]+dy],b=[q[0]+dx,q[1]+dy];
+      face([[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]],color);
+      if(cap)ellipse(a[0],a[1],r,r,color);
+    };
+    const broad=rounded?.58:.47;
+    const layers=[
+      [.91,mist,0,0],[.78,shadow,.29,-.22],[.74,trim,0,0],[broad+.09,'#282336',0,0],
+      [broad,fill,0,0]
+    ];
+    for(const [r,tone,dx,dy] of layers){
+      for(const path of paths){
+        for(let j=1;j<path.length;j++)stroke(path[j-1],path[j],r,tone,dx,dy);
+        if(rounded){
+          const end=path.at(-1);
+          ellipse(end[0]+dx,end[1]+dy,r,r,tone);
+        }
+      }
+    }
+    for(const path of paths){
+      for(let j=1;j<path.length;j++){
+        const a=path[j-1],b=path[j];
+        if(a[1]<y0+.80&&b[1]<y0+.80)continue;
+        const mix=.15+(letter+j)%3*.11;
+        const cut=[a[0]+(b[0]-a[0])*mix,a[1]+(b[1]-a[1])*mix];
+        stroke([cut[0]-.14,cut[1]+.09],[b[0]-.14,b[1]+.09],.071,flash,0,0,false);
+      }
+    }
+    for(let j=0;j<4;j++){
+      const sx=x0+((j*2.17+letter*.63)%advance)-.32,sy=j%2===0?.65+j*.12:4.65+.09*(j%3);
+      ellipse(sx,sy,.061+.024*(j%3),.045+.02*(j%3),j===1?flash:trim);
+    }
+    if((letter+index)%3!==1){
+      const d=x0+.67+letter*.28%1.25,y=y0-.21;
+      face([[d-.11,y+.24],[d+.14,y+.25],[d+.066,y-.49],[d-.053,y-.42]],fill);
+      ellipse(d+.02,y-.62,.052,.071,fill);
+    }
+  }
+  const right=cursor-.45,left=-word.length*advance*.5-.86;
+  if(style==='wild'){
+    face([[right-5.3,1.0],[right-.31,1.40],[right-1.12,1.86],[right+1.88,1.62],[right-.47,.33],[right-.15,.91]],shadow);
+    face([[right-5.1,.98],[right-.08,1.43],[right-.92,1.79],[right+1.65,1.60],[right-.39,.47],[right+.09,1.06]],trim);
   }else{
-    for(let k=0;k<3;k++){
-      const points=Array.from({length:15},(_,i)=>[-10+i*1.5,.55+k*.83+(1.2+.16*k)*(.5+.5*Math.sin(i*.63-k*.42))]);
-      stroke(points,.11,['#5af3eb','#e487cb','#ffc792'][k]);
+    face([[left,.73],[right,1.10],[right-1.03,.91],[left+1.87,.49]],trim);
+    for(const [u,v] of [[left+.13,3.87],[right-.34,3.95]]){
+      face([[u,v+.54],[u+.12,v+.12],[u+.61,v],[u+.14,v-.10],[u,v-.49],[u-.14,v-.10],[u-.62,v],[u-.12,v+.12]],flash);
     }
   }
 }
+function buildRiverKoi(course,index,side){
+  const {face:paint,ellipse}=riverBankPainter(course,index,side,12);
+  ellipse(-2.2,2.64,6.15,1.72,'#a95d91');
+  ellipse(-2.2,2.64,5.86,1.60,'#e391a6');
+  paint([[-8.1,2.94],[3.8,2.94],[3.52,2.75],[-8.1,2.75]],'#925b88');
+  paint([[-7.9,2.42],[3.46,2.42],[2.99,2.26],[-7.6,2.26]],'#a76289');
+  const body=[[-6.9,2.16],[-5.04,3.13],[-2.67,3.73],[.40,3.97],[3.28,3.56],[5.13,2.89],
+    [4.39,2.10],[1.93,1.62],[-1.08,1.62],[-4.17,1.81],[-6.9,2.16]];
+  ellipse(-.59,2.7,5.79,1.19,'#512f64');
+  paint(body,'#def3dd');
+  paint([[-5.04,3.13],[-5.61,4.02],[-3.45,4.66],[-2.13,3.62]],'#fa698b');
+  paint([[-2.20,1.70],[.76,.52],[1.62,1.63]],'#ff8eb0');
+  paint([[-6.87,2.17],[-10,.83],[-9.59,2.34],[-10.3,3.33],[-7.4,2.93],[-5.92,2.49]],'#ff9b92');
+  paint([[-4.81,2.86],[-3.71,3.54],[-2.49,3.77],[-2.13,3.12],[-2.68,2.29],[-4.47,2.38]],'#fb737d');
+  paint([[-.82,1.62],[.33,2.22],[1.79,2.34],[2.56,1.92],[1.92,1.62]],'#f173a3');
+  paint([[2.87,3.63],[3.73,3.34],[3.26,2.72],[2.61,2.71],[2.32,3.25]],'#f98a83');
+  ellipse(3.58,2.93,.30,.22,'#574165');
+  ellipse(3.67,2.98,.084,.068,'#fff5d1');
+  for(const [u,v,w] of [[5.78,2.70,.31],[7.10,3.08,.50],[8.58,3.85,.62],[6.8,4.46,.22],[-8.14,4.44,.21],[-5.4,.81,.23]]){
+    ellipse(u,v,w,w*.60,'#6df4df');ellipse(u,v,w*.68,w*.40,'#657a91');
+    ellipse(u-w*.27,v+w*.15,w*.19,w*.115,'#ddfff1');
+  }
+}
+
 function buildRiverOutfall(course,index,side){
   const f=riverFrame(course,index),m=coasterMesh(course,f.point,26);
   // The opening is drawn directly on the inclined concrete, with a thick rim.
@@ -11285,31 +11586,218 @@ function buildRiverHeron(course,index){
   m.beams.push([eye,worldLocalPoint(f,x+1.95,base+8.67,-.35),.10,'#fff6c9']);
 }
 
-function buildRiverExit(course){
-  // Keep the high side of the last bend in concrete while the low side opens to downtown.
-  for(let i=2220;i<RIVER_LENGTH+70;i+=6){
-    const end=i+6, f=riverFrame(course,i),m=coasterMesh(course,f.point,24);
+// The old flood channel continues in both directions. Cut its right bank
+// around the edges of the access road, leaving the open channel beside it.
+function buildRiverChannelBranches(course){
+  for(const [first,last,join] of [[-30,RIVER_JOIN,RIVER_JOIN],[RIVER_FORK,RIVER_LENGTH+195,RIVER_FORK]]){
+    const axis=course.frames[join];
     for(const side of [-1,1]){
-      const wallHeight=n=>{
-        const ramp=riverFade(2220,2265,n)*(1-riverFade(2318,2402,n));
-        return .14+.64*riverFade(2266,2350,n)+(side===1?2.10:.54)*ramp;
+      const slice=index=>{
+        const edge=riverPoint(course,index,side*(riverWidth(index)+1.15),.012);
+        const x=edge[0]-axis.point[0],z=edge[2]-axis.point[2],offset=x*axis.right[0]+z*axis.right[2];
+        const depth=x*axis.forward[0]+z*axis.forward[2],outer=Math.max(70,Math.abs(offset)+49);
+        const contours=[-outer,-RIVER_WIDTH-1.15,-RIVER_WIDTH,-RIVER_TOE-.7,-RIVER_TOE,-1.16,1.03,
+          RIVER_TOE,RIVER_TOE+.7,RIVER_WIDTH,RIVER_WIDTH+1.15,outer];
+        const points=contours.map(value=>{
+          const u=side<0?Math.min(offset,value):Math.max(offset,value);
+          const bank=riverBankHeight(Math.min(Math.abs(u),RIVER_WIDTH));
+          const rise=(RIVER_STREET_Y-riverBankHeight(RIVER_WIDTH))*riverFade(RIVER_WIDTH+1.15,RIVER_WIDTH+4.4,Math.abs(u));
+          return worldLocalPoint(axis,u,bank+rise,depth);
+        });
+        return {edge,points};
       };
-      const rim=(n,outer,top)=>riverPoint(course,n,side*(riverWidth(n)+.26+outer),(top?wallHeight(n):-.035));
-      m.faces.push([[rim(i,0,false),rim(end,0,false),rim(end,0,true),rim(i,0,true)],side>0?'#686579':'#74697c']);
-      m.faces.push([[rim(i,0,true),rim(end,0,true),rim(end,.40,true),rim(i,.40,true)],'#968998']);
-      if(i%18===0&&i<2475){
-        const mark=side<0?'#ff9ac7':'#83ede2';
-        m.beams.push([rim(i+1,.1,true),rim(i+2.2,.1,true),.093,mark]);
+      let i=first,a=slice(i);
+      while(i<last){
+        const end=Math.min(last,i+5),b=slice(end),m=coasterMesh(course,riverFrame(course,i).point,175,course.ground);
+        const colors=['#383448','#777080','#656074','#646075','#424658','#466a7c','#414659','#536075','#546076','#777684','#383448'];
+        for(let j=1;j<a.points.length;j++){
+          const corners=[a.points[j-1],b.points[j-1],b.points[j],a.points[j]];
+          if(Math.hypot(corners[3][0]-corners[0][0],corners[3][2]-corners[0][2])+
+              Math.hypot(corners[2][0]-corners[1][0],corners[2][2]-corners[1][2])<.001)continue;
+          m.faces.push([corners,colors[j-1]]);
+        }
+        const edge=side<0?a.points.at(-1):a.points[0],far=side<0?b.points.at(-1):b.points[0];
+        m.faces.push([[a.edge,b.edge,far,edge],side<0?'#625c72':'#56566e']);
+        if(side===1&&i>RIVER_GATE+6&&i<RIVER_JOIN-16&&a.edge[1]+.31<edge[1]){
+          const light=(road,top,height)=>road.map((value,axis)=>value+(top[axis]-value)*height+(axis===0?-.025:0));
+          m.faces.push([[light(a.edge,edge,.49),light(b.edge,far,.49),
+            light(b.edge,far,.53),light(a.edge,edge,.53)],'#76b7bf',false,.018]);
+        }
+        i=end;a=b;
       }
     }
   }
-  for(const i of [2220,2232,2244]){
-    const mesh=coasterMesh(course,course.frames[i].point,23);
-    for(const [a,b] of [[[0,8.2],[2.8,9.32]],[[2.8,9.32],[1.9,7.82]]]){
-      mesh.beams.push([riverPoint(course,i+a[0],a[1],.08),riverPoint(course,i+b[0],b[1],.08),.17,'#ffdf9f']);
+  buildRiverBranchRail(course,RIVER_JOIN,-17,-206);
+  buildRiverBranchRail(course,RIVER_FORK,19,194);
+  for(const [join,offset] of [[RIVER_JOIN,-88],[RIVER_JOIN,-170],[RIVER_FORK,85],[RIVER_FORK,156]]){
+    const axis=course.frames[join],point=worldLocalPoint(axis,0,0,offset);
+    const f={...axis,point},mesh=coasterMesh(course,point,38);
+    worldLocalBox(mesh,f,-14,5.25,-2.2,14,6.13,2.2,['#666079','#414359','#746b81']);
+    for(const side of [-1,1]){
+      const x=side*11.4;
+      worldLocalBox(mesh,f,x-.65,3.15,-2.15,x+.65,5.46,2.15,['#777387','#535366','#8e8292']);
+      riverTube(mesh,f,[[-14,6.35,side*2.1],[14,6.35,side*2.1]],.18,'#776a81');
+    }
+    for(let i=-12;i<=12;i+=4){
+      riverTube(mesh,f,[[i,5.17,-2.16],[i+.64,5.17,-2.16]],.13,'#ffc29e');
+      riverTube(mesh,f,[[i,6.02,-2.06],[i,6.38,-2.06]],.14,'#938397');
     }
   }
 }
+function buildRiverIntersection(course,index,entering){
+  const depth=5.0,frame=course.frames[index],m=coasterMesh(course,frame.point,92);
+  const at=(x,y,z)=>worldLocalPoint(frame,x,y,z);
+  const base=(s,z)=>riverWidth(index+z/RIVER_STEP)*s;
+  const face=(points,color)=>m.faces.push([points.map(p=>at(...p)),color,false,.015]);
+  for(const side of [-1,1]){
+    const x=side*77,edge=z=>base(side,z)+side*.03;
+    face([[edge(-depth),.03,-depth],[x,.03,-depth],[x,.03,depth],[edge(depth),.03,depth]],'#38394d');
+    for(let i=14;i<74;i+=8){
+      face([[side*i,.044,-.072],[side*(i+3.3),.044,-.072],[side*(i+3.3),.044,.072],[side*i,.044,.072]],'#d2b986');
+    }
+    for(const direction of [-1,1]){
+      const z=direction*depth;
+      face([[edge(z),.21,z],[x,.21,z],[x,.21,z+direction*1.65],[edge(z+direction*1.65),.21,z+direction*1.65]],'#8f808a');
+      face([[edge(z),.02,z],[x,.02,z],[x,.21,z],[edge(z),.21,z]],'#d0adab');
+    }
+    for(let j=0;j<7;j++){
+      const z=-4.3+j*1.2,u=base(side,z)+side*1.28;
+      face([[u,.072,z],[u+side*2.35,.072,z],[u+side*2.35,.072,z+.39],[u,.072,z+.39]],'#ddd2bb');
+    }
+    const px=side*9.2,pz=side*7.2;
+    riverTube(m,frame,[[px,-.18,pz],[px,5.3,pz],[px-side*2.45,5.3,pz]],.14,'#80768a');
+    const head=px-side*2.35;
+    worldLocalBox(m,frame,head-.21,4.25,pz-.28,head+.21,5.19,pz+.18,['#292a39','#4b4654','#50465a']);
+    for(const [y,color] of [[5.0,entering?'#ee8793':'#7a3857'],[4.73,'#77584e'],[4.45,entering?'#355f59':'#72f5ba']]){
+      m.beams.push([at(head-.08,y,pz-.30),at(head+.08,y,pz-.30),.15,color]);
+    }
+    const cabinet=side*10.65;
+    worldLocalBox(m,frame,cabinet-.48,-.19,-6.8,cabinet+.48,1.53,-6.1,['#697d80','#484f5f','#b1b4a0']);
+  }
+  for(const z of [-depth-1.35,depth+.80]){
+    for(let x=-5.5;x<5.5;x+=1.1){
+      face([[x,.053,z],[x+.52,.053,z],[x+.52,.053,z+.94],[x,.053,z+.94]],'#dad2c3');
+    }
+  }
+  if(entering){
+    // The cross street's sidewalk continues through a lowered drive apron.
+    for(let j=0;j<5;j++){
+      const z=depth+2.1+j*.46;
+      face([[base(-1,z),.048,z],[base(1,z),.048,z],[base(1,z+.44),.048,z+.44],[base(-1,z+.44),.048,z+.44]],
+        j%2?'#a29190':'#aa9b96');
+    }
+    const z=depth+2.04;
+    face([[base(-1,z),.058,z],[base(1,z),.058,z],[base(1,z+.12),.058,z+.12],[base(-1,z+.12),.058,z+.12]],'#dbc7a6');
+  }
+}
+function buildRiverCorner(course,index,side,z,warehouse){
+  const f=course.frames[index],m=coasterMesh(course,f.point,57);
+  const left=side<0?-41:11.6,right=side<0?-11.6:41,near=z-4.1,far=z+4.1;
+  const high=warehouse?5.1:3.85,ink=side<0?'#f274bb':'#78d8d8';
+  const box=(x,y,n,r,t,b,c)=>worldLocalBox(m,f,x,y,n,r,t,b,c);
+  const walls=warehouse?['#696276','#4c4f65','#837586']:['#6c596c','#56465a','#8f7285'];
+  box(left,-.29,near,right,high,far,walls);
+  box(left-.21,high-.23,near-.16,right+.21,high+.14,far+.16,['#9b8a94','#74647a','#927b8e']);
+  const edge=side<0?right+.029:left-.029;
+  riverTube(m,f,[[left+.37,high-.43,near-.035],[right-.37,high-.43,near-.035]],.088,ink);
+  riverTube(m,f,[[edge,high-.43,near],[edge,high-.43,far]],.088,ink);
+  for(let x=left+2;x<right-1;x+=4.2){
+    const lit=(Math.floor(x/4.2)+index)%3!==1;
+    box(x,2.52,near-.046,x+2.49,3.25,near+.017,
+      lit?['#b59b90','#8c808e','#9b8896']:['#374052','#4b465b','#635971']);
+    for(let j=1;j<3;j++)riverTube(m,f,[[x+j*.8,2.52,near-.067],[x+j*.8,3.25,near-.067]],.055,'#5a5367');
+  }
+  for(const face of [near-.052,far+.052]){
+    const x=side*(warehouse?16.1:19.6)-1.27;
+    box(x,.075,face-.025,x+2.54,2.27,face+.025,['#434458','#696071','#6c6174']);
+    for(let j=1;j<5;j++)riverTube(m,f,[[x,.30+j*.35,face-.026],[x+2.54,.30+j*.35,face-.026]],.049,'#827688');
+  }
+  if(warehouse){
+    const x=side*(25+index%5);
+    box(x-1.6,high,.3+z,x+1.8,high+1.25,2.9+z,['#696573','#5b5167','#aa8992']);
+    box(x-1.68,high+1.16,.21+z,x+1.86,high+1.35,2.99+z,['#a48f9b','#877488','#ae96a0']);
+  }
+}
+function buildRiverFreeway(course){
+  for(let i=RIVER_HIGHWAY-63;i<RIVER_LENGTH+186;i+=6){
+    const end=i+6,m=coasterMesh(course,course.frames[i].point,46);
+    const edge=(n)=>riverWidth(n),join=(n)=>riverFade(RIVER_HIGHWAY-62,RIVER_HIGHWAY-18,n);
+    const at=(n,x,y)=>riverPoint(course,n,x,y);
+    const strip=(a,b,c,d,y,ink)=>m.faces.push([[at(i,a,y),at(end,c,y),at(end,d,y),at(i,b,y)],ink]);
+    const width=edge(i),farWidth=edge(end);
+    // The second carriageway comes up beside the feeder, across a concrete median.
+    const near=-width-1.32,farNear=-farWidth-1.32;
+    const outside=near-7.2*join(i),farOutside=farNear-7.2*join(end);
+    strip(outside,near,farOutside,farNear,.024,'#303447');
+    strip(outside+.14,outside+.25,farOutside+.14,farOutside+.25,.044,'#b9b5bd');
+    if((i-RIVER_HIGHWAY+63)%12===0&&join(i)>.96){
+      const x=(outside+near)*.5,other=(farOutside+farNear)*.5;
+      m.faces.push([[at(i,x-.056,.044),at(i+2.2,other-.056,.044),at(i+2.2,other+.056,.044),at(i,x+.056,.044)],'#bac2cd']);
+    }
+    const median=(n,w,x,y)=>at(n,-w-x,y);
+    m.faces.push([[median(i,width,.75,0),median(end,farWidth,.75,0),
+      median(end,farWidth,.85,.65),median(i,width,.85,.65)],'#777285']);
+    m.faces.push([[median(i,width,.85,.65),median(end,farWidth,.85,.65),
+      median(end,farWidth,1.14,.65),median(i,width,1.14,.65)],'#9f8f9e']);
+    m.faces.push([[median(i,width,1.14,.65),median(end,farWidth,1.14,.65),
+      median(end,farWidth,1.27,0),median(i,width,1.27,0)],'#5d5d72']);
+    if(i<RIVER_HIGHWAY){
+      const taper=riverFade(RIVER_HIGHWAY-49,RIVER_HIGHWAY,i);
+      const fa=width-.47,fb=farWidth-.47;
+      if(taper<.94)strip(fa-1.13*(1-taper),fa,fb-1.08*(1-taper),fb,.047,'#c1a3a4');
+    }
+  }
+}
+function buildRiverBranchRail(course,join,start,end){
+  const f=course.frames[join],sign=Math.sign(start);
+  for(let length=start;sign*length<=sign*end;length+=7*sign){
+    for(const side of [-1,1]){
+      const x=side*(RIVER_WIDTH+.61),base=riverBankHeight(RIVER_WIDTH);
+      // The far bank stays continuous while the access ramp cuts the near one.
+      if(side>0&&Math.abs(length)<103)continue;
+      const p=(h,z)=>worldLocalPoint(f,x,base+h,z);
+      const m=coasterMesh(course,p(0,length),16);
+      m.beams.push([p(-.12,length),p(.86,length),.14,'#837688'],
+        [p(.87,length),p(.87,length+7*sign),.10,'#b893aa']);
+      if(Math.round(length/7)%3===0){
+        m.beams.push([p(.83,length-.21),p(.83,length+.21),.145,side<0?'#f68ab4':'#87f5e9']);
+      }
+    }
+  }
+}
+
+function buildRiverExit(course){
+  for(let i=RIVER_FORK-33;i<2460;i+=5){
+    const end=i+5,m=coasterMesh(course,course.frames[i].point,27);
+    for(const side of [-1,1]){
+      const level=n=>{
+        const ramp=riverFade(RIVER_FORK-3,RIVER_FORK+38,n)*(1-riverFade(2316,2334,n));
+        const feeder=riverFade(2354,2370,n)*(1-riverFade(2432,RIVER_HIGHWAY,n));
+        return (side<0?1.16:.86)*ramp+.62*feeder;
+      };
+      if(level(i)+level(end)<.02)continue;
+      const edge=(n,offset,top)=>riverPoint(course,n,side*(riverWidth(n)+.28+offset),top?level(n):-.10);
+      m.faces.push([[edge(i,0,false),edge(end,0,false),edge(end,0,true),edge(i,0,true)],side<0?'#6c637b':'#656176']);
+      m.faces.push([[edge(i,0,true),edge(end,0,true),edge(end,.32,true),edge(i,.32,true)],'#a091a3']);
+      if(i%15===2)m.beams.push([edge(i+.6,.09,true),edge(i+1.35,.09,true),.12,side<0?'#ffce88':'#a2fff1']);
+    }
+  }
+  // Turn chevrons are paint on the right bank and continue across the ramp.
+  for(const i of [2158,2169,2180,2190,2200,2211,2222]){
+    const m=coasterMesh(course,course.frames[i].point,22);
+    const center=Math.min(5.9,riverWidth(i)-2.8);
+    const arrow=(along,across)=>riverPoint(course,i+(along*.83-across*.56)/RIVER_STEP,center+along*.56+across*.83,.14);
+    m.faces.push([[arrow(-1.95,-.26),arrow(.25,-.26),arrow(.25,.26),arrow(-1.95,.26)],'#ffe29e',false,.036]);
+    m.faces.push([[arrow(.22,-.83),arrow(1.86,0),arrow(.22,.83)],'#ffe29e',false,.036]);
+  }
+  const i=2191,f=course.frames[i],m=coasterMesh(course,f.point,31),x=riverWidth(i)+2.7,y=riverHeight(i,riverWidth(i));
+  worldLocalBox(m,f,x-1.38,y+1.9,-.15,x+1.38,y+3.3,.17,['#333d54','#4d5570','#64748a']);
+  for(const dx of [-1.06,1.06])riverTube(m,f,[[x+dx,y-.15,0],[x+dx,y+2.05,0]],.14,'#aaa0a9');
+  for(const [a,b] of [[[-.83,2.62],[.75,2.62]],[[.22,3.08],[.78,2.62]],[[.22,2.16],[.78,2.62]]]){
+    riverTube(m,f,[[x+a[0],y+a[1],-.19],[x+b[0],y+b[1],-.19]],.138,'#ffe8a7');
+  }
+}
+
 function drawRiverRipples(painter,course,h){
   if(h.splashAt==null)return;
   const age=(raceElapsed-h.splashAt)/1000;
@@ -11330,24 +11818,40 @@ function drawRiverRipples(painter,course,h){
 
 function buildRiverWorks(course){
   buildRiverBankDetails(course);
+  buildRiverFreeway(course);
+  for(const index of [RIVER_ENTRY_CROSS,RIVER_EXIT_CROSS]){
+    buildRiverCorner(course,index,-1,-13,true);
+    buildRiverCorner(course,index,1,-14,false);
+    buildRiverCorner(course,index,-1,17,false);
+    buildRiverCorner(course,index,1,16,true);
+  }
   buildRiverHeron(course,951);
   buildRiverExit(course);
+  buildRiverIntersection(course,RIVER_ENTRY_CROSS,true);
+  buildRiverIntersection(course,RIVER_EXIT_CROSS,false);
   buildRiverGate(course);
   buildRiverPumpTower(course,149,-1);
   buildRiverPumpTower(course,1026,1);
   buildRiverPumpTower(course,1510,1);
   buildRiverPowerLine(course,[385,452,528,601,673],-1);
   buildRiverPowerLine(course,[1325,1396,1471,1540],1);
-  buildRiverPowerLine(course,[2090,2163,2235],-1);
+  buildRiverPowerLine(course,[2090,2163],-1);
   for(const b of RIVER_BRIDGES)buildRiverBridge(course,b);
   for(const [i,s,big] of [[20,-1,false],[70,1,true],[135,-1,true],[203,1,false],[436,-1,false],[687,1,false],
-    [996,-1,true],[1150,1,false],[1498,1,true],[1680,-1,false],[1988,1,false],[2325,-1,false]])
+    [996,-1,true],[1150,1,false],[1498,1,true],[1680,-1,false],[1988,1,false],[2371,-1,true],[2387,1,false]])
     buildRiverDepot(course,i,s,big);
   for(const [i,s] of [[174,-1],[1110,1],[1782,-1]])buildRiverTank(course,i,s);
   for(const [i,s] of [[390,1],[503,-1],[775,1],[1085,-1],[1425,1],[1690,-1],[2092,1]])buildRiverOutfall(course,i,s);
-  for(const [i,s,bird] of [[445,-1,false],[844,1,false],[1350,-1,false],[1648,-1,true],[2120,1,false]])
-    buildRiverMural(course,i,s,bird);
-  for(let i=318,j=0;i<2225;i+=112+(j%3)*11,j++)buildRiverGauge(course,i,j%2?-1:1);
+  const wallPieces=[
+    [451,-1,'DRAIN',['#7c577a','#533351','#ff86c1','#ffa379','#fff0b6'],'wild'],
+    [741,1,'TIDE',['#565b8b','#382d63','#bc9eff','#78eadc','#e0fff4'],'block'],
+    [833,-1,'NO SLEEP',['#765789','#492d60','#f883c0','#dcacd8','#ffe9e7'],'bubble'],
+    [1665,-1,'RUNOFF',['#605988','#443464','#83f6de','#c1e887','#ffffbd'],'wild'],
+    [2022,1,'FLOOD',['#86576e','#57344f','#ffce92','#ff83a3','#ffe9d2'],'block']
+  ];
+  for(const placement of wallPieces)buildRiverGraffiti(course,...placement);
+  for(const [index,side] of [[1008,1],[1410,-1]])buildRiverKoi(course,index,side);
+  for(let i=318,j=0;i<RIVER_FORK-18;i+=112+(j%3)*11,j++)buildRiverGauge(course,i,j%2?-1:1);
   for(let i=-15,j=0;i<RIVER_LENGTH+100;i+=i<280||i>2280?34:57+(j%3)*7,j++)riverLamp(course,i,(j%2)*2-1,j%3===1);
 }
 function drawRiverDebris(painter,course,h){
@@ -11450,7 +11954,7 @@ function drawRiverNotice(actor){
 function drawRiverSpray(actor){
   const age=(raceElapsed-actor.car.riverSplashAt)/1000;
   if(!Number.isFinite(age)||age<0||age>=.65)return;
-  const t=age/.65,w=WORLD_CAR_WIDTH*actor.scaleX;
+  const t=age/.65,w=actor.carWidth*actor.scaleX;
   ctx.save();ctx.translate(actor.x,actor.y);ctx.rotate(actor.lean);ctx.lineCap='round';
   for(const side of [-1,1]){
     ctx.save();ctx.scale(side*w,w);
@@ -19682,7 +20186,10 @@ function getRaceDistance(car) {
 // Both drivers use the same viewport/projection; cosmetic lean and exhaust do
 // not enlarge the collider. Keep a two-percent arcade allowance at the edges.
 function getCarCollisionHalfWidth(car){
-  if(isWorldCourse())return WORLD_CAR_WIDTH*(1-CAR_CONTACT_INSET)/(2*activeWorldCourse().halfWidth);
+  if(isWorldCourse()){
+    const course=activeWorldCourse();
+    return (course.carWidth??WORLD_CAR_WIDTH)*(1-CAR_CONTACT_INSET)/(2*course.halfWidth);
+  }
   const responsive=clamp(W/1000,.85,1),distance=getPlayerContactDistance();
   const projection=(CAMERA_DEPTH+player.fovOffset)/distance;
   const roadHalf=projection*ROAD_WIDTH*W/2;
@@ -19751,7 +20258,7 @@ function sweepContact(x0, z0, x1, z1, halfWidth, minZ, maxZ) {
 
 function getRoadLimits(z) {
   if(isWorldCourse()){
-    const limit=currentLevel===LEVEL_RIVER?(riverWidth(z/SEGMENT_LENGTH)-WORLD_CAR_WIDTH/2)/RIVER_WIDTH:activeWorldCourse().railLimit;
+    const limit=currentLevel===LEVEL_RIVER?(riverWidth(z/SEGMENT_LENGTH)-RIVER_CAR_WIDTH/2)/RIVER_WIDTH:activeWorldCourse().railLimit;
     return {left:limit,right:limit};
   }
   const segment = getSeg(z);
