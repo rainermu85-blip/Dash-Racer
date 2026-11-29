@@ -4765,7 +4765,10 @@ const LEVEL_WORLDS = [
 ];
 function isPointToPoint(level=currentLevel){return level===LEVEL_DREAM||level===LEVEL_ORBITAL||level===LEVEL_COAST;}
 function isWorldCourse(level=currentLevel){return level===LEVEL_COASTER||level===LEVEL_BACKYARD;}
-function raceLapCount(level=currentLevel){return isPointToPoint(level)||level===LEVEL_PARADISE||isWorldCourse(level)?1:3;}
+function raceLapCount(level=currentLevel){
+  if(isPointToPoint(level)||level===LEVEL_PARADISE)return 1;
+  return isWorldCourse(level)?2:3;
+}
 const HIGHWAY_CROSSINGS = [
   { index: 32, kind: 'train', countdown: true }, { index: 215, kind: 'road' },
   { index: 735, kind: 'road' }, { index: 995, kind: 'train' }
@@ -5074,8 +5077,12 @@ function drawLastLapBanner() {
   size*=.5;ctx.font=`italic bold ${size}px "Gravity Pixel",monospace`;
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
   const cobalt=isBlackoutFinale();
+  const outline=Math.max(.8,size*.055);
+  if(currentLevel===LEVEL_BACKYARD){
+    ctx.strokeStyle='rgba(16,39,63,.82)';ctx.lineWidth=outline+1.6;ctx.strokeText('LAST LAP',0,1);
+  }
   ctx.fillStyle=cobalt?'rgba(255,255,255,.28)':'rgba(82,196,255,.28)';ctx.fillText('LAST LAP',0,1);
-  ctx.strokeStyle=cobalt?'#fff':'#79efff';ctx.lineWidth=Math.max(.8,size*.055);
+  ctx.strokeStyle=cobalt?'#fff':'#79efff';ctx.lineWidth=outline;
   ctx.shadowColor='#26bfff';ctx.shadowBlur=cobalt?0:3;ctx.strokeText('LAST LAP',0,1);ctx.restore();
 }
 
@@ -10564,7 +10571,8 @@ function drawCoasterActor(actor,time) {
 }
 
 function drawWorldActor(actor,time,backyard) {
-  if(!backyard||!drawBackyardActor(actor,time))drawCoasterActor(actor,time);
+  if(actor.kind==='lastLapBanner')drawLastLapBanner();
+  else if(!backyard||!drawBackyardActor(actor,time))drawCoasterActor(actor,time);
 }
 
 function renderWorldCourse(course) {
@@ -10621,6 +10629,11 @@ function renderWorldCourse(course) {
     painter.sprite({kind:'car',car,lean},point);
   }
   if(depthRenderer){
+    if(lastLapElapsed!==null&&!player.finished){
+      // Render the banner above the depth-tested roadway and scenery.
+      const center=Math.round(H*.5);
+      sprites.push({kind:'lastLapBanner',depth:WORLD_NEAR,bounds:[0,Math.max(0,center-24),W,Math.min(H,center+24)]});
+    }
     depthRenderer.draw(course,camera,painter,sprites,time,backyard);
     return;
   }
@@ -10629,6 +10642,7 @@ function renderWorldCourse(course) {
     if(item.kind==='face')scenePoly(item.points,item.color);
     else drawWorldActor(item,time,backyard);
   }
+  drawLastLapBanner();
 }
 
 // Backyard Blast: scene units keep the cars small next to domestic objects.
@@ -18487,7 +18501,7 @@ function startRace() {
     ov.style.background = '';
     document.getElementById('introScreen').classList.add('hide');
     popNum(3);
-    updateControlUI();
+    updateHUD(performance.now());
 }
 
 function raceFinishDistance(){return TRACK_LENGTH*(raceLapCount());}
@@ -18518,17 +18532,21 @@ function trophyIcon(rank){
     const label=['Gold','Silver','Bronze'][rank-1],id='podium-metal-'+rank;
     return `<svg class="trophy-icon" viewBox="0 0 24 28" role="img" aria-label="${label} trophy"><defs><linearGradient id="${id}" x2="1" y2="1"><stop stop-color="${colors[0]}"/><stop offset=".52" stop-color="${colors[1]}"/><stop offset="1" stop-color="${colors[2]}"/></linearGradient></defs><g fill="url(#${id})" stroke="${colors[2]}" stroke-width=".7"><path d="M5 3H1v5c0 5 4 7 8 7v-3C5 12 4 10 4 7V6h2zm14 0h4v5c0 5-4 7-8 7v-3c4 0 5-2 5-5V6h-2z"/><path d="M5 1h14v7c0 5-3 9-7 9S5 13 5 8zM10 17h4v6h-4zM6 24h12v3H6z"/></g><path d="M8 3h2v6l-2-1z" fill="${colors[0]}" opacity=".8"/></svg>`;
 }
-// One board per course. Keep earned entries usable if browser storage is unavailable.
+// Keep earned entries usable when browser storage is unavailable.
 const sessionScores=new Map();
 const finishPoints=[600,400,250,150,100,50];
 let raceScore=null;
-function scoreKeyPrefix(level){return 'turboDash.scores.v1.'+level+'.';}
+function scoreKeyPrefix(level,laps=raceLapCount(level)){
+    // Use a separate key space for the two formerly single-lap courses.
+    const courseKey=isWorldCourse(level)&&laps>1?`${level}-${laps}laps`:level;
+    return `turboDash.scores.v1.${courseKey}.`;
+}
 const recordTypes={points:'High Score',lap:'Fastest Lap',race:'Fastest Race'};
 function recordValue(entry,type){return type==='points'?entry.points+' PTS':formatRaceTime(type==='lap'?entry.lapTime:entry.time);}
 function orderScores(a,b){return b.points-a.points||a.time-b.time||a.id.localeCompare(b.id);}
-function readCourseEntries(level){
-    const prefix=scoreKeyPrefix(level);
-    const entries=new Map(sessionScores.get(level));
+function readCourseEntries(level,laps=raceLapCount(level)){
+    const prefix=scoreKeyPrefix(level,laps);
+    const entries=new Map(sessionScores.get(prefix));
     try{
         for(let i=0;i<localStorage.length;i++){
             const key=localStorage.key(i);
@@ -18547,10 +18565,16 @@ function readCourseEntries(level){
 function rankCourseEntries(level,entries){
     const byTime=(a,b)=>a.time-b.time||a.id.localeCompare(b.id);
     const race=[...entries].sort(byTime).slice(0,5);
-    // Older records contain the race time only. On one-lap courses this is also the lap.
-    const laps=raceLapCount(level)===1?race.map(e=>({...e,lapTime:e.time})):
+    const lapCount=raceLapCount(level);
+    // The race time from the former one-lap format still measures a full lap.
+    const laps=lapCount===1?race.map(e=>({...e,lapTime:e.time})):
         entries.flatMap(e=>(Array.isArray(e.laps)?e.laps:[]).filter(t=>Number.isFinite(t)&&t>0)
           .map(lapTime=>({...e,lapTime})));
+    if(lapCount>1&&isWorldCourse(level)){
+        for(const entry of readCourseEntries(level,1)){
+            if(entry.time>0)laps.push({...entry,id:`one-lap:${entry.id}`,lapTime:entry.time});
+        }
+    }
     return {points:[...entries].sort(orderScores).slice(0,5),race,
         lap:laps.sort((a,b)=>a.lapTime-b.lapTime||byTime(a,b)).slice(0,5)};
 }
@@ -18600,11 +18624,11 @@ function saveRaceScore(){
         if(keep.has(entry.id))localStorage.setItem(prefix+entry.id,JSON.stringify(entry));
         for(const old of dropped)localStorage.removeItem(prefix+old.id);
     }catch{
-        const session=sessionScores.get(currentLevel)||new Map();
+        const session=sessionScores.get(prefix)||new Map();
         if(keep.has(entry.id))session.set(entry.id,entry);
-        sessionScores.set(currentLevel,session);
+        sessionScores.set(prefix,session);
     }
-    const session=sessionScores.get(currentLevel);
+    const session=sessionScores.get(prefix);
     for(const old of dropped)session?.delete(old.id);
     raceScore.result={entry,record,leadPoints,placePoints:finishPoints[place],board:boards.points};
 }
@@ -19196,13 +19220,13 @@ function advanceRaceStep(dt){
       lapTimes[player.lap - 1] = lapTime;
       if (lapTime < bestLapTime) bestLapTime = lapTime;
       playerLapStart=lapEnd;currentLapTime=raceElapsed-lapEnd;player.lap++;
-      if(player.lap===3&&raceLapCount()>1)lastLapElapsed=0;
+      const maxLaps = raceLapCount();
+      if(maxLaps>1&&player.lap===maxLaps)lastLapElapsed=0;
       segments.forEach(s => {
         if (s.pylon) s.pylon.active = true;
         if (s.barrier) { s.barrier.active = true; s.barrier.state = 'idle'; s.barrier.blinkCount = 0; }
         if (s.lightning) s.lightning.active = true;
       });
-      const maxLaps = raceLapCount();
       if (player.lap > maxLaps) {
         player.finished = true;currentLapTime=0;
         saveRaceScore();

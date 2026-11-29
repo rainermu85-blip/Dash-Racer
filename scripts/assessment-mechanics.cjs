@@ -182,16 +182,17 @@ module.exports = async function runMechanics(browser, baseUrl) {
       record('all-levels-paint-checkered-finish', paintedFinishes.every(sample => sample.whiteCells >= 10), paintedFinishes);
       record('all-levels-have-no-finish-banner', paintedFinishes.every(sample=>sample.finishLabels===0)&&typeof drawUnderwaterFinish==='undefined', paintedFinishes);
       const lastLapMaps=[];
-      for(const level of[1,2,3,4,5,6]){
+      for(const [level,totalLaps] of [[1,3],[2,3],[3,3],[4,3],[5,1],[6,3],[11,2],[12,2]]){
         reset(level);opponents.length=0;
-        if(level===5){state='countdown';cntVal=0;cntTimer=.999;}
-        else{player.lap=2;player.z=TRACK_LENGTH-1;player.speed=3600;}
-        let painted=0;const text=ctx.fillText;
-        ctx.fillText=function(label,...args){if(label==='LAST LAP')painted++;return text.call(this,label,...args);};
-        try{tick();}finally{ctx.fillText=text;}
-        lastLapMaps.push({level,lap:player.lap,elapsed:lastLapElapsed,painted});
+        if(totalLaps===1){state='countdown';cntVal=0;cntTimer=.999;}
+        else{player.lap=totalLaps-1;player.z=TRACK_LENGTH-1;player.speed=3600;}
+        let painted=0;const canvas=CanvasRenderingContext2D.prototype,text=canvas.fillText;
+        canvas.fillText=function(label,...args){if(label==='LAST LAP')painted++;return text.call(this,label,...args);};
+        try{tick();}finally{canvas.fillText=text;}
+        lastLapMaps.push({level,totalLaps,lapCount:raceLapCount(),lap:player.lap,elapsed:lastLapElapsed,painted});
       }
-      record('last-lap-only-on-circuit-maps',lastLapMaps.every(sample=>sample.level===5?sample.elapsed===null&&sample.painted===0&&sample.lap===1:sample.elapsed!==null&&sample.painted===1&&sample.lap===3),lastLapMaps);
+      record('last-lap-only-on-circuit-maps',lastLapMaps.every(sample=>sample.lapCount===sample.totalLaps&&sample.lap===sample.totalLaps&&
+        (sample.totalLaps===1?sample.elapsed===null&&sample.painted===0:sample.elapsed!==null&&sample.painted===1)),lastLapMaps);
 
       const glassWall = 0.8;
       const wallContacts = [];
