@@ -56,6 +56,32 @@ module.exports=async function assessNormalPace(browser,baseUrl){
      const a=run(role==='ai'?'player':'ai',330,fps,'normal',false).frames;
      record(`same-engine-same-normal-pace-${role}-${fps}fps`,p.every((v,i)=>Math.abs(v.speed-a[i].speed)<.01&&Math.abs(v.bonus-a[i].bonus)<1e-7));
     }
+    const coastThroughDrop=(role,useTurbo=false)=>{
+     const car=setup(role,402,60,LEVEL_COASTER);
+     const before=car.speed,dt=1/120;
+     car.z=(COASTER_DROP_START-18)*SEGMENT_LENGTH;
+     let crest,peak=before,largestStep=0,turboUsed=false;
+     for(let i=0;i<1800&&car.z<(COASTER_DROP_END+40)*SEGMENT_LENGTH;i++){
+      const previous=car.speed;
+      if(car.z<COASTER_DROP_START*SEGMENT_LENGTH)crest=previous;
+      if(useTurbo&&!turboUsed&&car.z>(COASTER_DROP_START+65)*SEGMENT_LENGTH){
+       player.boosts=1;keys.boost=true;turboUsed=true;
+      }
+      advanceRaceStep(dt);
+      peak=Math.max(peak,car.speed);
+      largestStep=Math.max(largestStep,Math.abs(car.speed-previous));
+     }
+     return {before,crest,peak,end:car.speed,largestStep};
+    };
+    const playerDrop=coastThroughDrop('player'),opponentDrop=coastThroughDrop('ai');
+    record('redline-drop-builds-and-releases-speed-for-both-drivers',
+     playerDrop.crest===playerDrop.before&&Math.abs(playerDrop.end-playerDrop.before)<.01&&
+     playerDrop.peak>playerDrop.before*1.23&&playerDrop.largestStep<playerDrop.before*.01&&
+     Object.keys(playerDrop).every(key=>Math.abs(playerDrop[key]-opponentDrop[key])<.01),
+     {player:playerDrop,opponent:opponentDrop});
+    const turboDrop=coastThroughDrop('player',true);
+    record('redline-turbo-adds-speed-on-top-of-the-descent',
+     turboDrop.peak>playerDrop.peak*1.10&&Math.abs(turboDrop.end-playerDrop.end)<.01,turboDrop);
     for(const damage of['pylon','barrier','offroad']){
      const control=run('player',370,60,'normal',false,damage),boosted=run('player',370,60,'normal',true,damage);
      const last=boosted.frames.at(-1),other=control.frames.at(-1);

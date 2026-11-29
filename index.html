@@ -5747,10 +5747,11 @@ function stepEngineSpeed(speed,target,base,dt,accel,boost,offroad,braking){
     return Math.max(target,speed-accel*decel*dt);
 }
 function advanceNormalAndTurboSpeed(car,dt,base,offroad,limit=Infinity){
-    car.normalBaseSpeed=base;car.cleanSpeedBonus??=0;
+    const descent=currentLevel===LEVEL_COASTER&&!offroad&&!car.wallContactSide?redlineDescentPace(car.z):1;
+    car.normalBaseSpeed=base*descent;car.cleanSpeedBonus??=0;
     car.cleanSpeedCooldown=Math.max(0,(car.cleanSpeedCooldown||0)-dt);
     const reference=car.normalSpeed??car.speed,ceiling=player.maxSpeed*(1+CLEAN_SPEED_LIMIT);
-    const earned=Math.min(ceiling,base*(1+car.cleanSpeedBonus));
+    const earned=Math.min(ceiling,base*(1+car.cleanSpeedBonus))*descent;
     if(!racerFinished(car)){
         if(offroad||car.wallContactSide){
             car.cleanSpeedBonus=Math.max(0,car.cleanSpeedBonus-CLEAN_SPEED_LIMIT/3*dt);
@@ -5759,15 +5760,18 @@ function advanceNormalAndTurboSpeed(car,dt,base,offroad,limit=Infinity){
             car.cleanSpeedBonus=Math.min(CLEAN_SPEED_LIMIT,car.cleanSpeedBonus+CLEAN_SPEED_LIMIT/CLEAN_SPEED_BUILD_TIME*dt);
         }
     }
-    let target=Math.min(ceiling,base*(1+car.cleanSpeedBonus),limit)*(offroad?.36:1);
+    let target=Math.min(Math.min(ceiling,base*(1+car.cleanSpeedBonus))*descent,limit)*(offroad?.36:1);
     if(racerFinished(car))target=0;
     const accel=car.accel??player.accel,braking=car!==player&&car.trafficLimit<car.speed;
     // This is the trajectory the car would follow on the same road without turbo.
-    car.normalSpeed=stepEngineSpeed(reference,target,base,dt,accel,0,offroad,braking);
+    const engineSpeed=stepEngineSpeed(reference,target,base,dt,accel,0,offroad,braking);
+    // Gravity fills part of the gap to the downhill target alongside engine acceleration.
+    car.normalSpeed=engineSpeed+clamp(target-engineSpeed,0,base*(descent-1)*dt);
     const boost=car.isChevronBoosting?2:car.isBoosting?1:0;
     if(boost){
         car.turboRecovery=true;
-        const turboTarget=Math.min(player.maxSpeed*(boost===2?2.31:1.65),limit)*(offroad?.36:1);
+        const turboPace=(boost===2?2.31:1.65)+(descent-1)*.45;
+        const turboTarget=Math.min(player.maxSpeed*turboPace,limit)*(offroad?.36:1);
         car.speed=stepEngineSpeed(car.speed,racerFinished(car)?0:turboTarget,base,dt,accel,boost,offroad,braking);
     }else if(car.turboRecovery&&car.speed>car.normalSpeed){
         // Let the residual turbo fade into the moving normal trajectory.
@@ -9165,6 +9169,7 @@ const WORLD_CAR_WIDTH = 1.94;
 const COASTER_RAIL_INSET = .24;
 const WORLD_NEAR = 1.45;
 const COASTER_VIEW = 188;
+const COASTER_DROP_START=775,COASTER_DROP_END=970;
 const COASTER_BOOSTS = new Map([[91,-.46],[311,.44],[685,-.45],[903,.31],[1128,-.43],
   [1354,.41],[1588,-.42],[1916,.44]]);
 const GHOST_TRAIN = {entry:1952,galleryEnd:2024,cemeteryEnd:2112,exit:2200};
@@ -9250,11 +9255,17 @@ function makeWorldCourse(stations, settings) {
   return {...settings,frames,track,metresPerSegment,railLimit,ground:[],meshes:[],props:[],visitors:[],rides:[]};
 }
 
+function redlineDescentPace(z){
+  const progress=clamp((z/SEGMENT_LENGTH-COASTER_DROP_START)/(COASTER_DROP_END-COASTER_DROP_START),0,1);
+  // Ease in after the crest and return to normal pace as the deck levels out.
+  return 1+.34*Math.sin(Math.PI*progress)**2;
+}
+
 function buildCoasterRoute(){
   if(!coasterCourse){
     coasterCourse=makeWorldCourse(COASTER_STATIONS,{length:COASTER_LENGTH,halfWidth:COASTER_HALF_WIDTH,
       railInset:COASTER_RAIL_INSET,viewDistance:COASTER_VIEW,boosts:COASTER_BOOSTS,maxBank:.79,
-      cameraGap:7.1,cameraHeight:4.25,cameraDip:.19});
+      cameraGap:6.0,cameraHeight:3.35,cameraDip:.16});
     buildCoasterSteel(coasterCourse);
     buildCoasterFair(coasterCourse);
   }
@@ -9364,13 +9375,20 @@ function buildCoasterSteel(course) {
         const edge=(lane/6-1)*width;
         paint.strip(edge,edge+width/6,.022,(lane+Number(i===0))%2?'#eae0d0':'#201e29');
       }
-    } else if (i>=150 && i<800) {
-      paint.strip(-.28,.28,.016,'#232532');
-      if (i%8===0) paint.strip(-.19,.19,.032,'#747481');
-    } else {
-      for (const side of [-1,1]) if (i%12===0) paint.strip(side*1.48-.041,side*1.48+.041,.021,'#9e97a0');
+    } else if (i%12===0) {
+      paint.strip(-.10,.10,.024,indoor?'#8b829d':'#aaa3ab',.08,.90);
     }
+    const dropping=i>=COASTER_DROP_START&&i<COASTER_DROP_END;
+    const beat=i%(dropping?24:40);
     for (const side of [-1,1]) {
+      if(!indoor&&i>step&&(beat===0||beat===step)){
+        const reflector=side*(width-.75);
+        paint.strip(reflector-.27,reflector+.27,.027,beat===0?'#ffc29b':'#cf7d81',.10,.46);
+        if(beat===0){
+          const inside=side*(width-2);
+          paint.strip(Math.min(inside,reflector),Math.max(inside,reflector),.023,'#796a78',.55,.68);
+        }
+      }
       const outer=side*(width+.13);
       addWorldRail(mesh,a,b,side,width-COASTER_RAIL_INSET,width+.13,.24,-.55,
         [steel.top,steel.side,steel.shade,steel.red]);
