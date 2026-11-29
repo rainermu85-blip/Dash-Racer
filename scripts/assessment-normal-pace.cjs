@@ -57,7 +57,9 @@ module.exports=async function assessNormalPace(browser,baseUrl){
      record(`same-engine-same-normal-pace-${role}-${fps}fps`,p.every((v,i)=>Math.abs(v.speed-a[i].speed)<.01&&Math.abs(v.bonus-a[i].bonus)<1e-7));
     }
     const coastThroughDrop=(role,useTurbo=false)=>{
-     const car=setup(role,402,60,LEVEL_COASTER);
+     const car=setup(role,402*COASTER_PACE,60,LEVEL_COASTER);
+     car.cleanSpeedBonus=CLEAN_SPEED_LIMIT;car.maxSpeed=player.maxSpeed;
+     player.accel=RACE_BASE_ACCEL*COASTER_PACE;
      const before=car.speed,dt=1/120;
      car.z=(COASTER_DROP_START-18)*SEGMENT_LENGTH;
      let crest,peak=before,largestStep=0,turboUsed=false;
@@ -75,13 +77,21 @@ module.exports=async function assessNormalPace(browser,baseUrl){
     };
     const playerDrop=coastThroughDrop('player'),opponentDrop=coastThroughDrop('ai');
     record('redline-drop-builds-and-releases-speed-for-both-drivers',
-     playerDrop.crest===playerDrop.before&&Math.abs(playerDrop.end-playerDrop.before)<.01&&
+     Math.abs(playerDrop.crest-playerDrop.before)<.01&&Math.abs(playerDrop.end-playerDrop.before)<.01&&
      playerDrop.peak>playerDrop.before*1.23&&playerDrop.largestStep<playerDrop.before*.01&&
      Object.keys(playerDrop).every(key=>Math.abs(playerDrop[key]-opponentDrop[key])<.01),
      {player:playerDrop,opponent:opponentDrop});
     const turboDrop=coastThroughDrop('player',true);
     record('redline-turbo-adds-speed-on-top-of-the-descent',
      turboDrop.peak>playerDrop.peak*1.10&&Math.abs(turboDrop.end-playerDrop.end)<.01,turboDrop);
+    selectLevel(LEVEL_COASTER);startRace();
+    record('redline-has-faster-base-pace-for-the-entire-field',
+     player.maxSpeed===RACE_BASE_SPEED*COASTER_PACE&&player.accel===RACE_BASE_ACCEL*COASTER_PACE&&
+     opponents.every(car=>car.maxSpeed===player.maxSpeed*car.profile.pace));
+    selectLevel(1);startRace();
+    record('leaving-redline-restores-standard-race-pace',
+     player.maxSpeed===RACE_BASE_SPEED&&player.accel===RACE_BASE_ACCEL&&
+     opponents.every(car=>car.maxSpeed===RACE_BASE_SPEED*car.profile.pace));
     for(const damage of['pylon','barrier','offroad']){
      const control=run('player',370,60,'normal',false,damage),boosted=run('player',370,60,'normal',true,damage);
      const last=boosted.frames.at(-1),other=control.frames.at(-1);

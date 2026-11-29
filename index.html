@@ -5518,7 +5518,8 @@ function getSeg(z) {
     return segments[(idx % SEGMENT_COUNT + SEGMENT_COUNT) % SEGMENT_COUNT];
 }
 
-const player = { x:0, z:0, speed:0, maxSpeed:3600, accel:900, cleanSpeedBonus:0, lap:1, finished:false, collisionCooldown:0, hitFlash:0, steerLean:0, pitch:0, curveAheadSmooth:0, fovOffset:0, boosts:0, isBoosting:false, boostTimer:0, energyBallsCollected:0, isChevronBoosting:false, chevronBoostTimer:0, lastChevronPanelIdx:-1, lastChevronPanelLap:0, wallContactSide:0, wallHitCooldown:0 };
+const RACE_BASE_SPEED=3600,RACE_BASE_ACCEL=900;
+const player = { x:0, z:0, speed:0, maxSpeed:RACE_BASE_SPEED, accel:RACE_BASE_ACCEL, cleanSpeedBonus:0, lap:1, finished:false, collisionCooldown:0, hitFlash:0, steerLean:0, pitch:0, curveAheadSmooth:0, fovOffset:0, boosts:0, isBoosting:false, boostTimer:0, energyBallsCollected:0, isChevronBoosting:false, chevronBoostTimer:0, lastChevronPanelIdx:-1, lastChevronPanelLap:0, wallContactSide:0, wallHitCooldown:0 };
 
 // --- EINSTELLUNGEN FÜR DICH ZUM SPIELEN ---
 const STEER_SENSITIVITY = 2.0; // steering speed multiplier
@@ -5787,7 +5788,7 @@ function scaleCarSpeed(car,factor){
 }
 function applyPylonPenalty(car){
     // The HUD uses the player's shared 335 km/h scale, including for slower AI.
-    const loss=PYLON_SPEED_PENALTY_KMH*player.maxSpeed/335;
+    const loss=PYLON_SPEED_PENALTY_KMH*RACE_BASE_SPEED/335;
     car.speed=Math.max(0,car.speed-loss);
     if(Number.isFinite(car.normalSpeed))car.normalSpeed=Math.max(0,car.normalSpeed-loss);
 }
@@ -9169,6 +9170,7 @@ const WORLD_CAR_WIDTH = 1.94;
 const COASTER_RAIL_INSET = .24;
 const WORLD_NEAR = 1.45;
 const COASTER_VIEW = 188;
+const COASTER_PACE=1.27;
 const COASTER_DROP_START=775,COASTER_DROP_END=970;
 const COASTER_BOOSTS = new Map([[91,-.46],[311,.44],[685,-.45],[903,.31],[1128,-.43],
   [1354,.41],[1588,-.42],[1916,.44]]);
@@ -9268,6 +9270,7 @@ function buildCoasterRoute(){
       cameraGap:6.0,cameraHeight:3.35,cameraDip:.16});
     buildCoasterSteel(coasterCourse);
     buildCoasterFair(coasterCourse);
+    coasterCourse.mountains=makeCoasterMountainPanorama();
   }
   return coasterCourse.track;
 }
@@ -9344,6 +9347,17 @@ function buildWorldDeck(mesh,a,b,width,color,drop,bottomColor) {
   return {polygon,strip};
 }
 
+function paintWorldFinishRow(paint,innerWidth,deckLength,afterLine){
+  // One row on either side of the timing line, with square cells in world space.
+  const columns=10,cell=2*innerWidth/columns,span=cell/deckLength;
+  const start=afterLine?0:1-span,end=afterLine?span:1;
+  for(let i=0;i<columns;i++){
+    const left=-innerWidth+i*cell;
+    const color=(i+Number(afterLine))%2===0?'#fff7de':'#282b37';
+    paint.strip(left,left+cell,.025,color,start,end);
+  }
+}
+
 function addWorldRail(mesh,a,b,side,inner,outer,top,bottom,colors) {
   const crossSection=frame=>[
     coasterOffset(frame,side*inner,top),coasterOffset(frame,side*outer,top),
@@ -9370,18 +9384,16 @@ function buildCoasterSteel(course) {
     const indoor=i>=GHOST_TRAIN.entry&&i<GHOST_TRAIN.exit;
     const colors=indoor?ghostTrainRoom(i).palette.deck:['#32323d','#343440'];
     const paint=buildWorldDeck(mesh,a,b,width,colors[(i/step)%2],.48,'#292731');
-    if (i===0 || i===COASTER_LENGTH-step) {
-      for (let lane=0; lane<12; lane++) {
-        const edge=(lane/6-1)*width;
-        paint.strip(edge,edge+width/6,.022,(lane+Number(i===0))%2?'#eae0d0':'#201e29');
-      }
+    const finishDeck=i===0||i===COASTER_LENGTH-step;
+    if(finishDeck){
+      paintWorldFinishRow(paint,width-COASTER_RAIL_INSET,step*course.metresPerSegment,i===0);
     } else if (i%12===0) {
       paint.strip(-.10,.10,.024,indoor?'#8b829d':'#aaa3ab',.08,.90);
     }
     const dropping=i>=COASTER_DROP_START&&i<COASTER_DROP_END;
     const beat=i%(dropping?24:40);
     for (const side of [-1,1]) {
-      if(!indoor&&i>step&&(beat===0||beat===step)){
+      if(!indoor&&!finishDeck&&i>step&&(beat===0||beat===step)){
         const reflector=side*(width-.75);
         paint.strip(reflector-.27,reflector+.27,.027,beat===0?'#ffc29b':'#cf7d81',.10,.46);
         if(beat===0){
@@ -9956,17 +9968,39 @@ function makeWorldCamera(car,eye,yaw,pitch,roll,lens){
 }
 const worldReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-function drawCoasterSky(camera) {
-  const at=camera.horizon(W*.5);
+function makeCoasterMountainPanorama(){
+  const panorama=document.createElement('canvas');
+  panorama.width=2048;
+  panorama.height=128;
+  const art=panorama.getContext('2d'),base=panorama.height;
+  // Bake a periodic silhouette once, so its peaks keep the same shape through turns.
+  for(const [layer,color,height] of [[0,'#6c5475',base],[1,'#4d405e',base*.66]]){
+    art.fillStyle=color;
+    art.beginPath();
+    art.moveTo(0,base);
+    for(let x=0;x<=panorama.width;x+=2){
+      const azimuth=x/panorama.width*Math.PI*2;
+      const ridge=.54+.20*Math.sin(azimuth*7+layer)+.15*Math.sin(azimuth*13+layer*1.7)+.09*Math.sin(azimuth*23);
+      art.lineTo(x,base-height*ridge);
+    }
+    art.lineTo(panorama.width,base);
+    art.fill();
+  }
+  return panorama;
+}
+
+function drawCoasterSky(yaw,mountains) {
+  // Distant scenery tracks the heading while the foreground camera banks and pitches.
+  const at=H*.535,focalX=W*.94;
+  const backdrop=makeWorldCamera(null,[0,0,0],yaw,0,0,{focalX,focalY:H*.57,centerX:W*.5,centerY:at});
   const top=Math.min(0,at-H*.62);
   const sky=ctx.createLinearGradient(0,top,0,Math.max(H*.22,at+H*.15));
   sky.addColorStop(0,'#242347');sky.addColorStop(.32,'#495286');
   sky.addColorStop(.63,'#93658f');sky.addColorStop(.84,'#e39a84');sky.addColorStop(1,'#edd0a4');
   ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
-  const [x,y,z]=camera.eye;
-  const sun=camera.view([x+404,y+82,z+740]);
+  const sun=backdrop.view([404,82,740]);
   if(sun.z>130) {
-    const [sx,sy]=camera.screen(sun), radius=W*.089;
+    const [sx,sy]=backdrop.screen(sun), radius=W*.089;
     if(sx>-radius&&sx<W+radius) {
       ctx.save();
       ctx.beginPath();ctx.arc(sx,sy,radius,0,Math.PI*2);ctx.clip();
@@ -9977,24 +10011,20 @@ function drawCoasterSky(camera) {
     }
   }
   for (let j=0;j<12;j++) {
-    const angle=j*Math.PI/6+.14, cloud=camera.view([x+Math.sin(angle)*700,y+61+(j%3)*53,z+Math.cos(angle)*700]);
+    const angle=j*Math.PI/6+.14, cloud=backdrop.view([Math.sin(angle)*700,61+(j%3)*53,Math.cos(angle)*700]);
     if(cloud.z<215)continue;
-    const [sx,sy]=camera.screen(cloud), width=W*(.055+.044*(j%4));
+    const [sx,sy]=backdrop.screen(cloud), width=W*(.055+.044*(j%4));
     if(sx+width*1.7<0||sx-width>W)continue;
     scenePoly([[sx-width,sy],[sx-width*.36,sy-3],[sx+width*.28,sy-6],[sx+width*1.4,sy-6],[sx+width*.67,sy-1]],'#bb829e');
     scenePoly([[sx-width*.72,sy+4],[sx+width*.74,sy+1],[sx+width*.38,sy+6]],'#e9a393');
   }
-  const left=camera.horizon(0), right=camera.horizon(W);
-  scenePoly([[0,left],[W,right],[W,H],[0,H]],'#332c45');
-  for (const [layer,color] of [[0,'#6c5475'],[1,'#4d405e']]) {
-    const ridge=[[0,left+4]];
-    for (let i=0;i<=29;i++) {
-      const px=i*W/29, angle=camera.yaw+Math.atan((px-W*.5)/camera.focalX);
-      const contour=(.52+.22*Math.sin(angle*13+layer)+.14*Math.sin(angle*29+layer*1.7)+.08*Math.sin(angle*77));
-      ridge.push([px,camera.horizon(px)-contour*H*(layer===0?.063:.038)]);
-    }
-    ridge.push([W,right+8],[0,left+8]);
-    scenePoly(ridge,color);
+  ctx.fillStyle='#332c45';
+  ctx.fillRect(0,at,W,H-at);
+  const span=2*Math.PI*focalX,height=H*.075;
+  const center=W*.5-yaw*focalX;
+  // Wrap the panoramic texture without reshaping it as the camera pans.
+  for(let x=center-Math.ceil(center/span)*span;x<W;x+=span){
+    ctx.drawImage(mountains,x,at-height,span,height);
   }
 }
 
@@ -10748,7 +10778,7 @@ function renderWorldCourse(course) {
   const carWidth=course.carWidth??WORLD_CAR_WIDTH;
   if(river)drawRiverSky(course,camera,time);
   else if(backyard)drawBackyardSky(camera);
-  else drawCoasterSky(camera);
+  else drawCoasterSky(camera.yaw,course.mountains);
   if(depthRenderer){
     painter.sprite=(object,point=object.point)=>{
       const actor=projectWorldSprite(object,point,camera,course.viewDistance);
@@ -12351,8 +12381,6 @@ function triggerBackyardChevron(car,from,to){
 function buildBackyardTrack(course) {
   const {frames,halfWidth:width,railInset}=course, stride=4;
   const innerWidth=width-railInset;
-  const finishColumns=10, finishCell=2*innerWidth/finishColumns;
-  const finishRowSpan=finishCell/(stride*course.metresPerSegment);
   const launchers=new Map();
   for(const pad of BACKYARD_PADS){
     for(let i=pad.start;i<pad.start+BACKYARD_PAD_LENGTH;i+=stride)launchers.set(i,pad);
@@ -12371,14 +12399,7 @@ function buildBackyardTrack(course) {
       }
     }
     if(i===0||i+stride===course.length){
-      // Paint one row of squares on each side of the lap boundary.
-      const afterLine=i===0;
-      const start=afterLine?0:1-finishRowSpan, end=afterLine?finishRowSpan:1;
-      for(let cell=0;cell<finishColumns;cell++){
-        const left=-innerWidth+cell*finishCell;
-        const color=(cell+Number(afterLine))%2===0?'#fff7de':'#282b37';
-        paint.strip(left,left+finishCell,.025,color,start,end);
-      }
+      paintWorldFinishRow(paint,innerWidth,stride*course.metresPerSegment,i===0);
       continue;
     }
     const pad=launchers.get(i);
@@ -19764,7 +19785,7 @@ function updateHUD(ts) {
   const lapStr = Math.min(player.lap, maxLaps) + '/' + maxLaps;
   if (dom.lap !== lapStr) { lapEl.textContent = lapStr; dom.lap = lapStr; }
   
-  const spdStr = String(~~(player.speed * (335 / 3600)));
+  const spdStr = String(~~(player.speed * (335 / RACE_BASE_SPEED)));
   if (dom.spd !== spdStr) { spdEl.textContent = spdStr; dom.spd = spdStr; }
   
   const pPct = Math.min(100, Math.max(0, (pTotal / totalDist) * 100)).toFixed(1) + '%';
@@ -20139,6 +20160,9 @@ function startRace() {
     curveCamera.look=0;
     lastLapElapsed=null;
     clearTimeout(resultTimer); resultTimer = null;
+    const pace=currentLevel===LEVEL_COASTER?COASTER_PACE:1;
+    player.maxSpeed=RACE_BASE_SPEED*pace;
+    player.accel=RACE_BASE_ACCEL*pace;
     initBackground(); buildSegments(); initOpponents();
     initChapterTraffic();assignDriverNames();
     player.finishTime=null;opponents.forEach(car=>car.finishTime=null);
