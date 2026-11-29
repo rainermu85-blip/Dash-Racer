@@ -108,19 +108,38 @@ module.exports = async function assessConcreteRiver(browser,baseUrl) {
           riverElevation(RIVER_GATE)-riverElevation(RIVER_JOIN)>6&&riverElevation(RIVER_EXIT_CROSS)-riverElevation(RIVER_FORK)>6&&
           riverWidth(RIVER_HIGHWAY)>riverWidth(RIVER_EXIT_CROSS)+2,
           {entryOffset:sidewaysFrom(RIVER_GATE,RIVER_JOIN),exitOffset:sidewaysFrom(RIVER_EXIT_CROSS,RIVER_FORK)});
-        const testGate=who=>{
+        const testGate=(index,who)=>{
           reset();
+          const gate=riverCourse.gates.find(gate=>gate.index===index);
           const car=who==='player'?player:opponents[0];
-          const line=(RIVER_GATE-1.35/RIVER_STEP)*seg;
+          const line=(index-1.35/RIVER_STEP)*seg;
           car.x=.04;car.speed=car.normalSpeed=4200;car.z=line-60;
           advanceRaceStep(dt);
-          const closed=riverCourse.gateOpenedAt===null;
+          const closed=gate.openedAt===null;
           advanceRaceStep(dt);
-          const split=riverCourse.gateOpenedAt;
+          const split=gate.openedAt;
           for(let i=0;i<45;i++)advanceRaceStep(dt);
-          record(who+'-breaks-gate-on-contact',closed&&split>dt*1000&&split<dt*2000&&riverCourse.gateOpenedAt===split,split);
+          record(who+'-breaks-gate-on-contact-'+index,closed&&split>dt*1000&&split<dt*2000&&
+            gate.openedAt===split&&riverCourse.gates.filter(g=>g.openedAt!==null).length===1,split);
         };
-        testGate('player');testGate('opponent');
+        for(const index of [RIVER_GATE,RIVER_EXIT_GATE]){
+          testGate(index,'player');testGate(index,'opponent');
+        }
+        for(const [lane,turbo] of [[-.32,false],[.32,true]]){
+          reset();opponents.length=0;
+          player.z=(RIVER_FORK-8)*seg;player.x=lane;
+          player.speed=player.normalSpeed=3900;player.boosts=1;
+          let lowestSpeed=player.speed;
+          for(let frame=0;frame<1200&&player.z<(RIVER_EXIT_CROSS+7)*seg;frame++){
+            keys.left=player.x>lane+.018;keys.right=player.x<lane-.018;
+            keys.boost=turbo&&player.z>(RIVER_EXIT_GATE-9)*seg;
+            advanceRaceStep(dt);
+            lowestSpeed=Math.min(lowestSpeed,player.speed);
+          }
+          record('exit-ramp-is-driveable-'+lane+'-turbo-'+turbo,
+            player.z>=(RIVER_EXIT_CROSS+7)*seg&&riverCourse.gates[1].openedAt!==null&&lowestSpeed>3200,
+            {index:player.z/seg,lowestSpeed,boosts:player.boosts});
+        }
         reset();
         const pools=riverCourse.hazards.filter(h=>h.kind==='water');
         const area=outline=>Math.abs(outline.reduce((sum,[x,z],i)=>{
@@ -191,18 +210,34 @@ module.exports = async function assessConcreteRiver(browser,baseUrl) {
         reset();
         const cart=riverCourse.hazards.find(h=>h.kind==='cart');
         const rival=opponents[0];rival.z=cart.index*seg;rival.x=cart.x/w;rival.speed=rival.normalSpeed=3000;
+        const graze={x:rival.x+(carHalf+RIVER_CART_HALF_WIDTH*.975)/w,z:rival.z};
+        rival.x=graze.x;
+        riverRaceTravel(rival,graze,dt);
+        record('the-outer-edge-of-the-cart-can-be-grazed',cart.struckAt===null&&rival.speed===3000);
+        rival.x=cart.x/w;
         riverRaceTravel(rival,{x:rival.x,z:rival.z},dt);
         record('cart-knocked-out-of-line',cart.struckAt===raceElapsed&&rival.speed===2070,rival.speed);
-        reset();record('fresh-start',cart.struckAt===null&&riverCourse.gateOpenedAt===null&&player.surfaceVisits.size===0,player.surfaceVisits.size);
+        reset();
+        const thrown=riverCourse.thrownCart;
+        const cartIsSet=riverHazardActive(riverCourse,thrown);
+        player.z=(thrown.index-44)*seg-3;player.speed=player.normalSpeed=4300;
+        advanceRaceStep(dt);
+        const throwAt=riverCourse.cartThrowAt,airborne=throwAt!==null&&!riverHazardActive(riverCourse,thrown);
+        for(let i=0;i<Math.ceil(RIVER_CART_THROW_SECONDS/dt)+1;i++)advanceRaceStep(dt);
+        record('thrown-cart-becomes-a-hazard-only-after-landing',!cartIsSet&&airborne&&
+          riverHazardActive(riverCourse,thrown)&&riverCourse.cartThrowAt===throwAt);
+        reset();record('fresh-start',cart.struckAt===null&&riverCourse.gates.every(gate=>gate.openedAt===null)&&
+          riverCourse.cartThrowAt===null&&player.surfaceVisits.size===0,player.surfaceVisits.size);
         const world=riverCourse,pillars=world.hazards.filter(h=>h.kind==='pillar');
+        const [entryGate,exitGate]=world.gates;
         let frames=0,gateOpenedBy=null,splash=false,lastLap=false;
         while(frames++<230/dt&&(!player.finished||opponents.some(car=>car.finishTime===null))){
           const index=player.z/seg;
           const near=pillars.some(h=>Math.abs(index-h.index)<32);
           const target=near?0:index>300&&index<365?water.x/w:(index>700&&index<990?-.68:.22);
           keys.left=player.x>target+.025;keys.right=player.x<target-.025;keys.boost=player.boosts>0&&index>280;
-          const old=world.gateOpenedAt;advanceRaceStep(dt);
-          if(old===null&&world.gateOpenedAt!==null)gateOpenedBy=getRaceStandings()[0].driverTag;
+          const old=entryGate.openedAt;advanceRaceStep(dt);
+          if(old===null&&entryGate.openedAt!==null)gateOpenedBy=getRaceStandings()[0].driverTag;
           if(Number.isFinite(player.riverSplashAt))splash=true;
           lastLap||=lastLapElapsed!==null;
           if(frames%96===0)render(raceElapsed);
@@ -211,8 +246,9 @@ module.exports = async function assessConcreteRiver(browser,baseUrl) {
         const deadline=performance.now()+5000;
         while(!document.getElementById('continueBtn')&&performance.now()<deadline)await new Promise(resolve=>setTimeout(resolve,12));
         const times=[player,...opponents].map(car=>car.finishTime);
-        record('first-car-at-about-ten-seconds',world.gateOpenedAt>8500&&world.gateOpenedAt<11500,
-          {seconds:world.gateOpenedAt/1000,driver:gateOpenedBy});
+        record('first-car-at-about-ten-seconds',entryGate.openedAt>8500&&entryGate.openedAt<11500,
+          {seconds:entryGate.openedAt/1000,driver:gateOpenedBy});
+        record('exit-gate-breaks-during-full-race',exitGate.openedAt>entryGate.openedAt&&exitGate.openedAt<Math.min(...times));
         record('six-finish-times',times.every(t=>t>60000&&t<200000)&&splash&&!lastLap&&player.lap===2&&
           document.querySelectorAll('.results-table tbody tr').length===6&&readCourseEntries(LEVEL_RIVER).length>0,times);
         document.getElementById('continueBtn').click();

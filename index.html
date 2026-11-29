@@ -163,8 +163,6 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
 .result-driver{font-size:16px;letter-spacing:2px;text-shadow:1px 1px 0 #090411}
 .result-you{display:block;margin-top:5px;color:#81e7f2;font-size:6px;letter-spacing:1px}
 .result-time{text-align:right;color:#f3e5fa;font-size:12px;letter-spacing:0}
-.result-notes{display:flex;justify-content:space-between;gap:10px;margin:18px 3px 22px;color:#b7a3cc;font-size:8px;line-height:1.8}
-.result-notes strong{display:block;color:#ded0ed;font-size:10px;margin-top:5px;font-weight:normal}
 .result-panel.course-menu{text-align:left;padding:0;overflow:hidden}
 .course-body{padding:18px}
 .course-hero{display:block;width:100%;height:auto;aspect-ratio:760/430;border-bottom:2px solid var(--accent)}
@@ -182,15 +180,14 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
 .highscores h2{color:#82edfb;font-size:15px;letter-spacing:2px;margin:16px 0 9px}
 .highscores ol{list-style:none;padding:0;margin:0}
 .highscores li{display:grid;grid-template-columns:2em 1fr auto;align-items:center;gap:8px;padding:7px 10px;text-align:left;border-bottom:1px solid #3b2348;color:#decde6;font-size:11px;font-variant-numeric:tabular-nums}
-.highscores li[aria-current]{background:#263046;color:#a4f8ff}
 .highscores b{letter-spacing:2px}
 .score-total{color:#ffe066;font-size:15px;margin:12px 0 6px}
 .score-detail{color:#cbb3d9;font-size:9px;line-height:1.7}
 .score-record{color:#8de9f1;font-size:11px;margin:5px 0}
 .results-loading{padding:35px 0;color:#b7dbe9;font-size:10px;line-height:2}
 .results-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-@media(max-width:350px){.profile-panel,.result-panel{padding:22px 13px}.result-position{width:57px}.results-table td{padding:10px 5px}.result-driver{font-size:15px}.result-time{font-size:11px}.result-notes{font-size:7px}}
-@media(max-height:720px){.menu-panel{gap:13px;padding:20px 0}.profile-panel{padding:24px 18px}.profile-label{margin-top:17px}.driver-slots{margin:14px 0}.result-panel{padding-top:18px;padding-bottom:18px}.result-course{margin-bottom:12px}.results-table td{padding-top:8px;padding-bottom:8px}.result-notes{margin-top:12px;margin-bottom:15px}}
+@media(max-width:350px){.profile-panel,.result-panel{padding:22px 13px}.result-position{width:57px}.results-table td{padding:10px 5px}.result-driver{font-size:15px}.result-time{font-size:11px}}
+@media(max-height:720px){.menu-panel{gap:13px;padding:20px 0}.profile-panel{padding:24px 18px}.profile-label{margin-top:17px}.driver-slots{margin:14px 0}.result-panel{padding-top:18px;padding-bottom:18px}.result-course{margin-bottom:12px}.results-table td{padding-top:8px;padding-bottom:8px}}
 </style>
 </head>
 <body>
@@ -10807,7 +10804,10 @@ function renderWorldCourse(course) {
 // same local frame. Race progress still uses the game's usual segment length.
 const RIVER_WIDTH=10.8,RIVER_TOE=5.1,RIVER_STEP=1.49,RIVER_CAR_WIDTH=2.70;
 const RIVER_WATER_CONTACT_SCALE=Math.sqrt(.95);
-const RIVER_GATE=270,RIVER_ENTRY_CROSS=259,RIVER_JOIN=357,RIVER_FORK=2205,RIVER_EXIT_CROSS=2343,RIVER_HIGHWAY=2468;
+const RIVER_GATE=270,RIVER_ENTRY_CROSS=259,RIVER_JOIN=357,RIVER_FORK=2205,RIVER_EXIT_GATE=2291,RIVER_EXIT_CROSS=2343,RIVER_HIGHWAY=2468;
+const RIVER_CART_HALF_WIDTH=.602,RIVER_CART_HALF_LENGTH=.731,RIVER_CART_CONTACT_SCALE=.95;
+const RIVER_CART_DROP=1363,RIVER_CART_THROW_SECONDS=1.05;
+const RIVER_EXIT_LANE_START=2212,RIVER_EXIT_MERGE_START=2296,RIVER_EXIT_MERGE_END=2324;
 const RIVER_STREET_Y=6.1,RIVER_DECK_STRIDE=5;
 const RIVER_BRIDGES=[
   {index:580,kind:'deco',pier:.82,depth:2.45,ink:'#ed549f',lamp:'#ffd696'},
@@ -10835,7 +10835,7 @@ function riverChannel(index){
 }
 function riverWidth(index){
   const entry=7.65-1.68*riverFade(252,RIVER_GATE,index)+4.83*riverFade(303,RIVER_JOIN,index);
-  const exit=4.94*riverFade(RIVER_FORK,2257,index)-1.53*riverFade(2324,2363,index)-2.83*riverFade(2428,RIVER_HIGHWAY,index);
+  const exit=4.94*riverFade(RIVER_FORK,2257,index)-1.53*riverFade(RIVER_EXIT_MERGE_START,RIVER_EXIT_MERGE_END,index)-2.83*riverFade(2428,RIVER_HIGHWAY,index);
   return entry-exit;
 }
 function riverBankHeight(across){
@@ -10885,7 +10885,8 @@ function buildRiverRoute(){
   }
   riverCourse={frames,track,length:RIVER_LENGTH,open:true,halfWidth:RIVER_WIDTH,carWidth:RIVER_CAR_WIDTH,
     surfaceHeight:riverHeight,metresPerSegment:RIVER_STEP,viewDistance:220,boosts:RIVER_BOLTS,
-    ground:[],meshes:[],props:[],visitors:[],hazards:[],outfalls:[],decals:[]};
+    ground:[],meshes:[],props:[],visitors:[],hazards:[],outfalls:[],decals:[],
+    gates:[RIVER_GATE,RIVER_EXIT_GATE].map(index=>({index,openedAt:null}))};
   buildRiverChannel(riverCourse);
   buildRiverChannelBranches(riverCourse);
   buildRiverWorks(riverCourse);
@@ -10894,7 +10895,8 @@ function buildRiverRoute(){
   return track;
 }
 function resetRiverRace(){
-  riverCourse.gateOpenedAt=null;
+  for(const gate of riverCourse.gates)gate.openedAt=null;
+  riverCourse.cartThrowAt=null;
   riverCourse.trainAt=null;
   for(const hazard of riverCourse.hazards){hazard.struckAt=null;hazard.splashAt=null;}
   for(const car of [player,...opponents]){car.riverSplashAt=-Infinity;car.riverPillar=null;}
@@ -10922,8 +10924,12 @@ function buildRiverHazards(course){
     buildRiverPuddle(course,h);
   }
   for(const [kind,index,x] of [['cart',405,1.35],['tyre',762,-3.25],['cart',879,-1.25],
-    ['drum',1003,2.95],['cart',1363,-.7],['tyre',1528,2.9],['drum',1672,-2.9],['cart',2022,1.6],['cart',2190,-2.0]]){
-    riverHazard(course,kind,index,x,kind==='cart'?.56:.48,kind==='cart'?.81:.53);
+    ['drum',1003,2.95],['cart',RIVER_CART_DROP,1.25],['tyre',1528,2.9],['drum',1672,-2.9],['cart',2022,1.6],['cart',2190,-2.0]]){
+    const cart=kind==='cart';
+    const hazard=riverHazard(course,kind,index,x,
+      cart?RIVER_CART_HALF_WIDTH*RIVER_CART_CONTACT_SCALE:.48,
+      cart?RIVER_CART_HALF_LENGTH*RIVER_CART_CONTACT_SCALE:.53);
+    if(index===RIVER_CART_DROP)course.thrownCart=hazard;
   }
   for(const bridge of RIVER_BRIDGES){
     for(const side of [-1,1])riverHazard(course,'pillar',bridge.index,side*3.57,bridge.pier,bridge.depth);
@@ -10947,11 +10953,17 @@ function riverWaterEntry(h,from,to,carHalf){
   }
   return enter;
 }
+function riverHazardActive(course,hazard){
+  if(hazard.struckAt!==null)return false;
+  return hazard!==course.thrownCart||
+    (course.cartThrowAt!==null&&raceElapsed-course.cartThrowAt>=RIVER_CART_THROW_SECONDS*1000);
+}
+
 function riverHazardPreview(car,horizon,objects){
   const carHalf=getCarCollisionHalfWidth(car);
   for(const h of riverCourse.hazards){
     const near=(h.index-(h.halfLength+1.35)/RIVER_STEP)*SEGMENT_LENGTH-car.z;
-    if(near>horizon||near<-(2*h.halfLength+3)*SEGMENT_LENGTH/RIVER_STEP||h.struckAt!==null)continue;
+    if(near>horizon||near<-(2*h.halfLength+3)*SEGMENT_LENGTH/RIVER_STEP||!riverHazardActive(riverCourse,h))continue;
     if(h.kind==='water'&&car.surfaceVisits.has(h))continue;
     objects.push({type:h.kind,x:h.x/RIVER_WIDTH,width:h.halfWidth/RIVER_WIDTH+carHalf+.035,
       distance:Math.max(0,near),permanent:h.kind==='pillar',pickup:false});
@@ -10964,7 +10976,7 @@ function riverRaceTravel(car,from,dt){
   for(const h of riverCourse.hazards){
     const front=(h.index-(h.halfLength+1.35)/RIVER_STEP)*SEGMENT_LENGTH;
     const back=(h.index+(h.halfLength+1.35)/RIVER_STEP)*SEGMENT_LENGTH;
-    if(to.z<front||from.z>back||h.struckAt!==null)continue;
+    if(to.z<front||from.z>back||!riverHazardActive(riverCourse,h))continue;
     if(h.kind==='water'&&car.surfaceVisits.has(h))continue;
     const half=(h.halfWidth+carHalf)/RIVER_WIDTH, center=h.x/RIVER_WIDTH;
     const hit=sweepContact(from.x-center,from.z,to.x-center,to.z,half,front,back);
@@ -11006,16 +11018,18 @@ function updateRiverEvents(beforePlayer,beforeOpponents,start,dt){
     if(h&&Math.abs(car.x*RIVER_WIDTH-h.x)<h.halfWidth+getCarCollisionHalfWidth(car)*RIVER_WIDTH&&
       car.z>=(h.index-(h.halfLength+1.35)/RIVER_STEP)*SEGMENT_LENGTH-.02)car.speed=car.normalSpeed=0;
   }
-  if(course.gateOpenedAt===null){
-    const line=(RIVER_GATE-1.35/RIVER_STEP)*SEGMENT_LENGTH;
+  for(const gate of course.gates){
+    if(gate.openedAt!==null)continue;
+    const line=(gate.index-1.35/RIVER_STEP)*SEGMENT_LENGTH;
     let first=Infinity;
     const crossing=(from,to)=>{
       if(from<=line&&to>=line&&to>from)first=Math.min(first,(line-from)/(to-from));
     };
     crossing(beforePlayer.z,player.z);
     opponents.forEach((car,i)=>crossing(beforeOpponents[i].z,car.z));
-    if(first<=1)course.gateOpenedAt=start+dt*1000*first;
+    if(first<=1)gate.openedAt=start+dt*1000*first;
   }
+  if(course.cartThrowAt===null&&player.z>=(RIVER_CART_DROP-44)*SEGMENT_LENGTH)course.cartThrowAt=raceElapsed;
   if(course.trainAt===null&&player.z>=(RIVER_BRIDGES[2].index-85)*SEGMENT_LENGTH)course.trainAt=raceElapsed;
 }
 function buildRiverChannel(course){
@@ -11031,7 +11045,8 @@ function buildRiverChannel(course){
       };
       const slab=Math.floor(i/14);
       const apron=Math.floor(i/24)%2===0?'#373747':'#363646';
-      const floor=inCut?['#414559','#434657','#404456','#414659'][(slab%4+4)%4]:apron;
+      const ramp=i>=RIVER_EXIT_LANE_START&&i<RIVER_EXIT_CROSS-7;
+      const floor=ramp?'#44485e':inCut?['#414559','#434657','#404456','#414659'][(slab%4+4)%4]:apron;
       let shade=0;
       for(const bridge of RIVER_BRIDGES)shade=Math.max(shade,1-riverFade(1,6.5,Math.abs((i+end)*.5-bridge.index)));
       const concrete=shade>0?interpolateColor(floor,'#1e2337',shade*.70):floor;
@@ -11191,12 +11206,12 @@ function buildRiverBridge(course,bridge){
     }
   }
 }
-function riverFencePanel(mesh,at,width,height,wire='#8c8b9e'){
+function riverFencePanel(mesh,at,width,height,wire='#8c8b9e',spacing=.54){
   const beam=(u,v,a,b,w,color)=>mesh.beams.push([at(u,v),at(a,b),w,color]);
   for(const y of [.14,height])beam(0,y,width,y,.088,'#b8acb1');
   for(const x of [0,width])beam(x,.08,x,height,.076,'#938994');
   for(const direction of [-1,1]){
-    for(let intercept=-height;intercept<width+height;intercept+=.54){
+    for(let intercept=-height;intercept<width+height;intercept+=spacing){
       const lower=Math.max(.16,direction>0?-intercept:intercept-width);
       const upper=Math.min(height-.04,direction>0?width-intercept:intercept);
       if(upper<=lower)continue;
@@ -11205,37 +11220,83 @@ function riverFencePanel(mesh,at,width,height,wire='#8c8b9e'){
     }
   }
 }
-function buildRiverGate(course){
-  const f=riverFrame(course,RIVER_GATE),m=coasterMesh(course,f.point,39);
+function buildRiverBankFences(course){
   for(const side of [-1,1]){
-    const x=side*(riverWidth(RIVER_GATE)+.08);
+    const gaps=RIVER_BRIDGES.map(({index})=>[index-3.5,index+3.5]);
+    if(side>0)gaps.push([RIVER_CART_DROP-2,RIVER_CART_DROP+5]);
+    gaps.sort((a,b)=>a[0]-b[0]);
+    gaps.push([RIVER_FORK,RIVER_FORK]);
+    let start=RIVER_JOIN;
+    for(const [end,resume] of gaps){
+      for(let index=start;index<end;index+=7){
+        const span=Math.min(7,end-index);
+        const lip=n=>side*(riverWidth(n)+.57);
+        const panel=coasterMesh(course,riverPoint(course,index,lip(index)),15);
+        const at=(u,v)=>{
+          const n=index+u/RIVER_STEP;
+          return riverPoint(course,n,lip(n),v+.025);
+        };
+        riverFencePanel(panel,at,span*RIVER_STEP,1.65,side<0?'#8e8195':'#778e9e',.85);
+        panel.beams.push([at(0,0),at(0,1.85),.10,'#9f99a9']);
+      }
+      start=resume;
+    }
+  }
+}
+
+function buildRiverConcreteWear(course){
+  for(let index=374,j=0;index<RIVER_FORK-20;index+=68+(j++%4)*12){
+    const side=j%2?-1:1,across=side*(RIVER_TOE-.25+(j%3)*1.3);
+    if(RIVER_BRIDGES.some(bridge=>Math.abs(bridge.index-index)<12))continue;
+    const detail=coasterMesh(course,riverPoint(course,index,across),9);
+    const at=(x,z,lift=.066)=>riverPoint(course,index+z/RIVER_STEP,across+side*x,lift);
+    const crack=[[-.65,-1.9],[-.19,-1.12],[-.33,-.74],[.07,-.31],[0,0],[.32,.34],[.52,1.29]];
+    const mark=(a,b,width)=>detail.faces.push([[at(a[0]-width,a[1]),at(a[0]+width,a[1]),
+      at(b[0]+width*.6,b[1]),at(b[0]-width*.6,b[1])],side<0?'#3f3b50':'#333f54',false,.018]);
+    for(let i=1;i<crack.length;i++)mark(crack[i-1],crack[i],.024);
+    mark(crack[3],[.49,-.53],.02);
+    mark([.49,-.53],[.74,-.48],.011);
+    if(j%3===1)continue;
+    for(let i=0;i<5;i++){
+      const x=(i-2)*.045,z=Math.sin(i*2.25+j)*.12;
+      detail.faces.push([[at(x-.022,z),at(x+.022,z),
+        at(x+Math.sin(i*2.7+j)*.23,z+.07,.23+((i+j)%4)*.063)],
+        ['#929958','#acac66','#737c4d'][i%3]]);
+    }
+  }
+}
+
+function buildRiverGate(course,{index}){
+  const f=riverFrame(course,index),m=coasterMesh(course,f.point,39);
+  for(const side of [-1,1]){
+    const x=side*(riverWidth(index)+.08);
     worldLocalBox(m,f,x-.22,-.10,-.29,x+.22,3.33,.29,['#b4a5a2','#656071','#d3c3ad']);
     worldLocalBox(m,f,x-.16,3.33,-.16,x+.16,3.68,.16,['#ffb578','#d97d69','#ffdfa1']);
     riverFencePanel(m,(u,v)=>worldLocalPoint(f,x+side*(.24+u),v,0),8.8,2.8);
     for(let j=0;j<3;j++){
-      const index=RIVER_GATE+2+j*3.8;
-      riverFencePanel(m,(u,v)=>riverPoint(course,index+u/RIVER_STEP,side*(riverWidth(index)+1.12),v),5.5,2.45,'#767489');
+      const start=index+2+j*3.8;
+      riverFencePanel(m,(u,v)=>riverPoint(course,start+u/RIVER_STEP,side*(riverWidth(start+u/RIVER_STEP)+1.12),v),5.5,2.45,'#767489');
     }
   }
 }
-function riverGateMotion(course,painter){
-  const f=riverFrame(course,RIVER_GATE),age=course.gateOpenedAt===null?0:Math.max(0,(raceElapsed-course.gateOpenedAt)/1000);
+function riverGateMotion(course,painter,{index,openedAt}){
+  const f=riverFrame(course,index),age=openedAt===null?0:Math.max(0,(raceElapsed-openedAt)/1000);
   const swing=(1-Math.exp(-age*6.8))*(Math.PI*.54)+Math.sin(age*12)*Math.exp(-age*3.9)*.19;
   const m={faces:[],beams:[]};
   for(const side of [-1,1]){
-    const width=riverWidth(RIVER_GATE)+.08;
+    const width=riverWidth(index)+.08;
     const at=(u,v)=>worldLocalPoint(f,side*(width-u*Math.cos(swing)),v-u*.052*Math.sin(swing),u*Math.sin(swing));
     riverFencePanel(m,at,width-.04,2.82);
     m.beams.push([at(.08,.24),at(width-.14,2.75),.081,'#97939f']);
     if(side===1&&Math.cos(swing)>.10){
       const notice=at(3.25,1.72);
       notice[2]-=.12*f.forward[2];notice[0]-=.12*f.forward[0];
-      painter.sprite({kind:'riverNotice',size:3.5,angle:swing},notice);
+      painter.sprite({kind:'riverNotice',size:3.5,angle:swing,exit:index===RIVER_EXIT_GATE},notice);
     }
   }
   for(const face of m.faces)painter.face(...face);
   for(const beam of m.beams)painter.beam(...beam);
-  if(course.gateOpenedAt!==null&&age<.43){
+  if(openedAt!==null&&age<.43){
     for(let i=0;i<11;i++){
       const a=i*2.40,dx=Math.cos(a)*age*(3+i%4),y=1.5+age*(3+Math.sin(a)*4)-8*age*age;
       painter.beam(worldLocalPoint(f,dx,y,age*4),worldLocalPoint(f,dx*1.18,y+.12,age*4+.1),.048,i%3?'#ffc779':'#fff1d7');
@@ -11701,16 +11762,15 @@ function buildRiverIntersection(course,index,entering){
       face([[x,.053,z],[x+.52,.053,z],[x+.52,.053,z+.94],[x,.053,z+.94]],'#dad2c3');
     }
   }
-  if(entering){
-    // The cross street's sidewalk continues through a lowered drive apron.
-    for(let j=0;j<5;j++){
-      const z=depth+2.1+j*.46;
-      face([[base(-1,z),.048,z],[base(1,z),.048,z],[base(1,z+.44),.048,z+.44],[base(-1,z+.44),.048,z+.44]],
-        j%2?'#a29190':'#aa9b96');
-    }
-    const z=depth+2.04;
-    face([[base(-1,z),.058,z],[base(1,z),.058,z],[base(1,z+.12),.058,z+.12],[base(-1,z+.12),.058,z+.12]],'#dbc7a6');
+  // Both access ramps use a lowered sidewalk on the canal side of the intersection.
+  const apronSide=entering?1:-1;
+  for(let j=0;j<5;j++){
+    const z=apronSide*(depth+2.1+j*.46),next=z+apronSide*.44;
+    face([[base(-1,z),.048,z],[base(1,z),.048,z],[base(1,next),.048,next],[base(-1,next),.048,next]],
+      j%2?'#a29190':'#aa9b96');
   }
+  const z=apronSide*(depth+2.04),next=z+apronSide*.12;
+  face([[base(-1,z),.058,z],[base(1,z),.058,z],[base(1,next),.058,next],[base(-1,next),.058,next]],'#dbc7a6');
 }
 function buildRiverCorner(course,index,side,z,warehouse){
   const f=course.frames[index],m=coasterMesh(course,f.point,57);
@@ -11788,6 +11848,58 @@ function buildRiverBranchRail(course,join,start,end){
   }
 }
 
+function buildRiverExitPipes(course){
+  // The flood channel still follows its old axis while the road curves out to the right.
+  const frame=course.frames[RIVER_FORK],depth=77;
+  const p=(x,y,z=0)=>worldLocalPoint(frame,x,y,depth+z);
+  const m=coasterMesh(course,p(0,2.5),19);
+  worldLocalBox(m,frame,-10.85,-.15,depth+.19,10.85,5.84,depth+3.4,['#585467','#484354','#746b80']);
+  for(const [x,rim] of [[-6.05,'#8e728c'],[0,'#797589'],[6.05,'#6b8999']]){
+    const radius=2.40,y=2.48;
+    const ring=(r,z)=>Array.from({length:28},(_,i)=>{
+      const angle=i*Math.PI/14;
+      return p(x+r*Math.cos(angle),y+r*Math.sin(angle),z);
+    });
+    const outer=ring(radius,-.58),lip=ring(radius-.29,-.72),throat=ring(radius-.36,-.34);
+    for(let i=0;i<outer.length;i++){
+      const j=(i+1)%outer.length;
+      m.faces.push([[outer[i],outer[j],lip[j],lip[i]],i<14?rim:'#585361'],
+        [[lip[i],lip[j],throat[j],throat[i]],i<14?'#303447':'#242739']);
+    }
+    m.faces.push([ring(radius-.35,-.31),'#121629']);
+    for(const dx of [-1.57,-1.05,-.53,0,.53,1.05,1.57]){
+      const reach=Math.sqrt((radius-.36)**2-dx*dx);
+      m.beams.push([p(x+dx,y-reach,-.70),p(x+dx,y+reach,-.70),.14,'#667080']);
+    }
+    for(const dy of [-.88,.88]){
+      const reach=Math.sqrt((radius-.36)**2-dy*dy);
+      m.beams.push([p(x-reach,y+dy,-.73),p(x+reach,y+dy,-.73),.15,'#828295']);
+    }
+  }
+}
+
+function buildRiverExitLanes(course){
+  const end=RIVER_EXIT_CROSS-7;
+  for(let index=RIVER_EXIT_LANE_START;index<end;index+=4){
+    const next=Math.min(index+4,end),m=coasterMesh(course,riverFrame(course,index).point,18);
+    const width=n=>riverWidth(n)-.38;
+    const paint=(a,b,left,right,color,lift)=>m.faces.push([[
+      riverPoint(course,a,left(a),lift),riverPoint(course,b,left(b),lift),
+      riverPoint(course,b,right(b),lift),riverPoint(course,a,right(a),lift)
+    ],color,false,.025]);
+    for(const side of [-1,1]){
+      const edge=n=>side*(width(n)-.12);
+      paint(index,next,n=>edge(n)-.10,n=>edge(n)+.10,side<0?'#c38cae':'#7accc9',.063);
+    }
+    if((index-RIVER_EXIT_LANE_START)%8!==0)continue;
+    const stripeEnd=Math.min(index+2.6,next);
+    const divider=(n,side)=>side*riverWidth(n)/3*(1-riverFade(RIVER_EXIT_MERGE_START,RIVER_EXIT_MERGE_END,n));
+    for(const side of index>=RIVER_EXIT_MERGE_END?[0]:[-1,1]){
+      paint(index,stripeEnd,n=>divider(n,side)-.095,n=>divider(n,side)+.095,'#ded8ce',.067);
+    }
+  }
+}
+
 function buildRiverExit(course){
   for(let i=RIVER_FORK-33;i<2460;i+=5){
     const end=i+5,m=coasterMesh(course,course.frames[i].point,27);
@@ -11848,10 +11960,14 @@ function buildRiverWorks(course){
     buildRiverCorner(course,index,1,16,true);
   }
   buildRiverHeron(course,951);
+  buildRiverBankFences(course);
+  buildRiverConcreteWear(course);
+  buildRiverExitPipes(course);
+  buildRiverExitLanes(course);
   buildRiverExit(course);
   buildRiverIntersection(course,RIVER_ENTRY_CROSS,true);
   buildRiverIntersection(course,RIVER_EXIT_CROSS,false);
-  buildRiverGate(course);
+  for(const gate of course.gates)buildRiverGate(course,gate);
   buildRiverPumpTower(course,149,-1);
   buildRiverPumpTower(course,1026,1);
   buildRiverPumpTower(course,1510,1);
@@ -11876,16 +11992,57 @@ function buildRiverWorks(course){
   for(let i=318,j=0;i<RIVER_FORK-18;i+=112+(j%3)*11,j++)buildRiverGauge(course,i,j%2?-1:1);
   for(let i=-15,j=0;i<RIVER_LENGTH+100;i+=i<280||i>2280?34:57+(j%3)*7,j++)riverLamp(course,i,(j%2)*2-1,j%3===1);
 }
+function drawRiverCartThrow(painter,course){
+  const frame=riverFrame(course,RIVER_CART_DROP+1.35);
+  const across=RIVER_WIDTH+.74,base=riverHeight(RIVER_CART_DROP,across);
+  const age=course.cartThrowAt===null?0:(raceElapsed-course.cartThrowAt)/1000;
+  const shove=riverFade(0,.22,age)*(1-riverFade(.28,.73,age));
+  const p=(x,y,z)=>worldLocalPoint(frame,across-x,base+y,z);
+  const bar=(a,b,w,color)=>painter.beam(p(...a),p(...b),w,color);
+  const lean=.31*shove;
+  // A bedroll and two bags sit behind the opening.
+  bar([-.26,.15,-1.40],[-.26,.15,-.82],.29,'#6a777b');
+  bar([-.34,.18,.96],[-.37,.43,1.11],.37,'#51485b');
+  bar([-.57,.16,1.44],[-.51,.34,1.55],.26,'#746676');
+  for(const side of [-1,1]){
+    const z=side*.16,foot=side<0?-.16:.19;
+    bar([foot,.105,z],[foot+.16,.105,z],.14,'#282838');
+    bar([foot+.06,.16,z],[.09+lean*.30,.49,z],.156,'#3e4055');
+    bar([.09+lean*.30,.49,z],[lean*.35,.86,z],.178,'#515367');
+  }
+  bar([lean*.35,.83,0],[lean,1.39,0],.42,'#ba7957');
+  bar([lean-.04,1.33,-.15],[lean+.01,1.43,.16],.19,'#704d50');
+  bar([lean+.022,1.45,0],[lean+.085,1.65,0],.235,'#bd967e');
+  bar([lean+.012,1.65,0],[lean+.08,1.73,0],.245,'#686078');
+  for(const side of [-1,1]){
+    const z=side*.22;
+    bar([lean,1.34,z],[.28+lean,1.12+.09*shove,z],.127,'#a86952');
+    bar([.28+lean,1.12+.09*shove,z],[.47+lean,1.16+.14*shove,z],.112,'#cf9370');
+    bar([.47+lean,1.16+.14*shove,z],[.52+lean,1.16+.14*shove,z],.095,'#c4a08d');
+  }
+}
+
 function drawRiverDebris(painter,course,h){
   const age=h.struckAt===null?0:clamp((raceElapsed-h.struckAt)/1000,0,1.05);
   const flight=riverFade(0,1.05,age),direction=h.direction||1;
-  const at=h.index+flight*5.2, across=h.x+(direction*(riverWidth(at)+1.5)-h.x)*flight;
-  const f=riverFrame(course,at), origin=riverPoint(course,at,across,Math.sin(age/1.05*Math.PI)*1.40+.015);
-  const yaw=(h.index*.011%1-.5)*.8+flight*direction*2.7, tilt=Math.sin(flight*Math.PI)*direction*.75;
+  let at=h.index+flight*5.2,across=h.x+(direction*(riverWidth(at)+1.5)-h.x)*flight;
+  let lift=Math.sin(age/1.05*Math.PI)*1.40+.015;
+  let yaw=(h.kind==='cart'?0:(h.index*.011%1-.5)*.8)+flight*direction*2.7;
+  let tilt=Math.sin(flight*Math.PI)*direction*.75;
+  if(h===course.thrownCart&&!riverHazardActive(course,h)&&h.struckAt===null){
+    const throwAge=course.cartThrowAt===null?0:(raceElapsed-course.cartThrowAt)/1000;
+    const falling=riverFade(.20,RIVER_CART_THROW_SECONDS,throwAge);
+    at=h.index+1.35*(1-falling);
+    across=h.x+(RIVER_WIDTH-.46-h.x)*(1-falling);
+    lift+=Math.sin(falling*Math.PI)*1.65;
+    yaw=(1-falling)*Math.PI*.5+Math.sin(falling*Math.PI)*.72;
+    tilt=-Math.sin(falling*Math.PI)*1.12;
+  }
+  const f=riverFrame(course,at),origin=riverPoint(course,at,across,lift);
   const c=Math.cos(yaw),s=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt);
   const p=(x,y,z)=>{
-    const horizontal=x*ct-y*st;
-    const side=horizontal*c+z*s,along=z*c-horizontal*s;
+    const horizontal=x*ct-y*st,depth=z+(h.kind==='cart'?.022:0);
+    const side=horizontal*c+depth*s,along=depth*c-horizontal*s;
     return [origin[0]+f.right[0]*side+f.forward[0]*along,origin[1]+y*ct+x*st,origin[2]+f.right[2]*side+f.forward[2]*along];
   };
   const face=(v,color)=>painter.face(v.map(q=>p(...q)),color);
@@ -11945,8 +12102,9 @@ function drawRiverTrain(painter,course){
 }
 function drawRiverMotion(course,painter,time){
   const index=player.z/SEGMENT_LENGTH,range=(course.viewDistance+22)/RIVER_STEP;
-  if(index>RIVER_GATE-range&&index<RIVER_GATE+12)riverGateMotion(course,painter);
+  for(const gate of course.gates)if(index>gate.index-range&&index<gate.index+12)riverGateMotion(course,painter,gate);
   if(Math.abs(index-RIVER_BRIDGES[2].index)<range)drawRiverTrain(painter,course);
+  if(index>RIVER_CART_DROP-range&&index<RIVER_CART_DROP+9)drawRiverCartThrow(painter,course);
   for(const h of course.hazards){
     if(h.kind==='pillar'||Math.abs(index-h.index)>range||h.index<index-11)continue;
     if(h.kind==='water')drawRiverRipples(painter,course,h);
@@ -11967,8 +12125,8 @@ function drawRiverNotice(actor){
   ctx.fillStyle='#e9dbb5';ctx.fillRect(-2.76,-.79,5.52,1.58);
   ctx.strokeStyle='#324552';ctx.lineWidth=.036;ctx.strokeRect(-2.66,-.69,5.32,1.38);
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#253647';
-  ctx.font='bold .30px sans-serif';ctx.fillText('LOS ANGELES COUNTY',0,-.45,5.05);
-  ctx.font='bold .42px sans-serif';ctx.fillText('FLOOD CONTROL DISTRICT',0,-.047,5.0);
+  ctx.font='bold .30px sans-serif';ctx.fillText(actor.exit?'FLOOD CONTROL DISTRICT':'LOS ANGELES COUNTY',0,-.45,5.05);
+  ctx.font='bold .42px sans-serif';ctx.fillText(actor.exit?'SERVICE ROAD':'FLOOD CONTROL DISTRICT',0,-.047,5.0);
   ctx.fillStyle='#973841';ctx.fillRect(-2.61,.24,5.22,.39);
   ctx.fillStyle='#fff3d9';ctx.font='bold .25px sans-serif';ctx.fillText('AUTHORIZED PERSONNEL ONLY',0,.45,4.98);
   ctx.restore();
@@ -20114,10 +20272,10 @@ function saveRaceScore(){
     }
     const session=sessionScores.get(prefix);
     for(const old of dropped)session?.delete(old.id);
-    raceScore.result={entry,record,leadPoints,placePoints:finishPoints[place],board:boards.points};
+    raceScore.result={entry,record,leadPoints,placePoints:finishPoints[place]};
 }
-function courseScoreList(board,highlight,type='points'){
-    const rows=board.slice(0,5).map((e,i)=>`<li${e===highlight?' aria-current="true"':''}><span>${i+1}</span><b>${e.tag}</b><span>${recordValue(e,type)}</span></li>`).join('');
+function courseScoreList(board,type){
+    const rows=board.slice(0,5).map((e,i)=>`<li><span>${i+1}</span><b>${e.tag}</b><span>${recordValue(e,type)}</span></li>`).join('');
     return `<section class="highscores"><h2>LOCAL TOP 5</h2>${rows?`<ol>${rows}</ol>`:'<p class="score-detail">Finish a race to set a record.</p>'}</section>`;
 }
 function showCourseMenu(focusType){
@@ -20149,7 +20307,7 @@ function showCourseScores(type){
     const board=rankCourseEntries(currentLevel,readCourseEntries(currentLevel))[type];
     const note=type!=='points'&&raceLapCount()===1?'<p class="score-detail">On this course, one lap is the whole race.</p>':'';
     ov.innerHTML=`<section class="result-panel" lang="en"><h1 class="otitle">${recordTypes[type].toUpperCase()}</h1><div class="result-course">${level.name}</div>
-        ${note}${courseScoreList(board,null,type)}<button class="obtn" id="scoresBackBtn">BACK TO TRACK</button></section>`;
+        ${note}${courseScoreList(board,type)}<button class="obtn" id="scoresBackBtn">BACK TO TRACK</button></section>`;
     ov.scrollTop=0;
     const back=document.getElementById('scoresBackBtn');
     back.focus({preventScroll:true});
@@ -20157,11 +20315,9 @@ function showCourseScores(type){
 }
 function raceScoreSummary(){
     if(!raceScore?.result)return '';
-    const {entry,record,leadPoints,placePoints,board}=raceScore.result;
+    const {entry,record}=raceScore.result;
     const status=record===null||entry.points>record?'NEW COURSE RECORD':entry.points===record?'COURSE RECORD MATCHED':`${record-entry.points} PTS TO RECORD`;
-    return `<div class="score-total">${entry.points} PTS</div><div class="score-record">${status}</div>
-      <div class="score-detail">Pickups +${raceScore.pickups*100} · Full meter +${raceScore.overflow*150}<br>
-      Passes +${raceScore.passes*75} · Lead +${leadPoints} · Finish +${placePoints}</div>${courseScoreList(board,entry)}`;
+    return `<div class="score-total">${entry.points} PTS</div><div class="score-record">${status}</div>`;
 }
 function renderScoreboard(){
     const level=LEVELS.find(level=>level.id===currentLevel),ov=document.getElementById('overlay');
@@ -20176,7 +20332,6 @@ function renderScoreboard(){
       <div class="panel-kicker">RACE COMPLETED</div><div class="otitle" id="resultsHeading">RESULTS</div>
       <div class="result-course">${level.name}</div>
       <table class="results-table"><caption class="results-sr">Race classification — total race time</caption><thead><tr><th scope="col">POS</th><th scope="col">DRIVER</th><th scope="col">TIME</th></tr></thead><tbody>${rows}</tbody></table>
-      <div class="result-notes"><span>YOUR TOTAL<strong>${formatRaceTime(player.finishTime??lapTimes.reduce((sum,t)=>sum+t,0))}</strong></span><span>BEST LAP<strong>${formatRaceTime(bestLapTime===Infinity?0:bestLapTime)}</strong></span></div>
       ${raceScoreSummary()}
       <button class="obtn menu-start" type="button" id="continueBtn">CONTINUE</button>
     </section>`;

@@ -95,6 +95,8 @@ module.exports = async function assessScoreboard(browser, baseUrl, output) {
     await page.waitForFunction(() => state === 'playing');
     await page.evaluate(() => {
       // Coherent penultimate-lap times; crossing interpolation must add up.
+      localStorage.setItem(scoreKeyPrefix(currentLevel)+'record',
+        JSON.stringify({tag:'OLD',points:9000,time:119000}));
       raceElapsed = 120000; playerLapStart = currentLevel === LEVEL_DREAM ? 0 : 80000;
       lapTimes = currentLevel === LEVEL_DREAM ? [0, 0, 0] : [40000, 40000, 0];
       bestLapTime = currentLevel === LEVEL_DREAM ? Infinity : 40000;
@@ -122,6 +124,9 @@ module.exports = async function assessScoreboard(browser, baseUrl, output) {
         own: document.querySelector('.is-player .result-driver').textContent,
         cups: [...document.querySelectorAll('.trophy-icon')].map(e => e.getAttribute('aria-label')),
         total: player.finishTime, sum: lapTimes.reduce((a, b) => a + b, 0), level: currentLevel,
+        scoreOnly: rows.length === 6 && document.querySelector('.score-total').textContent === raceScore.result.entry.points + ' PTS' &&
+          document.querySelector('#continueBtn').previousElementSibling.textContent === (9000-raceScore.result.entry.points) + ' PTS TO RECORD' &&
+          !document.querySelector('.result-notes,.score-detail,.highscores'),
         overflow: document.querySelector('.result-panel').scrollWidth > document.querySelector('.result-panel').clientWidth,
       };
     });
@@ -130,7 +135,7 @@ module.exports = async function assessScoreboard(browser, baseUrl, output) {
     const menu = await page.evaluate(() => state === 'intro' && !!document.getElementById('startBtn') && !document.querySelector('.results-table') && document.getElementById('lvl' + currentLevel + 'Btn').classList.contains('selected'));
     await page.locator('#startBtn').tap();
     const reset = await page.evaluate(() => state === 'countdown' && raceElapsed === 0 && player.finishTime == null && opponents.every(o => o.finishTime == null) && lapTimes.every(t => t === 0));
-    return { pass: actual.rows === 6 && actual.times.every(Number.isFinite) && actual.sorted && actual.stable && actual.exact && actual.own === 'ICE' && new Set(actual.names).size === 6 && actual.cups.join(',') === 'Gold trophy,Silver trophy,Bronze trophy' && Math.abs(actual.total - actual.sum) < .001 && !actual.overflow && menu && reset, ...actual, menu, reset };
+    return { pass: actual.rows === 6 && actual.times.every(Number.isFinite) && actual.sorted && actual.stable && actual.exact && actual.own === 'ICE' && new Set(actual.names).size === 6 && actual.cups.join(',') === 'Gold trophy,Silver trophy,Bronze trophy' && Math.abs(actual.total - actual.sum) < .001 && actual.scoreOnly && !actual.overflow && menu && reset, ...actual, menu, reset };
   });
   for (const viewport of [{ width: 320, height: 640 }, { width: 480, height: 360 }]) await run(`responsive-${viewport.width}x${viewport.height}`, async page => {
     await frame(page, 'driver-id-' + viewport.width + 'x' + viewport.height);
