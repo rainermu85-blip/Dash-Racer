@@ -278,6 +278,7 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
   <img data-course="10" src="./assets/courses/blackout.webp" alt="A white road winds around a black tower marked with white rings." width="760" height="430">
   <img data-course="11" src="./assets/courses/redline-rush.webp" alt="Red steel track drops toward the lights of a fairground." width="760" height="430">
   <img data-course="12" src="./assets/courses/backyard-blast.webp" alt="Orange toy track runs across the lawn of a suburban backyard." width="760" height="430">
+  <img data-course="13" src="./assets/courses/concrete-river.webp" alt="Three passages through a neon-lit concrete flood channel under the Los Angeles night sky." width="760" height="430">
 </template>
 <script>
 // Coast to Coast uses the shared race projection and point-to-point finish.
@@ -4727,8 +4728,8 @@ resize(); window.addEventListener('resize', resize);
 let SEGMENT_COUNT = 1150; const SEGMENT_LENGTH = 150; let TRACK_LENGTH = SEGMENT_COUNT * SEGMENT_LENGTH;
 let panelStarts = [180, 380, 540, 700, 840, 1020];
 const LANES = 3; const ROAD_WIDTH = 2250; const CAMERA_HEIGHT = 700; const CAMERA_DEPTH = 0.84; const DRAW_DISTANCE = 300; 
-const LEVEL_HILLS = 3, LEVEL_HIGHWAY = 4, LEVEL_DREAM = 5, LEVEL_SPACE = 6, LEVEL_PARADISE = 7, LEVEL_ORBITAL = 8, LEVEL_COAST = 9, LEVEL_BLACKOUT = 10, LEVEL_COASTER = 11, LEVEL_BACKYARD = 12;
-const COASTER_LENGTH = 2240, BACKYARD_LENGTH = 1800;
+const LEVEL_HILLS = 3, LEVEL_HIGHWAY = 4, LEVEL_DREAM = 5, LEVEL_SPACE = 6, LEVEL_PARADISE = 7, LEVEL_ORBITAL = 8, LEVEL_COAST = 9, LEVEL_BLACKOUT = 10, LEVEL_COASTER = 11, LEVEL_BACKYARD = 12, LEVEL_RIVER = 13;
+const COASTER_LENGTH = 2240, BACKYARD_LENGTH = 1800, RIVER_LENGTH = 2575;
 const LEVELS = [
   { id: 1, name: 'NEON CITY', tag: 'DOWNTOWN / 1989', color: '#ffe066', segments: 1150,
     description: "The last light hangs between the towers. Electric palms flash past on the way to the river. Across the suspension bridge, the whole skyline fits between the cables." },
@@ -4753,18 +4754,20 @@ const LEVELS = [
   { id: LEVEL_COASTER, name: 'REDLINE RUSH', tag: 'FAIRGROUND', color: '#ff746d', segments: COASTER_LENGTH,
     description: "Red steel winds up to the high point of the fairground. Over the crest, the lights of the midway come rushing up to meet you. Inside the Ghost Train, painted eyes follow the cars into a moonlit graveyard." },
   { id: LEVEL_BACKYARD, name: 'BACKYARD BLAST', tag: 'TOY CIRCUIT', color: '#ff9952', segments: BACKYARD_LENGTH,
-    description: "Someone snapped an orange track together across the lawn. Duck under the laundry and climb to the treehouse porch. Hit the last set of arrows and blast under the picnic table." }
+    description: "Someone snapped an orange track together across the lawn. Duck under the laundry and climb to the treehouse porch. Hit the last set of arrows and blast under the picnic table." },
+  { id: LEVEL_RIVER, name: 'CONCRETE RIVER', tag: 'L.A. FLOOD CHANNEL', color: '#65f3e1', segments: RIVER_LENGTH,
+    description: "The first car through tears open the flood district gate. Ride the banks under the viaducts while the neon breaks into ripples below. The last climb brings the whole Los Angeles skyline into view." }
 ];
 
 const TRACKS_PER_WORLD = 4;
 const LEVEL_WORLDS = [
-  { id: 'night-run', name: 'NIGHT RUN', color: '#ff9dde', levels: [1, LEVEL_HIGHWAY] },
+  { id: 'night-run', name: 'NIGHT RUN', color: '#ff9dde', levels: [1, LEVEL_RIVER, LEVEL_HIGHWAY] },
   { id: 'road-trip', name: 'ROAD TRIP', color: '#ffbd85', levels: [2, LEVEL_HILLS, LEVEL_PARADISE, LEVEL_COAST] },
   { id: 'dreamland', name: 'DREAMLAND', color: '#cbb4ff', levels: [LEVEL_BACKYARD, LEVEL_COASTER, LEVEL_DREAM, LEVEL_BLACKOUT] },
   { id: 'deep-space', name: 'DEEP SPACE', color: '#8ae7fb', levels: [LEVEL_SPACE, LEVEL_ORBITAL] }
 ];
-function isPointToPoint(level=currentLevel){return level===LEVEL_DREAM||level===LEVEL_ORBITAL||level===LEVEL_COAST;}
-function isWorldCourse(level=currentLevel){return level===LEVEL_COASTER||level===LEVEL_BACKYARD;}
+function isPointToPoint(level=currentLevel){return level===LEVEL_DREAM||level===LEVEL_ORBITAL||level===LEVEL_COAST||level===LEVEL_RIVER;}
+function isWorldCourse(level=currentLevel){return level===LEVEL_COASTER||level===LEVEL_BACKYARD||level===LEVEL_RIVER;}
 function raceLapCount(level=currentLevel){
   if(isPointToPoint(level)||level===LEVEL_PARADISE)return 1;
   return isWorldCourse(level)?2:3;
@@ -5166,6 +5169,8 @@ function buildSegments() {
             ...makeSection(100, -0.4, -8),
             ...makeSection(110, 0, 0)
         ];
+    } else if (currentLevel === LEVEL_RIVER) {
+        trackDef = buildRiverRoute();
     } else if (currentLevel === LEVEL_BACKYARD) {
         trackDef = buildBackyardRoute();
     } else if (currentLevel === LEVEL_COASTER) {
@@ -5601,6 +5606,7 @@ function roadPreview(car,profile){
                 permanent:!!object.permanent,width:type==='barrier'?barrierContactWidth(object,car)+.04:type==='parkedCar'?.31:.29});
         }
     }
+    if(currentLevel===LEVEL_RIVER)riverHazardPreview(car,horizon,objects);
     return{left,right,curve,demand,objects,horizon};
 }
 function evaluateRaceLane(car,lane,snapshot,road){
@@ -5658,6 +5664,7 @@ function planOpponent(car,snapshot){
     const nearest=snapshot.filter(o=>o.car!==car&&o.z>z&&o.z-z<Math.max(1800,car.speed*.75)&&Math.abs(o.x-car.x)<getCarCollisionRange(car,o.car)+.1)
         .sort((a,b)=>a.z-b.z)[0];
     const choices=[car.targetX,car.x,-.62,-.31,0,.31,.62,profile.lane+road.curve*.13];
+    if(currentLevel===LEVEL_RIVER)choices.push(-.77,.77);
     if(currentLevel===LEVEL_PARADISE&&paradiseLaneBlend(car.z)>.1)choices.push(1/3,1,-1/3,-1);
     for(const o of snapshot)if(o.car!==car&&Math.abs(o.z-z)<2000){const clearance=getCarCollisionRange(car,o.car)+.1;choices.push(o.x-clearance,o.x+clearance);}
     for(const o of road.objects)if(o.pickup)choices.push(o.x);
@@ -9173,6 +9180,7 @@ const COASTER_STATIONS = [
 let coasterCourse = null, backyardCourse = null;
 
 function activeWorldCourse(){
+  if(currentLevel===LEVEL_RIVER)return riverCourse;
   return currentLevel===LEVEL_BACKYARD?backyardCourse:coasterCourse;
 }
 
@@ -9252,6 +9260,7 @@ function buildCoasterRoute(){
 }
 
 function sampleWorldCourse(course,z) {
+  if(course.open)return riverFrame(course,z/SEGMENT_LENGTH);
   const sample=z/SEGMENT_LENGTH, length=course.length;
   const n=Math.floor(sample), i=(n%length+length)%length;
   const a=course.frames[i], b=course.frames[i+1], t=sample-n;
@@ -9552,14 +9561,15 @@ function ghostTrainFrame(course,index) {
   return {point,right:[dz/length,0,-dx/length],forward:[dx/length,0,dz/length]};
 }
 
-function ghostTrainPoint(frame,across,height,along=0){
+const ghostTrainPoint=worldLocalPoint,ghostTrainBox=worldLocalBox;
+function worldLocalPoint(frame,across,height,along=0){
   const [x,y,z]=frame.point;
   return [x+frame.right[0]*across+frame.forward[0]*along,y+height,z+frame.right[2]*across+frame.forward[2]*along];
 }
 
-function ghostTrainBox(mesh,frame,left,bottom,front,right,top,back,colors) {
-  const near=[[left,bottom],[right,bottom],[right,top],[left,top]].map(([x,y])=>ghostTrainPoint(frame,x,y,front));
-  const far=[[left,bottom],[right,bottom],[right,top],[left,top]].map(([x,y])=>ghostTrainPoint(frame,x,y,back));
+function worldLocalBox(mesh,frame,left,bottom,front,right,top,back,colors) {
+  const near=[[left,bottom],[right,bottom],[right,top],[left,top]].map(([x,y])=>worldLocalPoint(frame,x,y,front));
+  const far=[[left,bottom],[right,bottom],[right,top],[left,top]].map(([x,y])=>worldLocalPoint(frame,x,y,back));
   mesh.faces.push([near,colors[0]],[far,colors[0]]);
   for(let i=0;i<4;i++){
     const next=(i+1)%4;
@@ -9866,6 +9876,7 @@ function getWorldRaceCamera(course) {
   const back = sampleWorldCourse(course,player.z - course.cameraGap*metre);
   const ahead = sampleWorldCourse(course,player.z + (5.1+1.9*clamp(player.speed/player.maxSpeed,0,1.4))*metre);
   const eye = coasterOffset(back,player.x*course.halfWidth*.78,course.cameraHeight);
+  if(course.surfaceHeight)eye[1]+=course.surfaceHeight(player.z/SEGMENT_LENGTH,player.x*course.halfWidth);
   const dx=ahead.point[0]-back.point[0], dy=ahead.point[1]-back.point[1], dz=ahead.point[2]-back.point[2];
   const yaw=Math.atan2(dx,dz);
   const pitch=clamp(Math.atan2(dy,Math.hypot(dx,dz))-course.cameraDip,-.88,.42);
@@ -10037,7 +10048,8 @@ function projectWorldSprite(object, point, camera, viewDistance) {
   let halfWidth, above, below;
   if (actor.kind==='car') {
     const width = Math.min(260, WORLD_CAR_WIDTH*actor.scaleX);
-    halfWidth = width*.84+23;
+    const spraying=currentLevel===LEVEL_RIVER&&raceElapsed-actor.car.riverSplashAt<650;
+    halfWidth = width*(spraying?1.82:.84)+23;
     above = below = width*.82+22;
   } else if (actor.kind==='sign') {
     const font = Math.min(32,actor.size*actor.scaleY);
@@ -10511,6 +10523,7 @@ function drawCoasterActor(actor,time) {
     if(currentLevel===LEVEL_BACKYARD)drawBackyardCar(cx,cy,sc,car,angle,time);
     else drawCarSprite(cx,cy,sc,car.color||'#ffe066',isPlayer,angle,clamp(car.speed/player.maxSpeed,0,1),car.hitFlash,
       car.isBoosting,car.finished||state==='countdown');
+    if(currentLevel===LEVEL_RIVER)drawRiverSpray(actor);
     if(isPlayer&&car.wallContactSide&&car.speed>80) {
       const side=car.wallContactSide||Math.sign(car.x);
       const strike=x+side*WORLD_CAR_WIDTH*scaleX*.57;
@@ -10571,7 +10584,8 @@ function drawCoasterActor(actor,time) {
 }
 
 function drawWorldActor(actor,time,backyard) {
-  if(actor.kind==='lastLapBanner')drawLastLapBanner();
+  if(actor.kind==='riverNotice')drawRiverNotice(actor);
+  else if(actor.kind==='lastLapBanner')drawLastLapBanner();
   else if(!backyard||!drawBackyardActor(actor,time))drawCoasterActor(actor,time);
 }
 
@@ -10583,7 +10597,9 @@ function renderWorldCourse(course) {
   const painter=depthRenderer ? makeWorldTriangles() : worldDepthQueue(camera,course.viewDistance);
   const backyard=currentLevel===LEVEL_BACKYARD;
   const sprites=[];
-  if(backyard)drawBackyardSky(camera);
+  const river=currentLevel===LEVEL_RIVER;
+  if(river)drawRiverSky(course,camera,time);
+  else if(backyard)drawBackyardSky(camera);
   else drawCoasterSky(camera);
   if(depthRenderer){
     painter.sprite=(object,point=object.point)=>{
@@ -10592,11 +10608,13 @@ function renderWorldCourse(course) {
     };
   } else {
     for(const batch of course.ground)painter.mesh(batch);
+    if(river)painter.queue.sort((a,b)=>b.depth-a.depth);
     for(const item of painter.queue)scenePoly(item.points,item.color);
     painter.queue.length=0;
     for(const batch of course.meshes)painter.mesh(batch);
   }
-  if(backyard)drawBackyardMotion(painter,time,camera);
+  if(river)drawRiverMotion(course,painter,time);
+  else if(backyard)drawBackyardMotion(painter,time,camera);
   else {
     drawCoasterRides(painter,time,camera);
     drawGhostTrainMotion(course,painter,time);
@@ -10616,15 +10634,18 @@ function renderWorldCourse(course) {
     if(!item.active)continue;
     const frame=sampleWorldCourse(course,(index+.5)*SEGMENT_LENGTH);
     const kind=backyard?'toyTurbo':'lightning';
-    painter.sprite({kind,size:1.35},coasterOffset(frame,item.x*course.halfWidth,.1));
+    const x=item.x*course.halfWidth;
+    painter.sprite({kind,size:1.35},coasterOffset(frame,x,.1+(course.surfaceHeight?.(index+.5,x)??0)));
   }
   for(const car of [...opponents,player]){
     const frame=car===player?camera.car:sampleWorldCourse(course,car.z);
     const lane=car.x*course.halfWidth;
-    const point=coasterOffset(frame,lane,.11);
+    const index=car.z/SEGMENT_LENGTH;
+    const leftY=.11+(course.surfaceHeight?.(index,lane-1)??0),rightY=.11+(course.surfaceHeight?.(index,lane+1)??0);
+    const point=coasterOffset(frame,lane,(leftY+rightY)*.5);
     if(camera.view(point).z<WORLD_NEAR)continue;
-    const left=camera.screen(camera.view(coasterOffset(frame,lane-1,.11)));
-    const right=camera.screen(camera.view(coasterOffset(frame,lane+1,.11)));
+    const left=camera.screen(camera.view(coasterOffset(frame,lane-1,leftY)));
+    const right=camera.screen(camera.view(coasterOffset(frame,lane+1,rightY)));
     const lean=Math.atan2(right[1]-left[1],right[0]-left[0]);
     painter.sprite({kind:'car',car,lean},point);
   }
@@ -10643,6 +10664,929 @@ function renderWorldCourse(course) {
     else drawWorldActor(item,time,backyard);
   }
   drawLastLapBanner();
+}
+
+// Concrete River. All cross-sections, markings and contacts use metres in the
+// same local frame. Race progress still uses the game's usual segment length.
+const RIVER_WIDTH=10.8, RIVER_TOE=5.1, RIVER_STEP=1.32, RIVER_GATE=270;
+const RIVER_BRIDGES=[
+  {index:580,kind:'deco',pier:.82,depth:2.45,ink:'#ed549f',lamp:'#ffd696'},
+  {index:1224,kind:'pipes',pier:.88,depth:2.85,ink:'#38cdd3',lamp:'#86f8f2'},
+  {index:1872,kind:'rail',pier:.94,depth:3.25,ink:'#af7df6',lamp:'#ffce89'}
+];
+const RIVER_BOLTS=new Map([[112,-.34],[386,.27],[674,-.67],[951,.58],[1296,-.38],[1558,.66],[1785,-.56],[2036,.31],[2258,-.39]]);
+const RIVER_BEARINGS=[
+  [0,-.31],[55,-.31],[143,.12],[202,.04],[298,.04],[382,-.45],[450,-.46],
+  [515,.10],[651,.10],[773,.57],[843,.53],[964,-.41],[1028,-.48],[1164,-.07],
+  [1275,-.07],[1392,.43],[1462,.55],[1572,-.30],[1640,-.46],[1760,.14],
+  [1915,.14],[2028,-.52],[2096,-.52],[2177,-.08],[2223,.05],[2344,.60],
+  [2423,.19],[2492,.13]
+];
+let riverCourse=null;
+function riverFade(start,end,x){
+  const t=clamp((x-start)/(end-start),0,1);
+  return t*t*(3-2*t);
+}
+function riverChannel(index){
+  return riverFade(RIVER_GATE-5,RIVER_GATE+76,index)*(1-riverFade(2220,2408,index));
+}
+function riverWidth(index){return 7.65+(RIVER_WIDTH-7.65)*riverChannel(index);}
+function riverHeight(index,across){return Math.max(0,Math.min(riverWidth(index),Math.abs(across))-RIVER_TOE)*.79*riverChannel(index);}
+function riverElevation(index){
+  return 6.2-6.2*riverFade(RIVER_GATE-3,RIVER_GATE+103,index)
+    +.42*Math.sin(index*.011)*riverChannel(index)+14*riverFade(2225,2396,index);
+}
+function riverBearing(index){
+  for(let i=1;i<RIVER_BEARINGS.length;i++){
+    const [b,right]=RIVER_BEARINGS[i], [a,left]=RIVER_BEARINGS[i-1];
+    if(index<=b)return left+(right-left)*riverFade(a,b,index);
+  }
+  return RIVER_BEARINGS.at(-1)[1];
+}
+function riverFrame(course,index){
+  const n=Math.floor(index), last=course.frames.length-1;
+  if(n===index&&n>=0&&n<=last)return course.frames[n];
+  const i=clamp(n,0,last-1),a=course.frames[i],b=course.frames[i+1],f=index-i;
+  return {point:a.point.map((v,k)=>v+(b.point[k]-v)*f),right:a.right,forward:a.forward,bank:0};
+}
+function riverPoint(course,index,across,height=0){
+  return coasterOffset(riverFrame(course,index),across,riverHeight(index,across)+height);
+}
+function buildRiverRoute(){
+  if(riverCourse)return riverCourse.track;
+  const frames=[], track=[];
+  let x=0,z=0;
+  for(let i=0;i<=RIVER_LENGTH+200;i++){
+    const yaw=riverBearing(i),dx=Math.sin(yaw),dz=Math.cos(yaw);
+    frames.push({point:[x,riverElevation(i),z],right:[dz,0,-dx],forward:[dx,0,dz],bank:0});
+    if(i<RIVER_LENGTH)track.push({curve:clamp((riverBearing(i+1)-yaw)*59,-1.1,1.1),hill:(riverElevation(i+1)-riverElevation(i))*95});
+    const mid=riverBearing(i+.5);
+    x+=Math.sin(mid)*RIVER_STEP;z+=Math.cos(mid)*RIVER_STEP;
+  }
+  riverCourse={frames,track,length:RIVER_LENGTH,open:true,halfWidth:RIVER_WIDTH,surfaceHeight:riverHeight,metresPerSegment:RIVER_STEP,
+    viewDistance:215,cameraGap:7.4,cameraHeight:3.65,cameraDip:.145,boosts:RIVER_BOLTS,
+    ground:[],meshes:[],props:[],visitors:[],hazards:[],outfalls:[]};
+  buildRiverChannel(riverCourse);
+  buildRiverWorks(riverCourse);
+  buildRiverHazards(riverCourse);
+  riverCourse.skyline=makeRiverSkyline();
+  return track;
+}
+function resetRiverRace(){
+  riverCourse.gateOpenedAt=null;
+  riverCourse.trainAt=null;
+  for(const hazard of riverCourse.hazards){hazard.struckAt=null;hazard.splashAt=null;}
+  for(const car of [player,...opponents]){car.riverSplashAt=-Infinity;car.riverPillar=null;}
+}
+function riverHazard(course,kind,index,x,halfWidth,halfLength){
+  const hazard={kind,index,x,halfWidth,halfLength,struckAt:null};
+  course.hazards.push(hazard);
+  return hazard;
+}
+function buildRiverHazards(course){
+  const pools=[
+    [347,-2.4,1.62,3.2],[449,1.18,2.12,4.15],[705,-.6,2.40,4.9],[812,2.65,1.83,3.8],
+    [945,-2.45,2.30,4.85],[1072,.68,2.85,5.75],[1328,2.05,2.14,4.6],[1450,-1.8,2.28,5.4],
+    [1582,1.34,2.55,4.7],[1729,-2.48,1.85,3.8],[1975,-1.2,2.6,5.2],[2138,2.15,2.2,4.6]
+  ];
+  for(const [index,x,w,l] of pools){
+    const h=riverHazard(course,'water',index,x,w,l);
+    // Convex shoreline shared by water, reflections and the swept tyre footprint.
+    h.outline=Array.from({length:24},(_,k)=>{
+      const angle=(k+.19*Math.sin(k*1.83+index))*Math.PI/12;
+      const radius=.93+.055*Math.cos(2*angle+index)+.027*Math.sin(3*angle+index*.2);
+      return [Math.cos(angle)*w*radius+.14*Math.sin(angle),Math.sin(angle)*l*radius];
+    });
+    buildRiverPuddle(course,h);
+  }
+  for(const [kind,index,x] of [['cart',405,1.35],['tyre',762,-3.25],['cart',879,-1.25],
+    ['drum',1003,2.95],['cart',1363,-.7],['tyre',1528,2.9],['drum',1672,-2.9],['cart',2022,1.6],['cart',2190,-2.0]]){
+    riverHazard(course,kind,index,x,kind==='cart'?.56:.48,kind==='cart'?.81:.53);
+  }
+  for(const bridge of RIVER_BRIDGES){
+    for(const side of [-1,1])riverHazard(course,'pillar',bridge.index,side*3.57,bridge.pier,bridge.depth);
+  }
+}
+function riverWaterEntry(h,from,to,carHalf){
+  const x0=from.x*RIVER_WIDTH-h.x, z0=(from.z/SEGMENT_LENGTH-h.index)*RIVER_STEP;
+  const dx=(to.x-from.x)*RIVER_WIDTH,dz=(to.z-from.z)/SEGMENT_LENGTH*RIVER_STEP;
+  let enter=0,exit=1;
+  // Clip the movement against each shoreline edge expanded by the car footprint.
+  for(let k=0;k<h.outline.length;k++){
+    const a=h.outline[k],b=h.outline[(k+1)%h.outline.length];
+    const nx=b[1]-a[1],nz=a[0]-b[0];
+    const clearance=nx*(a[0]-x0)+nz*(a[1]-z0)+Math.abs(nx)*carHalf+Math.abs(nz)*1.35;
+    const velocity=nx*dx+nz*dz;
+    if(Math.abs(velocity)<1e-8){if(clearance<0)return null;continue;}
+    if(velocity<0)enter=Math.max(enter,clearance/velocity);
+    else exit=Math.min(exit,clearance/velocity);
+    if(enter>exit)return null;
+  }
+  return enter;
+}
+function riverHazardPreview(car,horizon,objects){
+  const carHalf=getCarCollisionHalfWidth(car);
+  for(const h of riverCourse.hazards){
+    const near=(h.index-(h.halfLength+1.35)/RIVER_STEP)*SEGMENT_LENGTH-car.z;
+    if(near>horizon||near<-(2*h.halfLength+3)*SEGMENT_LENGTH/RIVER_STEP||h.struckAt!==null)continue;
+    if(h.kind==='water'&&car.surfaceVisits.has(h))continue;
+    objects.push({type:h.kind,x:h.x/RIVER_WIDTH,width:h.halfWidth/RIVER_WIDTH+carHalf+.035,
+      distance:Math.max(0,near),permanent:h.kind==='pillar',pickup:false});
+  }
+}
+function riverRaceTravel(car,from,dt){
+  const travel=car.speed*dt,to={x:car.x,z:from.z+travel};
+  if(car.finished||car.finishTime!=null)return travel;
+  const carHalf=getCarCollisionHalfWidth(car)*RIVER_WIDTH;
+  for(const h of riverCourse.hazards){
+    const front=(h.index-(h.halfLength+1.35)/RIVER_STEP)*SEGMENT_LENGTH;
+    const back=(h.index+(h.halfLength+1.35)/RIVER_STEP)*SEGMENT_LENGTH;
+    if(to.z<front||from.z>back||h.struckAt!==null)continue;
+    if(h.kind==='water'&&car.surfaceVisits.has(h))continue;
+    const half=(h.halfWidth+carHalf)/RIVER_WIDTH, center=h.x/RIVER_WIDTH;
+    const hit=sweepContact(from.x-center,from.z,to.x-center,to.z,half,front,back);
+    if(!hit)continue;
+    if(h.kind==='water'){
+      const entry=riverWaterEntry(h,from,to,carHalf);
+      if(entry===null)continue;
+      hit.time=Math.max(hit.time,entry);
+      car.surfaceVisits.add(h);car.riverSplashAt=h.splashAt=raceElapsed;
+      h.splashX=clamp((from.x+(to.x-from.x)*hit.time)*RIVER_WIDTH-h.x,-h.halfWidth*.64,h.halfWidth*.64);
+      h.splashZ=clamp(((from.z+travel*hit.time)/SEGMENT_LENGTH-h.index)*RIVER_STEP,-h.halfLength*.65,h.halfLength*.65);
+      scaleCarSpeed(car,.75);
+    }else if(h.kind==='pillar'){
+      if(car.riverPillar!==h){
+        car.hitFlash=1;car.cleanSpeedBonus=0;car.cleanSpeedCooldown=.4;
+      }
+      car.riverPillar=h;car.speed=car.normalSpeed=0;car.isBoosting=car.isChevronBoosting=car.turboRecovery=false;
+      car.boostTimer=car.chevronBoostTimer=0;
+      if(hit.axis==='x'&&from.z>=front){
+        car.x=center+hit.side*(half+.002);
+      }
+      return Math.max(0,Math.min(travel,front-from.z-.01));
+    }else{
+      h.struckAt=raceElapsed;h.direction=Math.sign(h.x-car.x*RIVER_WIDTH)||1;
+      car.hitFlash=Math.max(car.hitFlash||0,.32);
+      scaleCarSpeed(car,h.kind==='tyre'?.85:.69);
+    }
+    return travel*hit.time+car.speed*dt*(1-hit.time);
+  }
+  car.riverPillar=null;
+  return travel;
+}
+function updateRiverEvents(beforePlayer,beforeOpponents,start,dt){
+  const course=riverCourse;
+  // Rear impacts can transfer speed after the obstacle sweep. A car still
+  // braced against the pillar cannot inherit that speed until it steers clear.
+  for(const car of [player,...opponents]){
+    const h=car.riverPillar;
+    if(h&&Math.abs(car.x*RIVER_WIDTH-h.x)<h.halfWidth+getCarCollisionHalfWidth(car)*RIVER_WIDTH&&
+      car.z>=(h.index-(h.halfLength+1.35)/RIVER_STEP)*SEGMENT_LENGTH-.02)car.speed=car.normalSpeed=0;
+  }
+  if(course.gateOpenedAt===null){
+    const line=(RIVER_GATE-1.35/RIVER_STEP)*SEGMENT_LENGTH;
+    let first=Infinity;
+    const crossing=(from,to)=>{
+      if(from<=line&&to>=line&&to>from)first=Math.min(first,(line-from)/(to-from));
+    };
+    crossing(beforePlayer.z,player.z);
+    opponents.forEach((car,i)=>crossing(beforeOpponents[i].z,car.z));
+    if(first<=1)course.gateOpenedAt=start+dt*1000*first;
+  }
+  if(course.trainAt===null&&player.z>=(RIVER_BRIDGES[2].index-85)*SEGMENT_LENGTH)course.trainAt=raceElapsed;
+}
+function buildRiverChannel(course){
+  const stride=5;
+  for(let i=-30;i<RIVER_LENGTH+195;i+=stride){
+    const end=i+stride,w=riverWidth(i),farW=riverWidth(end),mix=riverChannel(i),inCut=mix>.15;
+    const f=riverFrame(course,i), mesh=coasterMesh(course,f.point,63,course.ground);
+    const p=(at,x,h=0)=>riverPoint(course,at,x,h);
+    const strip=(xa,xb,fa,fb,color,h=0)=>{
+      mesh.faces.push([[p(i,xa,h),p(end,fa,h),p(end,fb,h),p(i,xb,h)],color]);
+    };
+    const slab=Math.floor(i/27);
+    const floor=inCut?['#414559','#434657','#404456','#414659'][(slab%4+4)%4]:'#303248';
+    let shade=0;
+    for(const bridge of RIVER_BRIDGES)shade=Math.max(shade,1-riverFade(1,6.5,Math.abs(i+stride*.5-bridge.index)));
+    const concrete=shade>0?interpolateColor(floor,'#1e2337',shade*.7):floor;
+    strip(-RIVER_TOE,RIVER_TOE,-RIVER_TOE,RIVER_TOE,concrete);
+    if(mix>.95&&i%10===0){
+      const x=-1.34+.20*Math.sin(i*.018);
+      mesh.faces.push([[p(i,x,.018),p(end,x+.07,.018),p(end,x+.092,.018),p(i,x+.03,.018)],'#3c4051']);
+    }
+    for(const side of [-1,1]){
+      const toe=side*RIVER_TOE,edge=side*w,farEdge=side*farW;
+      const wall=side<0?['#666176','#696479','#645f74']:['#505d72','#536175','#546074'];
+      const wallTone=wall[Math.abs(slab)%3];
+      strip(toe,edge,toe,farEdge,inCut&&shade>0?interpolateColor(wallTone,'#343448',shade*.69):inCut?wallTone:floor);
+      // The cap, service walk and earth beyond the lip meet the drivable bank.
+      strip(edge,edge+side*1.15,farEdge,farEdge+side*1.15,inCut?'#79788c':'#757286',.012);
+      const lip=riverHeight(i,w),farLip=riverHeight(end,farW);
+      mesh.faces.push([[coasterOffset(f,edge+side*1.15,lip),coasterOffset(riverFrame(course,end),farEdge+side*1.15,farLip),
+        coasterOffset(riverFrame(course,end),farEdge+side*49,farLip-.55),coasterOffset(f,edge+side*49,lip-.55)],'#353349']);
+      if(inCut){
+        strip(toe,toe+side*.16,toe,toe+side*.16,'#333e55',.022);
+        if((i>=322&&i<1035)||(i>=1110&&i<1615)||(i>=1745&&i<2285)){
+          const pink=side<0, x=edge-side*.48, y=farEdge-side*.48;
+          const wash=(.31+.15*Math.cos(i*.027))*mix;
+          strip(edge-side*1.87,edge-side*.30,farEdge-side*1.87,farEdge-side*.30,
+            interpolateColor(wallTone,pink?'#c56d9f':'#4aabb4',wash),.011);
+          strip(edge-side*.96,edge-side*.34,farEdge-side*.96,farEdge-side*.34,
+            interpolateColor(wallTone,pink?'#d974aa':'#52bcc4',wash+.16),.016);
+          strip(x-side*.20,x+side*.20,y-side*.20,y+side*.20,pink?'#925179':'#417986',.020);
+          strip(x-side*.048,x+side*.048,y-side*.048,y+side*.048,pink?'#ff6ab5':'#61f9ef',.045);
+        }
+        if(i%30===0){
+          const a=p(i,toe+side*.10,.018), b=p(i,edge-side*.12,.018);
+          mesh.faces.push([[a,b,p(i+.065,edge-side*.12,.018),p(i+.065,toe+side*.10,.018)],'#46485c']);
+        }
+      }else{
+        strip(edge-side*.45,edge-side*.35,farEdge-side*.45,farEdge-side*.35,'#e3b894',.025);
+      }
+    }
+    if(!inCut&&i%15===0&&Math.abs(i-RIVER_LENGTH)>8){
+      const dash=(x1,x2)=>mesh.faces.push([[p(i,x1,.03),p(i+2.8,x1,.03),p(i+2.8,x2,.03),p(i,x2,.03)],'#d4bf92']);
+      dash(-.14,-.05);dash(.05,.14);
+    }
+  }
+  const finish=coasterMesh(course,course.frames[RIVER_LENGTH].point,14);
+  const width=riverWidth(RIVER_LENGTH)-.35,cell=width*2/14;
+  for(let row=0;row<2;row++)for(let col=0;col<14;col++){
+    const a=RIVER_LENGTH+(row-1)*cell/RIVER_STEP,b=a+cell/RIVER_STEP,x=-width+col*cell;
+    finish.faces.push([[riverPoint(course,a,x,.042),riverPoint(course,b,x,.042),riverPoint(course,b,x+cell,.042),riverPoint(course,a,x+cell,.042)],
+      (row+col)%2?'#202435':'#fff4df']);
+  }
+}
+function buildRiverPuddle(course,h){
+  const frame=riverFrame(course,h.index),m=coasterMesh(course,frame.point,12);
+  const p=(x,z,lift)=>riverPoint(course,h.index+z/RIVER_STEP,h.x+x,lift);
+  const pool=(factor,height,color)=>m.faces.push([h.outline.map(([x,z])=>p(x*factor,z*factor,height)),color,false,.012]);
+  pool(1,.032,'#4d737e');pool(.966,.044,'#293952');pool(.84,.052,'#314261');
+  // A broken reflection of the strip light stretches along the water.
+  for(let j=0;j<3;j++){
+    const x=(j-1)*.11+(h.x<0?-.42:.42)*h.halfWidth,l=h.halfLength*(.53-j*.11);
+    m.faces.push([[p(x-.036,-l,.066),p(x+.13,l*.82,.066),p(x+.21,l,.066),p(x+.044,-l*.94,.066)],
+      h.x<0?'#a4769b':'#6a9aa9',false,.015]);
+  }
+  for(let i=0;i<7;i++){
+    const z=(i-3)*h.halfLength*.225, width=h.halfWidth*(.34+.23*Math.cos(i*2.6+h.index));
+    const x=h.halfWidth*Math.sin(i*1.7+h.index)*.26;
+    m.faces.push([[p(x-width,z,.072),p(x+width*.72,z+.042,.072),p(x+width,z+.115,.072),p(x-width*.72,z+.07,.072)],
+      ['#84d5dd','#d28ebf','#6586b2'][i%3],false,.022]);
+  }
+}
+function riverTube(mesh,frame,points,width,color){
+  for(let i=1;i<points.length;i++)mesh.beams.push([worldLocalPoint(frame,...points[i-1]),worldLocalPoint(frame,...points[i]),width,color]);
+}
+function riverLamp(course,index,side,twin=false){
+  const f=riverFrame(course,index), w=riverWidth(index), x=side*(w+1.35), y=riverHeight(index,w);
+  const m=coasterMesh(course,f.point,23);
+  const bulb=side<0?'#ffacb4':'#a4f7f3',head=x-side*2.1;
+  worldLocalBox(m,f,x-.29,y-.12,-.3,x+.29,y+.47,.3,['#827889','#555566','#a29aa3']);
+  riverTube(m,f,[[x,y+.42,0],[x,y+5.65,0],[head+side*.56,y+6.13,0],[head,y+6.13,0]],.14,'#777283');
+  worldLocalBox(m,f,head-.43,y+5.93,-.23,head+.43,y+6.14,.23,['#c0aeb3','#766577','#807687']);
+  m.beams.push([worldLocalPoint(f,head-.37,y+5.93,-.24),worldLocalPoint(f,head+.37,y+5.93,-.24),.10,bulb]);
+  if(twin)riverTube(m,f,[[x,y+4.45,0],[x+side*.95,y+4.98,0],[x+side*1.8,y+4.98,0]],.14,'#95898c');
+}
+function buildRiverBridge(course,bridge){
+  const {index,kind,pier,depth,ink,lamp}=bridge,f=riverFrame(course,index);
+  const m=coasterMesh(course,f.point,46), deck=kind==='rail'?7.2:6.85;
+  const box=(l,y,z,r,t,b,palette)=>worldLocalBox(m,f,l,y,z,r,t,b,palette);
+  const cement=['#898297','#57576d','#aaa1ab'],shadow=['#5f5a73','#4c4a60','#81778a'];
+  for(const side of [-1,1]){
+    const x=side*3.57;
+    const front=box(x-pier,-.09,-depth,x+pier,deck,depth,cement);
+    box(x-pier-.25,deck-.87,-depth-.12,x+pier+.25,deck-.29,depth+.12,shadow);
+    box(x-pier-.52,deck-.4,-depth-.2,x+pier+.52,deck+.06,depth+.2,cement);
+    const paint=(points,color,lift)=>m.faces.push([points.map(([u,v])=>worldLocalPoint(f,x+u,v,-depth-lift)),
+      color,false,.012,front,lift]);
+    paint([[-pier*.73,.33],[pier*.73,.33],[pier*.73,2.37],[-pier*.73,2.37]],'#343247',.042);
+    for(let j=0;j<3;j++){
+      const y=.48+j*.55;
+      for(const sign of [-1,1])paint([[sign*pier*.66,y],[0,y+.27],[0,y+.46],[sign*pier*.66,y+.19]],'#ffce75',.065);
+    }
+    for(const dx of [-1,1])riverTube(m,f,[[x+dx*pier*.68,2.55,-depth-.035],[x+dx*pier*.68,deck-1.15,-depth-.035]],.082,lamp);
+    box(side*13.2-.9,3.3,-depth,side*13.2+.9,deck+.15,depth,shadow);
+  }
+  const fascia=box(-36,deck,-depth-.4,36,deck+.78,depth+.4,shadow);
+  for(const [height,gap,color,lift] of [[.51,.17,interpolateColor(shadow[0],ink,.50),.021],[.51,.055,ink,.043]]){
+    const strip=[[-33,height-gap],[33,height-gap],[33,height+gap],[-33,height+gap]];
+    m.faces.push([strip.map(([u,v])=>worldLocalPoint(f,u,deck+v,-depth-.4-lift)),color,false,.012,fascia,lift]);
+  }
+  box(-36,deck+.72,-depth-.48,36,deck+.98,depth+.48,cement);
+  for(const s of [-1,1]){
+    const z=s*(depth+.34);
+    for(const x of [-7,0,7])riverTube(m,f,[[x-1.0,deck-.025,z*.82],[x+1.0,deck-.025,z*.82]],.14,lamp);
+  }
+  if(kind==='deco'){
+    for(let x=-30;x<=30;x+=3){
+      box(x-.21,deck+.94,-depth-.24,x+.21,deck+2.03,-depth+.17,cement);
+      if(x%6===0)box(x-.29,deck+1.96,-depth-.32,x+.29,deck+2.13,-depth+.23,['#dfbdac','#a38d9a','#e8d1bd']);
+    }
+    box(-33,deck+1.72,-depth-.22,33,deck+1.94,-depth+.16,cement);
+    for(const x of [-12,12])for(let j=0;j<3;j++){
+      box(x-.32+j*.075,deck+1.94+j*.46,-depth-.2,x+.32-j*.075,deck+2.43+j*.46,-depth+.22,
+        j===2?['#ffcfa9','#d89b8d','#ffebba']:shadow);
+    }
+  }else if(kind==='pipes'){
+    for(const [z,y,tone] of [[-.84,deck+1.63,'#a86d77'],[1.02,deck+1.41,'#538890']]){
+      riverTube(m,f,[[-35,y,z],[35,y,z]],.99,tone);
+      for(let x=-30;x<=30;x+=4)riverTube(m,f,[[x-.09,y,z],[x+.09,y,z]],1.14,'#897d8c');
+    }
+  }else{
+    for(const z of [-depth+.35,depth-.35]){
+      riverTube(m,f,[[-32,deck+2.85,z],[32,deck+2.85,z]],.24,'#8e7c99');
+      for(let x=-32;x<32;x+=4)riverTube(m,f,[[x,deck+1.02,z],[x+2,deck+2.83,z],[x+4,deck+1.02,z]],.19,'#a08a9a');
+    }
+  }
+}
+function riverFencePanel(mesh,at,width,height,wire='#8c8b9e'){
+  const beam=(u,v,a,b,w,color)=>mesh.beams.push([at(u,v),at(a,b),w,color]);
+  for(const y of [.14,height])beam(0,y,width,y,.088,'#b8acb1');
+  for(const x of [0,width])beam(x,.08,x,height,.076,'#938994');
+  for(const direction of [-1,1]){
+    for(let intercept=-height;intercept<width+height;intercept+=.54){
+      const lower=Math.max(.16,direction>0?-intercept:intercept-width);
+      const upper=Math.min(height-.04,direction>0?width-intercept:intercept);
+      if(upper<=lower)continue;
+      const u=intercept+direction*lower,v=intercept+direction*upper;
+      mesh.faces.push([[at(u-.021,lower),at(v-.021,upper),at(v+.021,upper),at(u+.021,lower)],wire]);
+    }
+  }
+}
+function buildRiverGate(course){
+  const f=riverFrame(course,RIVER_GATE),m=coasterMesh(course,f.point,39);
+  for(const side of [-1,1]){
+    const x=side*7.71;
+    worldLocalBox(m,f,x-.22,-.10,-.29,x+.22,3.33,.29,['#b4a5a2','#656071','#d3c3ad']);
+    worldLocalBox(m,f,x-.16,3.33,-.16,x+.16,3.68,.16,['#ffb578','#d97d69','#ffdfa1']);
+    riverFencePanel(m,(u,v)=>worldLocalPoint(f,x+side*(.24+u),v,0),8.8,2.8);
+    for(let j=0;j<4;j++){
+      const z=-4-j*5.0;
+      riverFencePanel(m,(u,v)=>worldLocalPoint(f,x+side*9.04,v,z+u),5,2.8,'#767489');
+    }
+  }
+}
+function riverGateMotion(course,painter){
+  const f=riverFrame(course,RIVER_GATE),age=course.gateOpenedAt===null?0:Math.max(0,(raceElapsed-course.gateOpenedAt)/1000);
+  const swing=(1-Math.exp(-age*6.8))*(Math.PI*.54)+Math.sin(age*12)*Math.exp(-age*3.9)*.19;
+  const m={faces:[],beams:[]};
+  for(const side of [-1,1]){
+    const at=(u,v)=>worldLocalPoint(f,side*(7.71-u*Math.cos(swing)),v-u*.052*Math.sin(swing),u*Math.sin(swing));
+    riverFencePanel(m,at,7.67,2.82);
+    m.beams.push([at(.08,.24),at(7.58,2.75),.081,'#97939f']);
+    if(side===1&&Math.cos(swing)>.10){
+      const notice=at(4,1.72);
+      notice[2]-=.12*f.forward[2];notice[0]-=.12*f.forward[0];
+      painter.sprite({kind:'riverNotice',size:3.5,angle:swing},notice);
+    }
+  }
+  for(const face of m.faces)painter.face(...face);
+  for(const beam of m.beams)painter.beam(...beam);
+  if(course.gateOpenedAt!==null&&age<.43){
+    for(let i=0;i<11;i++){
+      const a=i*2.40,dx=Math.cos(a)*age*(3+i%4),y=1.5+age*(3+Math.sin(a)*4)-8*age*age;
+      painter.beam(worldLocalPoint(f,dx,y,age*4),worldLocalPoint(f,dx*1.18,y+.12,age*4+.1),.048,i%3?'#ffc779':'#fff1d7');
+    }
+  }
+}
+function buildRiverDepot(course,index,side,large){
+  const f=riverFrame(course,index),width=large?17:11,depth=large?11:7,x=side*(riverWidth(index)+width*.57+3.7);
+  const y=riverHeight(index,riverWidth(index))-.32,top=y+(large?6.4:4.8),m=coasterMesh(course,f.point,49);
+  const box=(l,b,n,r,t,a,colors)=>worldLocalBox(m,f,l,b,n,r,t,a,colors);
+  const wall=side<0?['#69546f','#494258','#817487']:['#47566d','#373d52','#716d82'];
+  box(x-width/2,y-1,-depth,x+width/2,top,depth,wall);
+  box(x-width/2-.22,top-.31,-depth-.22,x+width/2+.22,top+.06,depth+.22,['#a08c93','#78697e','#95828c']);
+  const pink=side<0?'#ff71bd':'#58e9df',inner=x-side*(width*.5+.025);
+  riverTube(m,f,[[x+width*side*.45,top-.45,-depth-.05],[inner,top-.45,-depth-.05],[inner,top-.45,depth*.92]],.095,pink);
+  for(let z=-depth+1;z<depth-1;z+=3.0){
+    box(inner-.065,y+2.25,z,inner+.065,y+3.57,z+1.76,['#a7b2af','#dbbb9f','#c7b6ab']);
+    riverTube(m,f,[[inner-side*.075,y+2.90,z],[inner-side*.075,y+2.90,z+1.76]],.08,'#56576a');
+  }
+  for(let i=-1;i<=1;i++){
+    const left=x+i*width*.26-1.04;
+    box(left,y+.1,-depth-.05,left+2.08,y+2.45,-depth+.09,['#425069','#515466','#656376']);
+    for(let j=0;j<4;j++)riverTube(m,f,[[left,y+.5+j*.43,-depth-.075],[left+2.08,y+.5+j*.43,-depth-.075]],.05,'#8a8790');
+  }
+  box(x-width*.34,top+.05,-1.5,x-width*.1,top+1.35,1.1,['#867788','#5b586e','#a18f98']);
+  if(large){
+    const sx=x+side*width*.13;
+    box(sx-2.85,top+.18,-depth*.63,sx+2.85,top+1.56,-depth*.50,['#39344c','#524258','#766677']);
+    course.props.push({kind:'sign',label:'PUMP WORKS',color:pink,size:.53,side:-1,point:worldLocalPoint(f,sx,top+.86,-depth*.63-.12)});
+  }
+}
+function buildRiverGauge(course,index,side){
+  const m=coasterMesh(course,course.frames[index].point,21);
+  const stroke=(at,x,end,y,width,color)=>m.beams.push([riverPoint(course,at,side*x,.078),riverPoint(course,end,side*y,.078),width,color]);
+  stroke(index,5.45,index,10.40,.095,'#d5c99e');
+  for(let j=0;j<8;j++){
+    const x=5.52+j*.66;
+    stroke(index,x,index+(j%2===0?1.1:.58),x,.082,j>5?'#ff968c':'#f2cf96');
+  }
+}
+function buildRiverMural(course,index,side,heron){
+  const m=coasterMesh(course,course.frames[index].point,32);
+  const pt=([u,v])=>riverPoint(course,index+u/RIVER_STEP,side*(5.45+v),.075);
+  const stroke=(points,width,color)=>{for(let i=1;i<points.length;i++)m.beams.push([pt(points[i-1]),pt(points[i]),width,color]);};
+  if(heron){
+    const sun=Array.from({length:19},(_,i)=>[3.1+2.65*Math.cos(i*Math.PI/9),2.65+1.76*Math.sin(i*Math.PI/9)]);
+    m.faces.push([sun.map(pt),'#bb557f']);
+    for(let i=0;i<3;i++)stroke([[1.1,1.5+i*.41],[5.05,1.5+i*.41]],.085,'#e8909b');
+    const wing=[[-10,4.56],[-6.6,3.15],[-3.2,2.32],[-.9,.97],[1.7,1.0],[3.6,1.78],[3.12,3.12],[4.76,3.68],[7.55,3.47],[4.93,3.15],[4.5,2.88],[5.08,1.50],[3.4,.42],[.35,.35],[-3.5,1.67],[-8.7,2.8]];
+    m.faces.push([wing.slice(0,5).map(pt),'#564f74']);
+    stroke(wing,.14,'#6bf9ef');stroke([[-9.5,4.14],[-4.65,2.37],[-2.9,2.13]],.115,'#fa81cd');
+    stroke([[-7.9,3.25],[-4.22,1.96],[-2.7,1.86]],.105,'#f57dc3');
+    stroke([[1,.36],[-1.75,.14],[-4.7,.16]],.10,'#ffd478');
+  }else{
+    for(let k=0;k<3;k++){
+      const points=Array.from({length:15},(_,i)=>[-10+i*1.5,.55+k*.83+(1.2+.16*k)*(.5+.5*Math.sin(i*.63-k*.42))]);
+      stroke(points,.11,['#5af3eb','#e487cb','#ffc792'][k]);
+    }
+  }
+}
+function buildRiverOutfall(course,index,side){
+  const f=riverFrame(course,index),m=coasterMesh(course,f.point,26);
+  // The opening is drawn directly on the inclined concrete, with a thick rim.
+  const ring=(r,lift)=>Array.from({length:20},(_,j)=>{
+    const a=j*Math.PI/10;
+    return riverPoint(course,index+Math.cos(a)*r/RIVER_STEP,side*(8.2+1.24*r*Math.sin(a)),lift);
+  });
+  m.faces.push([ring(1.83,.085),'#888393'],[ring(1.58,.10),'#303344'],[ring(1.36,.12),'#141c2f']);
+  for(const u of [-.8,-.24,.38,.91]){
+    const reach=Math.sqrt(1.34**2-u*u);
+    m.beams.push([riverPoint(course,index+u/RIVER_STEP,side*(8.2-reach*1.24),.155),
+      riverPoint(course,index+u/RIVER_STEP,side*(8.2+reach*1.24),.155),.13,'#64677b']);
+  }
+  m.faces.push([[[index-.55,6.85],[index+.58,6.85],[index+1.15,5.16],[index+3.35,4.36],
+    [index+1.3,4.30],[index-.25,5.18]].map(([i,x])=>riverPoint(course,i,side*x,.073)),'#53839a']);
+  course.outfalls.push({index,side});
+}
+function buildRiverTank(course,index,side){
+  const f=riverFrame(course,index),x=side*24,y=riverHeight(index,riverWidth(index)),m=coasterMesh(course,f.point,43);
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+    riverTube(m,f,[[x+sx*3.45,y-.5,sz*3.45],[x+sx*2.45,y+8.8,sz*2.45]],.29,'#655771');
+    riverTube(m,f,[[x+sx*3.13,y+.75,sz*3.13],[x-sx*2.55,y+7.67,sz*2.55]],.12,'#856d87');
+  }
+  const sides=14,roof=[];
+  for(let j=0;j<sides;j++){
+    const a=j*2*Math.PI/sides,b=(j+1)*2*Math.PI/sides;
+    const pt=(angle,r,h)=>worldLocalPoint(f,x+Math.cos(angle)*r,y+h,Math.sin(angle)*r);
+    m.faces.push([[pt(a,3.55,8.05),pt(b,3.55,8.05),pt(b,3.55,12.6),pt(a,3.55,12.6)],
+      ['#68556f','#705975','#81677e','#8c7086','#85718a','#6e647d','#605b74'][Math.min(j,sides-1-j)]]);
+    m.faces.push([[pt(a,3.72,12.60),pt(b,3.72,12.60),pt(b,1.1,13.85),pt(a,1.1,13.85)],'#726780']);
+    m.beams.push([pt(a,3.60,8.55),pt(b,3.60,8.55),.11,'#ef80b5']);
+    roof.push(pt(a,1.1,13.85));
+  }
+  m.faces.push([roof,'#8c7289']);
+}
+// Slab ties and mineral stains lie on the bank plane. The strip lights colour
+// the higher concrete so puddles on the channel floor stay easy to pick out.
+function buildRiverBankDetails(course){
+  for(let i=312,section=0;i<2250;i+=19,section++){
+    const side=section%5<3?-1:1,m=coasterMesh(course,course.frames[i].point,32);
+    const at=(s,w,lift=.061)=>riverPoint(course,i+s,side*w,lift);
+    const face=(corners,color,lift)=>m.faces.push([corners.map(([s,w])=>at(s,w,lift)),color,false,.009]);
+    const worn=side<0?'#605b70':'#4e576a',pale=side<0?'#82778b':'#657285';
+    const offset=section*7%11;
+    for(let j=0;j<3;j++){
+      const s=j*4.5+offset*.23,w=6.2+(j*2+section)%4*.82;
+      face([[s,w],[s+.2,w+.11],[s+.37,w-.06],[s+.15,w-.20]],worn);
+    }
+    if(section%3===0){
+      const base=8.6+offset*.08;
+      face([[-3,base],[2,base-.08],[2.6,base+.10],[-2.4,base+.21]],pale,.055);
+      for(let j=0;j<4;j++){
+        const s=-1.7+j*.83,reach=.7+(j*7+section)%9*.16;
+        face([[s,base],[s+.28,base],[s+.20,base-reach],[s+.10,base-reach-.16]],worn);
+      }
+    }
+    if(section%5===1){
+      const s=2+offset*.2;
+      const seam=[[s,5.25],[s+.48,6.21],[s+.10,6.84],[s+1.01,8.0],[s+.91,8.49]];
+      for(let j=1;j<seam.length;j++)m.beams.push([at(...seam[j-1]),at(...seam[j]),.033,worn]);
+    }
+    if(section%4===0){
+      // Short mounts and a pool of reflected light beneath each neon tube.
+      const start=1+offset*.19;
+      for(const s of [start,start+7]){
+        face([[s,9.85],[s+.18,9.85],[s+.18,10.48],[s,10.48]],'#444557',.064);
+      }
+    }
+  }
+}
+function buildRiverPylon(course,index,side){
+  const f=riverFrame(course,index),x=side*(riverWidth(index)+7.7),y=riverHeight(index,riverWidth(index));
+  const m=coasterMesh(course,f.point,49),ink='#564f67',light='#82728b';
+  const offset=(h)=>h<4?2.45-h*.17:Math.max(.36,2.2-h*.12);
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+    for(const [low,high] of [[0,4],[4,8],[8,12],[12,15.6]]){
+      const a=offset(low),b=offset(high);
+      riverTube(m,f,[[x+sx*a,y+low,sz*a],[x+sx*b,y+high,sz*b]],.15,ink);
+      riverTube(m,f,[[x+sx*a,y+low,sz*a],[x-sx*b,y+high,sz*b]],.088,light);
+    }
+  }
+  for(const h of [10.4,13.5]){
+    riverTube(m,f,[[x-4.0,y+h,0],[x,y+h+1.6,0],[x+4.0,y+h,0],[x-4.0,y+h,0]],.135,ink);
+    for(const s of [-1,1])riverTube(m,f,[[x+s*3.53,y+h,0],[x+s*3.53,y+h-.64,0]],.19,'#9690a0');
+  }
+  return worldLocalPoint(f,x,13.1+y,0);
+}
+function buildRiverPowerLine(course,indices,side){
+  let last=null;
+  for(const i of indices){
+    const current=buildRiverPylon(course,i,side);
+    if(last){
+      for(const dx of [-3.4,3.4]){
+        const sag=(t)=>last.map((v,k)=>v+(current[k]-v)*t+(k===1?-3.4*4*t*(1-t):k===0?dx:0));
+        for(let j=0;j<8;j++){
+          const a=sag(j/8),b=sag((j+1)/8);
+          const m=coasterMesh(course,a,32);m.beams.push([a,b,.083,'#514b64']);
+        }
+      }
+    }
+    last=current;
+  }
+}
+function buildRiverPumpTower(course,index,side){
+  const f=riverFrame(course,index),x=side*(riverWidth(index)+6.0),ground=riverHeight(index,riverWidth(index))-.35;
+  const m=coasterMesh(course,f.point,46),box=(l,b,z,r,t,a,p)=>worldLocalBox(m,f,x+l,ground+b,z,x+r,ground+t,a,p);
+  const mat=['#796879','#544e64','#998397'],ledge=['#9a8390','#6e6179','#b0949b'];
+  box(-2.7,-.5,-3.1,2.7,7.9,3.1,mat);
+  box(-3.0,1.02,-3.3,3,1.49,3.3,ledge);
+  box(-2.88,7.58,-3.26,2.88,8.03,3.26,ledge);
+  box(-2.05,7.96,-2.48,2.05,9.36,2.48,mat);
+  box(-1.03,9.32,-1.52,1.03,10.45,1.52,ledge);
+  const at=(u,v,z)=>worldLocalPoint(f,x+u,ground+v,z);
+  const trim=side<0?'#ff74c3':'#69fff1';
+  for(const s of [-1,1]){
+    m.beams.push([at(s*2.34,1.55,-3.16),at(s*2.34,7.60,-3.16),.24,'#875d84'],
+      [at(s*2.34,1.55,-3.22),at(s*2.34,7.60,-3.22),.085,trim]);
+    for(let j=0;j<5;j++)m.faces.push([[[s*1.49-.2,2.01+j*.91],[s*1.49+.2,2.01+j*.91],
+      [s*1.49+.2,2.48+j*.91],[s*1.49-.2,2.48+j*.91]].map(([u,v])=>at(u,v,-3.15)),'#ffc49e']);
+  }
+  const drop=Array.from({length:17},(_,k)=>{
+    const a=k*Math.PI/8,stretch=.80+.24*Math.cos(a);
+    return at(Math.sin(a)*stretch,5.55+.95*Math.cos(a)+(k===0||k===16?.35:0),-3.22);
+  });
+  for(let k=1;k<drop.length;k++)m.beams.push([drop[k-1],drop[k],.112,trim]);
+  for(let k=0;k<3;k++)m.beams.push([at(-.55+k*.13,4.07-k*.26,-3.23),at(.55-k*.13,4.07-k*.26,-3.23),.074,'#e9b4d3']);
+  const z=-2.1;
+  for(const off of [-.43,.43]){
+    const a=at(-side*2.68,2.18,z+off),b=at(-side*3.45,2.18,z+off);
+    const c=riverPoint(course,index+(z+off)/RIVER_STEP,side*10.1,.36);
+    m.beams.push([a,b,.32,'#8c919e'],[b,c,.32,'#818892']);
+  }
+}
+function makeRiverStarCloud(random){
+  const cloud=document.createElement('canvas');cloud.width=1536;cloud.height=420;
+  const g=cloud.getContext('2d');
+  const axis=x=>230-106*Math.sin((x-420)/370)+16*Math.sin(x/121);
+  for(let i=0;i<115;i++){
+    const x=random()*cloud.width,y=axis(x)+(random()-.5)*65;
+    const rx=22+random()*85,ry=7+random()*29;
+    g.save();g.translate(x,y);g.rotate(-.25+.30*Math.sin(x/365));g.scale(rx,ry);
+    const fog=g.createRadialGradient(0,0,.04,0,0,1);
+    fog.addColorStop(0,i%3?'rgba(127,119,186,.072)':'rgba(199,126,185,.077)');
+    fog.addColorStop(1,'rgba(97,102,173,0)');g.fillStyle=fog;g.fillRect(-1,-1,2,2);g.restore();
+  }
+  for(let i=0;i<3100;i++){
+    const x=random()*cloud.width,y=axis(x)+(random()+random()+random()-1.5)*68;
+    const size=i%14===0?1.15:.66;
+    g.fillStyle=i%7?'rgba(205,210,255,.49)':'rgba(255,201,232,.58)';
+    g.fillRect(x,y,size,size);
+  }
+  return cloud;
+}
+
+// An open-backed tube sign above the gauging shed, outside the left-hand bend.
+function buildRiverHeron(course,index){
+  const f=riverFrame(course,index),x=riverWidth(index)+7.05,base=riverHeight(index,riverWidth(index));
+  const m=coasterMesh(course,f.point,35);
+  worldLocalBox(m,f,x-4.6,base-.72,-2.8,x+4.6,base+2.4,2.9,['#665973','#534c63','#88758c']);
+  worldLocalBox(m,f,x-4.88,base+2.3,-3.02,x+4.88,base+2.57,3.05,['#9a7d90','#79667c','#a18b9e']);
+  for(const dx of [-3.0,2.95]){
+    riverTube(m,f,[[x+dx,base+2.50,0],[x+dx,base+7.58,0]],.12,'#706778');
+    riverTube(m,f,[[x+dx,base+2.54,2.8],[x+dx,base+6.75,0]],.1,'#6c6374');
+  }
+  const art=(path,tone,spill)=>{
+    const points=path.map(([u,v])=>[x+u,base+v,-.19]);
+    riverTube(m,f,points,.218,spill);
+    riverTube(m,f,points.map(([u,v,z])=>[u,v,z-.11]),.079,tone);
+  };
+  // The folded rear leg, S-neck and long bill read in silhouette at speed.
+  art([[-4.65,6.23],[-2.84,6.52],[-.73,6.30],[.36,6.67],[.09,7.61],[.29,8.46],
+    [1.13,9.03],[2.03,8.98],[2.53,8.58],[4.75,8.39],[2.34,8.24],[1.83,8.39],
+    [1.34,8.21],[1.27,7.74],[1.76,6.82],[1.53,6.11],[.58,5.51],[-1.10,5.39],[-2.83,5.75],[-4.65,6.23]],'#8efff2','#508d9b');
+  art([[-3.64,6.23],[-1.83,6.26],[-.49,5.91],[.18,5.96]],'#ffd3e4','#ce669e');
+  art([[-.77,5.4],[-.88,3.47],[-.47,3.02],[-1.37,2.95]],'#ffd087','#b87c84');
+  art([[.10,5.49],[.67,4.38],[1.68,4.13],[1.04,3.66]],'#ffc98d','#ba7985');
+  for(let j=0;j<2;j++)art([[-3.45+j*.6,3.05-j*.36],[-2.72+j*.4,3.18-j*.36],[-2.1+j*.31,3.08-j*.36]],'#ff99cf','#ad668d');
+  const eye=worldLocalPoint(f,x+1.78,base+8.67,-.35);
+  m.beams.push([eye,worldLocalPoint(f,x+1.95,base+8.67,-.35),.10,'#fff6c9']);
+}
+
+function buildRiverExit(course){
+  // Keep the high side of the last bend in concrete while the low side opens to downtown.
+  for(let i=2220;i<RIVER_LENGTH+70;i+=6){
+    const end=i+6, f=riverFrame(course,i),m=coasterMesh(course,f.point,24);
+    for(const side of [-1,1]){
+      const wallHeight=n=>{
+        const ramp=riverFade(2220,2265,n)*(1-riverFade(2318,2402,n));
+        return .14+.64*riverFade(2266,2350,n)+(side===1?2.10:.54)*ramp;
+      };
+      const rim=(n,outer,top)=>riverPoint(course,n,side*(riverWidth(n)+.26+outer),(top?wallHeight(n):-.035));
+      m.faces.push([[rim(i,0,false),rim(end,0,false),rim(end,0,true),rim(i,0,true)],side>0?'#686579':'#74697c']);
+      m.faces.push([[rim(i,0,true),rim(end,0,true),rim(end,.40,true),rim(i,.40,true)],'#968998']);
+      if(i%18===0&&i<2475){
+        const mark=side<0?'#ff9ac7':'#83ede2';
+        m.beams.push([rim(i+1,.1,true),rim(i+2.2,.1,true),.093,mark]);
+      }
+    }
+  }
+  for(const i of [2220,2232,2244]){
+    const mesh=coasterMesh(course,course.frames[i].point,23);
+    for(const [a,b] of [[[0,8.2],[2.8,9.32]],[[2.8,9.32],[1.9,7.82]]]){
+      mesh.beams.push([riverPoint(course,i+a[0],a[1],.08),riverPoint(course,i+b[0],b[1],.08),.17,'#ffdf9f']);
+    }
+  }
+}
+function drawRiverRipples(painter,course,h){
+  if(h.splashAt==null)return;
+  const age=(raceElapsed-h.splashAt)/1000;
+  if(age<0||age>.85)return;
+  for(let ring=0;ring<2;ring++){
+    const t=age-ring*.14;
+    if(t<0)continue;
+    let previous=null;
+    for(let j=0;j<=14;j++){
+      const a=j*Math.PI/7,x=h.splashX+Math.cos(a)*(.18+1.65*t),z=h.splashZ+Math.sin(a)*(.21+2.20*t);
+      const inside=(x/h.halfWidth)**2+(z/h.halfLength)**2<.76;
+      const pt=inside?riverPoint(course,h.index+z/RIVER_STEP,h.x+x,.102):null;
+      if(previous&&pt&&(j+ring)%6!==0)painter.beam(previous,pt,.04*(1-t*.66),ring?'#95b7c7':'#c0e3e9');
+      previous=pt;
+    }
+  }
+}
+
+function buildRiverWorks(course){
+  buildRiverBankDetails(course);
+  buildRiverHeron(course,951);
+  buildRiverExit(course);
+  buildRiverGate(course);
+  buildRiverPumpTower(course,149,-1);
+  buildRiverPumpTower(course,1026,1);
+  buildRiverPumpTower(course,1510,1);
+  buildRiverPowerLine(course,[385,452,528,601,673],-1);
+  buildRiverPowerLine(course,[1325,1396,1471,1540],1);
+  buildRiverPowerLine(course,[2090,2163,2235],-1);
+  for(const b of RIVER_BRIDGES)buildRiverBridge(course,b);
+  for(const [i,s,big] of [[20,-1,false],[70,1,true],[135,-1,true],[203,1,false],[436,-1,false],[687,1,false],
+    [996,-1,true],[1150,1,false],[1498,1,true],[1680,-1,false],[1988,1,false],[2325,-1,false]])
+    buildRiverDepot(course,i,s,big);
+  for(const [i,s] of [[174,-1],[1110,1],[1782,-1]])buildRiverTank(course,i,s);
+  for(const [i,s] of [[390,1],[503,-1],[775,1],[1085,-1],[1425,1],[1690,-1],[2092,1]])buildRiverOutfall(course,i,s);
+  for(const [i,s,bird] of [[445,-1,false],[844,1,false],[1350,-1,false],[1648,-1,true],[2120,1,false]])
+    buildRiverMural(course,i,s,bird);
+  for(let i=318,j=0;i<2225;i+=112+(j%3)*11,j++)buildRiverGauge(course,i,j%2?-1:1);
+  for(let i=-15,j=0;i<RIVER_LENGTH+100;i+=i<280||i>2280?34:57+(j%3)*7,j++)riverLamp(course,i,(j%2)*2-1,j%3===1);
+}
+function drawRiverDebris(painter,course,h){
+  const age=h.struckAt===null?0:clamp((raceElapsed-h.struckAt)/1000,0,1.05);
+  const flight=riverFade(0,1.05,age),direction=h.direction||1;
+  const at=h.index+flight*5.2, across=h.x+(direction*(riverWidth(at)+1.5)-h.x)*flight;
+  const f=riverFrame(course,at), origin=riverPoint(course,at,across,Math.sin(age/1.05*Math.PI)*1.40+.015);
+  const yaw=(h.index*.011%1-.5)*.8+flight*direction*2.7, tilt=Math.sin(flight*Math.PI)*direction*.75;
+  const c=Math.cos(yaw),s=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt);
+  const p=(x,y,z)=>{
+    const horizontal=x*ct-y*st;
+    const side=horizontal*c+z*s,along=z*c-horizontal*s;
+    return [origin[0]+f.right[0]*side+f.forward[0]*along,origin[1]+y*ct+x*st,origin[2]+f.right[2]*side+f.forward[2]*along];
+  };
+  const face=(v,color)=>painter.face(v.map(q=>p(...q)),color);
+  const bar=(a,b,w,color)=>painter.beam(p(...a),p(...b),w,color);
+  if(h.kind==='cart'){
+    for(const side of [-1,1]){
+      for(const z of [-.50,.47]){
+        painter.beam(p(side*.32-.075,.145,z),p(side*.32+.075,.145,z),.24,'#1a2334');
+        bar([side*.31,.2,z],[side*.31,.36,z],.072,'#a7b7bf');
+      }
+      bar([side*.33,.32,-.57],[side*.33,.32,.58],.072,'#b1bfcd');
+      bar([side*.34,.32,-.48],[side*.52,1.14,-.66],.075,'#a4b7c3');
+      const rim=[[side*.52,1.04,-.57],[side*.50,1.02,.68],[side*.35,.53,.50],[side*.34,.54,-.49],[side*.52,1.04,-.57]];
+      for(let j=1;j<rim.length;j++)bar(rim[j-1],rim[j],.050,'#c4d9dc');
+      for(let j=1;j<=5;j++){
+        const t=j/6;
+        bar([side*.35,.55,-.49+t*.98],[side*.505,1.02,-.57+t*1.25],.036,'#92a9ba');
+      }
+      bar([side*.44,.79,-.53],[side*.43,.77,.59],.035,'#bdcbd1');
+    }
+    face([[-.35,.53,-.48],[.35,.53,-.48],[.35,.53,.50],[-.35,.53,.50]],'#536778');
+    for(const z of [-.57,.68])bar([-.50,1.02,z],[.50,1.02,z],.058,'#c8d9d9');
+    for(let j=-2;j<=2;j++)bar([j*.15,.55,.50],[j*.21,1.02,.68],.042,'#aec4cf');
+    bar([-.54,1.16,-.69],[.54,1.16,-.69],.123,'#f276a5');
+    face([[-.29,.61,-.53],[.29,.61,-.53],[.38,.91,-.55],[-.38,.91,-.55]],'#d47f92');
+  }else{
+    const tyre=h.kind==='tyre',radius=tyre?.47:.41,height=tyre?.29:1.05,top=[];
+    for(let j=0;j<12;j++){
+      const a=j*Math.PI/6,b=(j+1)*Math.PI/6;
+      const ring=(ang,y,r=radius)=>[Math.cos(ang)*r,y,Math.sin(ang)*r];
+      face([ring(a,0),ring(b,0),ring(b,height),ring(a,height)],tyre?(j<6?'#282838':'#3f3d50'):(j<6?'#a65e56':'#c47b65'));
+      if(tyre)face([ring(a,height),ring(b,height),ring(b,height,.21),ring(a,height,.21)],'#575263');
+      else{
+        for(const y of [.22,.72])face([ring(a,y,.42),ring(b,y,.42),ring(b,y+.075,.42),ring(a,y+.075,.42)],'#d1a28a');
+        top.push(p(...ring(a,height)));
+      }
+    }
+    if(!tyre)painter.face(top,'#aa887b');
+  }
+}
+function drawRiverTrain(painter,course){
+  if(course.trainAt===null)return;
+  const seconds=(raceElapsed-course.trainAt)/1000;
+  if(seconds<0||seconds>7.1)return;
+  const f=riverFrame(course,RIVER_BRIDGES[2].index),m={faces:[],beams:[]};
+  const nose=-43+seconds*10.8;
+  for(let j=0;j<3;j++){
+    const x=nose-j*9.6,base=8.26;
+    worldLocalBox(m,f,x-8.8,base,-1.04,x,base+1.82,1.04,['#b6a5b4','#726c85','#d0bfc7']);
+    worldLocalBox(m,f,x-8.82,base+.30,-1.075,x+.015,base+.48,1.06,['#db527d','#bf4f79','#e080a3']);
+    for(let n=0;n<6;n++){
+      const left=x-8.32+n*1.32;
+      m.faces.push([[[left,base+.82],[left+.88,base+.82],[left+.88,base+1.49],[left,base+1.49]].map(([u,v])=>worldLocalPoint(f,u,v,-1.061)),n%3?'#f3c6a4':'#73849b']);
+    }
+  }
+  for(const panel of m.faces)painter.face(...panel);
+}
+function drawRiverMotion(course,painter,time){
+  const index=player.z/SEGMENT_LENGTH,range=(course.viewDistance+22)/RIVER_STEP;
+  if(index>RIVER_GATE-range&&index<RIVER_GATE+12)riverGateMotion(course,painter);
+  if(Math.abs(index-RIVER_BRIDGES[2].index)<range)drawRiverTrain(painter,course);
+  for(const h of course.hazards){
+    if(h.kind==='pillar'||Math.abs(index-h.index)>range||h.index<index-11)continue;
+    if(h.kind==='water')drawRiverRipples(painter,course,h);
+    else drawRiverDebris(painter,course,h);
+  }
+  for(const {index:at,side} of course.outfalls){
+    if(at<index-9||at-index>100)continue;
+    for(let j=0;j<4;j++){
+      const flow=(time*1.24+j*.24)%1,x=side*(6.8-flow*1.51),z=at+(j%2-.5)*.44+flow*.52;
+      painter.beam(riverPoint(course,z,x,.12),riverPoint(course,z+.1,x-side*.24,.12),.07,j%2?'#b4eff0':'#79ccd8');
+    }
+  }
+}
+function drawRiverNotice(actor){
+  const {x,y,angle,scaleX,scaleY}=actor;
+  ctx.save();ctx.translate(x,y);ctx.scale(scaleX*Math.cos(angle),scaleY);
+  ctx.fillStyle='#252e3b';ctx.fillRect(-2.80,-.83,5.60,1.66);
+  ctx.fillStyle='#e9dbb5';ctx.fillRect(-2.76,-.79,5.52,1.58);
+  ctx.strokeStyle='#324552';ctx.lineWidth=.036;ctx.strokeRect(-2.66,-.69,5.32,1.38);
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#253647';
+  ctx.font='bold .30px sans-serif';ctx.fillText('LOS ANGELES COUNTY',0,-.45,5.05);
+  ctx.font='bold .42px sans-serif';ctx.fillText('FLOOD CONTROL DISTRICT',0,-.047,5.0);
+  ctx.fillStyle='#973841';ctx.fillRect(-2.61,.24,5.22,.39);
+  ctx.fillStyle='#fff3d9';ctx.font='bold .25px sans-serif';ctx.fillText('AUTHORIZED PERSONNEL ONLY',0,.45,4.98);
+  ctx.restore();
+}
+function drawRiverSpray(actor){
+  const age=(raceElapsed-actor.car.riverSplashAt)/1000;
+  if(!Number.isFinite(age)||age<0||age>=.65)return;
+  const t=age/.65,w=WORLD_CAR_WIDTH*actor.scaleX;
+  ctx.save();ctx.translate(actor.x,actor.y);ctx.rotate(actor.lean);ctx.lineCap='round';
+  for(const side of [-1,1]){
+    ctx.save();ctx.scale(side*w,w);
+    const seed=(actor.car.oppIdx??5)+side*2,crest=Math.sin(Math.PI*Math.min(1,t*1.48));
+    for(let j=0;j<5&&crest>0;j++){
+      const spread=(j+.5)/5,root=.34+.045*spread;
+      const reach=.14+(.24+.32*spread)*crest;
+      const rise=(.30-.18*spread)*(1+.12*Math.sin(seed+j))*crest;
+      ctx.beginPath();ctx.moveTo(root,.023+spread*.018);
+      ctx.bezierCurveTo(root+reach*.23,-rise*.14,root+reach*.49,-rise*1.17,root+reach,-rise*.91);
+      ctx.strokeStyle=j%2?'#e1faff':side>0?'#8fd7e8':'#abbfdc';
+      ctx.globalAlpha=(1-t)*(.84-.08*j);ctx.lineWidth=.018-(j*.0015);ctx.stroke();
+    }
+    ctx.globalAlpha=(1-t)*.91;
+    for(let j=0;j<21;j++){
+      const delay=(j%4)*.028,flight=t-delay;
+      if(flight<0)continue;
+      const spread=.7+.5*Math.sin(j*4.71+seed),speed=.72+(j*11%17)*.043;
+      const x=.35+flight*speed+.02*Math.sin(j+seed);
+      const y=.016-flight*(.75+.71*spread)+1.62*flight*flight;
+      ctx.fillStyle=j%4?'#c3f1f8':'#e5cbe9';
+      ctx.beginPath();ctx.ellipse(x,y,.009+(j%3)*.003,.012+(j%4)*.004,-.58,0,Math.PI*2);ctx.fill();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function makeRiverSkyline(){
+  const art=document.createElement('canvas');art.width=1680;art.height=414;
+  const g=art.getContext('2d'),bottom=art.height;
+  let seed=8419;
+  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  const glow=(x,y,rx,ry,color)=>{
+    g.save();g.translate(x,y);g.scale(rx,ry);const light=g.createRadialGradient(0,0,.02,0,0,1);
+    light.addColorStop(0,color);light.addColorStop(1,'rgba(180,62,150,0)');g.fillStyle=light;g.fillRect(-1,-1,2,2);g.restore();
+  };
+  glow(840,390,690,288,'rgba(247,94,174,.52)');glow(1075,363,308,254,'rgba(68,212,234,.24)');
+  for(let layer=0;layer<3;layer++){
+    let x=-18;
+    while(x<art.width){
+      const width=10+rand()*(layer===2?40:28);
+      const density=.40+.60*Math.exp(-((x-868)**2)/175000);
+      const h=(22+rand()*(64+layer*31))*density,y=bottom-h;
+      const faces=[['#4d4669','#47425f'],['#413955','#35324f'],['#292940','#333048']][layer];
+      g.fillStyle=faces[0];g.fillRect(x,y,width,h);
+      g.fillStyle=faces[1];g.fillRect(x+width*.75,y,width*.25,h);
+      if(rand()>.42){g.fillStyle=faces[0];g.fillRect(x+width*.21,y-4-rand()*3,width*.55,8);}
+      for(let wy=y+5;wy<bottom;wy+=6)for(let wx=x+3;wx<x+width-2;wx+=5){
+        if(rand()>.51)continue;
+        g.fillStyle=['#cb9d9b','#97a5b2','#ddae85','#8d7b9e'][Math.floor(rand()*4)];g.fillRect(wx,wy,1.6+rand()*1.4,1.3);
+      }
+      if(layer===2&&rand()>.4){g.fillStyle=rand()>.5?'#e177ac':'#66c3cc';g.fillRect(x,y,width,.95);}
+      x+=width+rand()*2;
+    }
+    if(layer===1){
+      // Individual crowns stay legible through the last sweeping bend.
+      for(const [x,w,h,tone,style] of [[509,58,191,'#fe82c6',0],[612,53,226,'#9cdedd',1],
+          [755,70,264,'#ffae9e',0],[844,73,336,'#78f4ef',2],[959,68,251,'#ff79b7',1],
+          [1042,53,210,'#c2a1fa',0],[1154,50,180,'#69e6df',1]]){
+        const roof=bottom-h;
+        glow(x+w*.5,roof,w*1.5,45,tone+'42');
+        g.fillStyle='#333148';g.fillRect(x,roof,w,h);
+        g.fillStyle='#43405a';g.fillRect(x+4,roof+4,w*.63,h);
+        g.fillStyle='#272a42';g.fillRect(x+w*.76,roof+3,w*.22,h);
+        for(let row=0;row<h/7;row++){
+          for(let col=0;col<w/6-1;col++)if(rand()>.31){
+            g.fillStyle=rand()>.57?'#a6bdc7':rand()>.5?'#e0b4a8':'#b79cb3';g.fillRect(x+4+col*6,roof+5+row*7,2.8,1.9);
+          }
+        }
+        g.shadowColor=tone;g.shadowBlur=7;g.fillStyle=tone;
+        g.fillRect(x,roof,w,2.7);g.fillRect(x+1,roof,1.55,h*.83);
+        if(style===1){for(let j=0;j<4;j++)g.fillRect(x+1,roof+5+j*6,w-1,1.55);}
+        else{
+          let crown=roof;
+          for(let j=1;j<=3;j++){
+            const inset=j*w*.093,high=style===2?8.5:4.8;
+            g.shadowBlur=0;g.fillStyle='#4a435a';g.fillRect(x+inset,crown-high,w-2*inset,high);
+            crown-=high;g.fillStyle=tone;g.shadowBlur=5;g.fillRect(x+inset,crown,w-2*inset,1.9);
+          }
+          if(style===2){g.fillRect(x+w*.49,crown-23,1.6,23);g.fillStyle='#ffe3a1';g.fillRect(x+w*.49-1,crown-24,3.5,3.5);}
+        }
+        g.shadowBlur=0;
+      }
+    }
+  }
+  const stars=Array.from({length:560},(_,i)=>{
+    const az=rand()*3.6-1.8,el=.025+rand()*.97,ce=Math.cos(el);
+    return {dir:[Math.sin(az)*ce,Math.sin(el),Math.cos(az)*ce],size:i%23===0?1.8:.5+rand()*.75,phase:rand()*6.28,tone:i%5?'#d3ddff':'#ffc4dd'};
+  });
+  return {art,stars,cloud:makeRiverStarCloud(rand)};
+}
+function drawRiverSky(course,camera,time){
+  const horizon=camera.horizon(W/2);
+  const sky=ctx.createLinearGradient(0,Math.min(0,horizon-H*.60),0,Math.max(H*.31,horizon+H*.08));
+  sky.addColorStop(0,'#090c24');sky.addColorStop(.37,'#1b2044');sky.addColorStop(.66,'#36305b');
+  sky.addColorStop(.89,'#795274');sky.addColorStop(1,'#bd7792');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  const glow=(x,y,rx,ry,tint)=>{
+    ctx.save();ctx.translate(x,y);ctx.scale(rx,ry);
+    const g=ctx.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,tint);g.addColorStop(1,'rgba(45,38,95,0)');
+    ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+  };
+  glow(W*(.31-camera.yaw*.34),horizon-H*.26,W*.61,H*.17,'rgba(94,99,165,.22)');
+  const cloudWidth=camera.focalX*3.08,cloudHeight=camera.focalY*.96;
+  ctx.drawImage(course.skyline.cloud,W*.5-cloudWidth*.52-camera.yaw*camera.focalX,
+    horizon-cloudHeight*.97,cloudWidth,cloudHeight);
+  const [ex,ey,ez]=camera.eye;
+  for(const star of course.skyline.stars){
+    const d=star.dir,p=camera.view([ex+d[0]*1000,ey+d[1]*1000,ez+d[2]*1000]);
+    if(p.z<120)continue;
+    const [sx,sy]=camera.screen(p);
+    if(sx<0||sx>W||sy<0||sy>horizon-3)continue;
+    const shimmer=worldReducedMotion.matches?.75:.7+.28*Math.sin(time*1.2+star.phase*3);
+    const r=star.size*clamp(W/475,.92,1.24);
+    ctx.globalAlpha=shimmer;ctx.fillStyle=star.tone;
+    ctx.fillRect(sx-r*.5,sy-r*.5,r,r);
+    if(star.size>1.65){
+      ctx.globalAlpha=shimmer*.66;ctx.fillRect(sx-r*2.2,sy-.42,r*4.4,.84);ctx.fillRect(sx-.42,sy-r*2.2,.84,r*4.4);
+    }
+  }
+  ctx.globalAlpha=1;
+  const moon=camera.view([ex-338,ey+291,ez+960]);
+  if(moon.z>0){
+    const [sx,sy]=camera.screen(moon),r=Math.max(6,Math.min(W,H)*.025);
+    glow(sx,sy,r*3.6,r*3.6,'rgba(161,193,248,.19)');
+    ctx.fillStyle='#fff2de';ctx.beginPath();ctx.moveTo(sx+r*.41,sy-r);
+    ctx.bezierCurveTo(sx-r*1.55,sy-r*.48,sx-r*.72,sy+r*1.68,sx+r*.84,sy+r*.63);
+    ctx.bezierCurveTo(sx-r*.18,sy+r*.75,sx-r*.37,sy-r*.43,sx+r*.41,sy-r);ctx.fill();
+  }
+  ctx.fillStyle='#312d46';ctx.fillRect(0,horizon,W,Math.max(0,H-horizon));
+  const end=course.frames[RIVER_LENGTH],center=worldLocalPoint(end,29,-14,480);
+  const v=camera.view(center);
+  if(v.z>40){
+    const [x,y]=camera.screen(v),w=1090*camera.focalX/v.z,h=263*camera.focalY/v.z;
+    ctx.drawImage(course.skyline.art,x-w/2,y-h,w,h);
+  }
 }
 
 // Backyard Blast: scene units keep the cars small next to domestic objects.
@@ -18501,6 +19445,7 @@ function startRace() {
     raceScore={pickups:0,overflow:0,passes:0,leadMs:0,behind:opponents.map(car=>
         raceTimingPosition(car)-raceTimingPosition(player)>=COLLISION_Z_RANGE),result:null};
     resetPolishCar(player);opponents.forEach(resetPolishCar);
+    if(currentLevel===LEVEL_RIVER)resetRiverRace();
     bgOffset = 0; lastTime = 0; state = 'countdown'; cntVal = 3; cntTimer = 0; paused = false;
     document.getElementById('pauseOverlay').classList.add('hide');
     const ov = document.getElementById('overlay');
@@ -18806,7 +19751,7 @@ function sweepContact(x0, z0, x1, z1, halfWidth, minZ, maxZ) {
 
 function getRoadLimits(z) {
   if(isWorldCourse()){
-    const limit=activeWorldCourse().railLimit;
+    const limit=currentLevel===LEVEL_RIVER?(riverWidth(z/SEGMENT_LENGTH)-WORLD_CAR_WIDTH/2)/RIVER_WIDTH:activeWorldCourse().railLimit;
     return {left:limit,right:limit};
   }
   const segment = getSeg(z);
@@ -18894,7 +19839,7 @@ function getTrackContacts(from, to, fields, car) {
     for (const type of fields) {
       const object = segment[type];
       if (!object?.active || (type === 'barrier' && object.state !== 'idle')) continue;
-      const halfWidth = type === 'barrier' ? barrierContactWidth(object,car) : type === 'lightning' ? 0.3 : 0.25;
+      const halfWidth = type === 'barrier' ? barrierContactWidth(object,car) : type === 'lightning' ? (currentLevel===LEVEL_RIVER?getCarCollisionHalfWidth(car)+.54/RIVER_WIDTH:.3) : .25;
       const projected=object.grainTruck&&car===player;
       const fromX=projected?from.collisionX:from.x,toX=projected?to.collisionX:to.x;
       const hit = sweepContact(fromX - object.x, from.z, toX - object.x, to.z, halfWidth, index * SEGMENT_LENGTH, (index + 1) * SEGMENT_LENGTH);
@@ -19076,7 +20021,7 @@ function advanceRaceStep(dt){
       player.lastChevronPanelIdx=chevronContact.index;player.lastChevronPanelLap=chevronContact.lap;
     }
 
-    let playerTravel = player.speed * dt;
+    let playerTravel = currentLevel===LEVEL_RIVER?riverRaceTravel(player,previousPlayer,dt):player.speed*dt;
     const trackContacts = player.finished ? [] : getTrackContacts(previousPlayer, nextContact, ['lightning', 'pylon', 'barrier'],player);
     for (const contact of trackContacts) {
       const object = contact.object;
@@ -19134,6 +20079,7 @@ function advanceRaceStep(dt){
     for (let oppIndex = 0; oppIndex < opponents.length; oppIndex++) {
       const opp = opponents[oppIndex];
       opp.cleanSpeedBonus??=0;
+      if(currentLevel===LEVEL_RIVER)opp.hitFlash=Math.max(0,(opp.hitFlash||0)-dt*2.6);
       opp.collisionCooldown = Math.max(0, opp.collisionCooldown - dt);
       const oTotal = getRaceDistance(opp);
       if(opp.isChevronBoosting){opp.chevronBoostTimer-=dt;if(opp.chevronBoostTimer<=0)opp.isChevronBoosting=false;}
@@ -19175,7 +20121,7 @@ function advanceRaceStep(dt){
       const nextOpponent = { x: opp.x, z: getRaceDistance(opp) + opp.speed * dt };
       if(currentLevel===LEVEL_ORBITAL)launchOrbitalCar(opp,previousOpponents[oppIndex].z,nextOpponent.z);
       if(currentLevel===LEVEL_BACKYARD)triggerBackyardChevron(opp,previousOpponents[oppIndex],nextOpponent);
-      let opponentTravel = opp.speed * dt;
+      let opponentTravel = currentLevel===LEVEL_RIVER?riverRaceTravel(opp,previousOpponents[oppIndex],dt):opp.speed*dt;
       for (const contact of getTrackContacts(previousOpponents[oppIndex], nextOpponent, currentLevel===LEVEL_SPACE?['barrier']:['pylon','barrier'],opp)) {
         const object = contact.object;
         if (contact.type === 'pylon') {
@@ -19202,6 +20148,7 @@ function advanceRaceStep(dt){
     checkOpponentPairContacts(previousOpponents,dt);
     checkOpponentCollision(previousPlayer, previousOpponents, dt);
     checkParadiseTrafficContacts(previousPlayer,previousOpponents);
+    if(currentLevel===LEVEL_RIVER)updateRiverEvents(previousPlayer,previousOpponents,stepStart,dt);
     // Entry transitions and opponent pushes must respect the road's walls too.
     applyRoadContact(0, (player.x - previousPlayer.x) / dt);
 

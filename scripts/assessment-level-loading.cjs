@@ -23,7 +23,7 @@ fs.mkdirSync(output,{recursive:true});
    try{
     await page.goto(origin+prefix);await page.locator('#introBox.show').tap();
     await page.evaluate(()=>{window.__frames=0;const original=render;render=function(...args){__frames++;return original(...args);};});
-    for(const id of[12,11,10,9,8,7,1,2,3,4,5,6,12]){
+    for(const id of[13,12,11,10,9,8,7,1,2,3,4,5,6,12,13]){
      const before=await page.evaluate(()=>__frames);
      await page.locator('#lvl'+id+'Btn').tap();
      await page.locator('.course-hero').evaluate(img=>img.decode());
@@ -40,7 +40,7 @@ fs.mkdirSync(output,{recursive:true});
        lap:document.getElementById('lapVal').textContent,
        staleWorldLayer:!isWorldCourse()&&document.getElementById('worldScene')?.hidden===false
      }));
-     if([1,7,8,9,10,11,12].includes(id))await page.screenshot({path:path.join(output,`${hosting}-level-${id}.png`)});
+     if([1,7,8,9,10,11,12,13].includes(id))await page.screenshot({path:path.join(output,`${hosting}-level-${id}.png`)});
      await page.locator('#pauseButton').click();
      await page.locator('#exitRaceBtn').tap();
      const menu=await page.locator('#startBtn').isVisible();

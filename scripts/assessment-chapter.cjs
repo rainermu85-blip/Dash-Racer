@@ -25,7 +25,7 @@ module.exports = async function runChapter(browser, baseUrl) {
         [...world.querySelectorAll('.level-card')].map(card => card.id)
       ]);
       const expected = [
-        ['NIGHT RUN', '2 / 4 TRACKS', ['lvl1Btn', 'lvl4Btn']],
+        ['NIGHT RUN', '3 / 4 TRACKS', ['lvl1Btn', 'lvl13Btn', 'lvl4Btn']],
         ['ROAD TRIP', '4 / 4 TRACKS', ['lvl2Btn', 'lvl3Btn', 'lvl7Btn', 'lvl9Btn']],
         ['DREAMLAND', '4 / 4 TRACKS', ['lvl12Btn', 'lvl11Btn', 'lvl5Btn', 'lvl10Btn']],
         ['DEEP SPACE', '2 / 4 TRACKS', ['lvl6Btn', 'lvl8Btn']]

@@ -144,7 +144,7 @@ module.exports=async function assessParadise(browser,baseUrl,output){
    document.getElementById('continueBtn').click();record('continue-returns-to-level-selection',state==='intro'&&!!document.getElementById('lvl7Btn')&&!!document.getElementById('startBtn'),{});
    for(const level of LEVELS){
     selectLevel(level.id);
-    const expectedLaps=[5,7,8,9].includes(level.id)?1:[11,12].includes(level.id)?2:3;
+    const expectedLaps=[5,7,8,9,13].includes(level.id)?1:[11,12].includes(level.id)?2:3;
     record('lap-count-level-'+level.id,raceLapCount()===expectedLaps,{laps:raceLapCount()});
    }
    return{checks,shots};

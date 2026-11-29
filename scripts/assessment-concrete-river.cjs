@@ -1,0 +1,128 @@
+// Check the shared racing surfaces at speed and drive the one-way course to its boards.
+const assert = require('node:assert/strict');
+
+module.exports = async function assessConcreteRiver(browser,baseUrl) {
+  const results=[];
+  for(const fallback of [false,true]){
+    const page=await browser.newPage({viewport:{width:fallback?320:390,height:800},isMobile:true});
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    try{
+      await page.addInitScript(fallback=>{
+        requestAnimationFrame=()=>0;
+        let seed=17023;
+        Math.random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+        if(fallback){
+          const original=HTMLCanvasElement.prototype.getContext;
+          HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl'?null:original.call(this,type,...args);};
+        }
+      },fallback);
+      await page.goto(baseUrl);await page.locator('#introBox.show').click();
+      await page.locator('#lvl13Btn').click();
+      await page.locator('.course-hero').evaluate(image=>image.decode());
+      assert.equal(await page.locator('#courseFormat').innerText(),'POINT TO POINT');
+      await page.locator('#startBtn').click();
+      const data=await page.evaluate(async()=>{
+        const checks=[];
+        const record=(name,pass,actual)=>checks.push({name,pass,actual});
+        const dt=1/120, seg=SEGMENT_LENGTH;
+        const reset=()=>{startRace();state='playing';keys.left=keys.right=keys.boost=false;};
+        const testGate=who=>{
+          reset();
+          const car=who==='player'?player:opponents[0];
+          const line=(RIVER_GATE-1.35/RIVER_STEP)*seg;
+          car.x=.04;car.speed=car.normalSpeed=4200;car.z=line-60;
+          advanceRaceStep(dt);
+          const closed=riverCourse.gateOpenedAt===null;
+          advanceRaceStep(dt);
+          const split=riverCourse.gateOpenedAt;
+          for(let i=0;i<45;i++)advanceRaceStep(dt);
+          record(who+'-breaks-gate-on-contact',closed&&split>dt*1000&&split<dt*2000&&riverCourse.gateOpenedAt===split,split);
+        };
+        testGate('player');testGate('opponent');
+        reset();
+        const water=riverCourse.hazards.find(h=>h.kind==='water');
+        for(const car of [player,opponents[0]]){
+          car.x=water.x/RIVER_WIDTH;car.z=(water.index-2)*seg;car.speed=4000;car.normalSpeed=3500;
+          const drive=()=>{car.z+=riverRaceTravel(car,{x:car.x,z:car.z},dt);};
+          drive();const wet=car.speed;
+          for(let j=0;j<9;j++)drive();
+          record((car===player?'player':'opponent')+'-water-once',wet===3000&&car.speed===wet&&car.normalSpeed===2625&&car.riverSplashAt===raceElapsed,car.speed);
+        }
+        const far={x:(water.x+water.halfWidth+.99)/RIVER_WIDTH,z:water.index*seg};
+        record('dry-line-clears-water',riverWaterEntry(water,far,{x:far.x,z:far.z+30},.95)===null,far);
+        const w=riverCourse.halfWidth;
+        for(const side of [-1,1]){
+          reset();opponents.length=0;
+          player.x=side*.80;player.z=570*seg;player.speed=player.normalSpeed=3300;
+          advanceRaceStep(dt);render(0);
+          record('bank-is-driveable-'+side,player.speed>3300&&riverHeight(570,player.x*w)>2&&player.wallContactSide===0,player.x);
+        }
+        for(const h of riverCourse.hazards.filter(h=>h.kind==='pillar')){
+          reset();opponents.length=0;
+          const front=(h.index-(h.halfLength+1.35)/RIVER_STEP)*seg;
+          player.z=front-1;player.x=h.x/w;player.speed=player.normalSpeed=5420;
+          player.isBoosting=true;player.boostTimer=1;
+          advanceRaceStep(dt);
+          const stopped=player.speed===0&&player.normalSpeed===0&&!player.isBoosting;
+          for(let j=0;j<15;j++)advanceRaceStep(dt);
+          const held=player.speed===0&&player.z<=front+.001;
+          for(let j=0;j<300;j++){
+            keys.left=player.x>.025;keys.right=player.x<-.025;
+            advanceRaceStep(dt);
+          }
+          record('pillar-stops-and-releases-'+h.index+'-'+Math.sign(h.x),stopped&&held&&player.z>(h.index+3)*seg&&player.speed>0,
+            {stopped,held,z:Math.round(player.z/seg),speed:Math.round(player.speed)});
+        }
+        reset();
+        const pier=riverCourse.hazards.find(h=>h.kind==='pillar'),racer=opponents[0];
+        racer.z=(pier.index-(pier.halfLength+1.35)/RIVER_STEP)*seg-1;racer.x=racer.targetX=pier.x/w;
+        racer.speed=racer.normalSpeed=5250;racer.decisionTimer=.1;racer.isBoosting=true;racer.boostTimer=1;
+        advanceRaceStep(dt);
+        const rivalStopped=racer.speed===0&&racer.normalSpeed===0&&!racer.isBoosting;
+        for(let j=0;j<420;j++)advanceRaceStep(dt);
+        record('opponent-stops-and-steers-clear',rivalStopped&&racer.z>(pier.index+4)*seg,{rivalStopped,index:racer.z/seg});
+        for(const h of riverCourse.hazards.filter(h=>h.kind==='pillar'&&h.x<0)){
+          for(const lane of [-.67,0,.67]){
+            reset();opponents.length=0;player.x=lane;player.z=(h.index-7)*seg;player.speed=player.normalSpeed=4050;
+            let clear=true;
+            while(player.z<(h.index+6)*seg&&clear){advanceRaceStep(dt);clear=player.speed>3000;}
+            record('open-passage-'+h.index+'-'+lane,clear,Math.round(player.speed));
+          }
+        }
+        reset();
+        const cart=riverCourse.hazards.find(h=>h.kind==='cart');
+        const rival=opponents[0];rival.z=cart.index*seg;rival.x=cart.x/w;rival.speed=rival.normalSpeed=3000;
+        riverRaceTravel(rival,{x:rival.x,z:rival.z},dt);
+        record('cart-knocked-out-of-line',cart.struckAt===raceElapsed&&rival.speed===2070,rival.speed);
+        reset();record('fresh-start',cart.struckAt===null&&riverCourse.gateOpenedAt===null&&player.surfaceVisits.size===0,player.surfaceVisits.size);
+        const world=riverCourse,pillars=world.hazards.filter(h=>h.kind==='pillar');
+        let frames=0,gateOpenedBy=null,splash=false,lastLap=false;
+        while(frames++<230/dt&&(!player.finished||opponents.some(car=>car.finishTime===null))){
+          const index=player.z/seg;
+          const near=pillars.some(h=>Math.abs(index-h.index)<32);
+          const target=near?0:index>300&&index<365?water.x/w:(index>700&&index<990?-.68:.22);
+          keys.left=player.x>target+.025;keys.right=player.x<target-.025;keys.boost=player.boosts>0&&index>280;
+          const old=world.gateOpenedAt;advanceRaceStep(dt);
+          if(old===null&&world.gateOpenedAt!==null)gateOpenedBy=getRaceStandings()[0].driverTag;
+          if(Number.isFinite(player.riverSplashAt))splash=true;
+          lastLap||=lastLapElapsed!==null;
+          if(frames%96===0)render(raceElapsed);
+        }
+        updateHUD(raceElapsed);showResult();
+        const deadline=performance.now()+5000;
+        while(!document.getElementById('continueBtn')&&performance.now()<deadline)await new Promise(resolve=>setTimeout(resolve,12));
+        const times=[player,...opponents].map(car=>car.finishTime);
+        record('first-car-at-about-ten-seconds',world.gateOpenedAt>8500&&world.gateOpenedAt<11500,
+          {seconds:world.gateOpenedAt/1000,driver:gateOpenedBy});
+        record('six-finish-times',times.every(t=>t>60000&&t<200000)&&splash&&!lastLap&&player.lap===2&&
+          document.querySelectorAll('.results-table tbody tr').length===6&&readCourseEntries(LEVEL_RIVER).length>0,times);
+        document.getElementById('continueBtn').click();
+        record('back-to-night-run',!!document.getElementById('lvl13Btn')&&state==='intro',state);
+        return checks;
+      });
+      results.push(...data.map(row=>({...row,name:(fallback?'canvas-':'webgl-')+row.name,pass:row.pass&&!errors.length,errors})));
+    }finally{await page.close();}
+  }
+  return results;
+};
