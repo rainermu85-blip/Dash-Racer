@@ -45,6 +45,26 @@ module.exports = async function assessConcreteRiver(browser,baseUrl) {
         const sameSteering=(a,b)=>a.every((p,i)=>p.every((v,j)=>Math.abs(v-b[i][j])<.0001));
         record('same-steering-and-car-placement-as-neon-city-and-ocean-drive',
           sameSteering(standard,river)&&sameSteering(coastal,river),{straightFrames:river.length});
+        // Follow the centre line through the real bends without steering input.
+        // Measure the drift on the car and where the road ahead lands on screen.
+        for(const [pace,speed,fov] of [['race',3900,0],['turbo',player.maxSpeed*1.65,-.4]]){
+          player.speed=speed;player.fovOffset=fov;player.x=player.steerLean=0;
+          curveCamera.look=0;
+          let carDrift=0,roadDrift=0,panSpeed=0;
+          const frameTime=1/60,lookDistance=speed*CAMERA_LOOK_SECONDS;
+          for(player.z=0;player.z<RIVER_LENGTH*seg;player.z+=speed*frameTime){
+            const previous=curveCamera.look;
+            updateCurveCamera(frameTime);
+            const camera=getRiverRaceCamera(riverCourse);
+            const ahead=riverFrame(riverCourse,(player.z+lookDistance)/seg);
+            const [roadX]=camera.screen(camera.view(ahead.point));
+            carDrift=Math.max(carDrift,Math.abs(getPlayerRenderPose().x/W-.5));
+            roadDrift=Math.max(roadDrift,Math.abs(roadX/W-.5));
+            panSpeed=Math.max(panSpeed,Math.abs(curveCamera.look-previous)/frameTime);
+          }
+          record('keeps-car-and-road-in-view-through-'+pace+'-bends',
+            carDrift<.05&&roadDrift<.16&&panSpeed<.4,{carDrift,roadDrift,panSpeed});
+        }
         for(const offset of [0,-.40]){
           player.fovOffset=offset;player.z=464.5*seg;player.x=.72;player.pitch=.2;curveCamera.look=.1;
           const camera=getRiverRaceCamera(riverCourse),pose=getPlayerRenderPose();

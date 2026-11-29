@@ -5998,14 +5998,19 @@ function updateControlUI(){
 const curveCamera={look:0};
 const CAMERA_LOOK_SECONDS=1.1, CAMERA_LOOK_LIMIT=.42;
 function updateCurveCamera(dt){
-  const steps=Math.max(18,Math.ceil(player.speed*CAMERA_LOOK_SECONDS/SEGMENT_LENGTH));
-  let center=0,heading=0;
-  for(let i=0;i<steps;i++){
-    heading+=getSeg(player.z+i*SEGMENT_LENGTH).curve*5;
-    center+=heading;heading*=.85;
+  const lookAhead=Math.max(18,player.speed*CAMERA_LOOK_SECONDS/SEGMENT_LENGTH);
+  let target;
+  if(currentLevel===LEVEL_RIVER){
+    target=getRiverCameraLook(lookAhead);
+  }else{
+    let center=0,heading=0;
+    for(let i=0;i<Math.ceil(lookAhead);i++){
+      heading+=getSeg(player.z+i*SEGMENT_LENGTH).curve*5;
+      center+=heading;heading*=.85;
+    }
+    // Aim toward the upcoming road centre, with a bounded, gradual pan.
+    target=clamp(center/W*.8,-CAMERA_LOOK_LIMIT,CAMERA_LOOK_LIMIT);
   }
-  // Aim toward the upcoming road centre, with a bounded, gradual pan.
-  const target=clamp(center/W*.8,-CAMERA_LOOK_LIMIT,CAMERA_LOOK_LIMIT);
   curveCamera.look+=(target-curveCamera.look)*(1-Math.exp(-dt*3));
 }
 
@@ -9883,6 +9888,16 @@ function getWorldRaceCamera(course) {
   const zoom=1+player.fovOffset*.16;
   const lens={focalX:W*.94*zoom,focalY:H*.57*zoom,centerX:W*.5,centerY:H*.625};
   return makeWorldCamera(car,eye,yaw,pitch,roll,lens);
+}
+
+function getRiverCameraLook(lookAhead){
+  const index=player.z/SEGMENT_LENGTH;
+  const car=riverFrame(riverCourse,index),ahead=riverFrame(riverCourse,index+lookAhead);
+  const dx=ahead.point[0]-car.point[0],dz=ahead.point[2]-car.point[2];
+  const lateral=dx*car.right[0]+dz*car.right[2];
+  const forward=dx*car.forward[0]+dz*car.forward[2];
+  // The 3D camera already follows the local heading. Only lead the upcoming bend slightly.
+  return clamp(.65*lateral/forward,-.12,.12);
 }
 
 function getRiverRaceCamera(course){
