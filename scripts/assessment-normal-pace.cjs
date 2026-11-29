@@ -121,7 +121,10 @@ module.exports=async function assessNormalPace(browser,baseUrl){
      const center=getRaceDistance(player)+getPlayerContactDistance();opp.z=center+(playerFront?-89.95:89.95);
      const dt=1/120,before=front.speed,bonus=front.cleanSpeedBonus;
      checkOpponentCollision({x:0,z:center-player.speed*dt},[{x:0,z:opp.z-opp.speed*dt}],dt);
-     record(`rear-victim-keeps-pace-${playerFront?'player':'ai'}-${hard?'hard':'mild'}`,front.speed>=before&&front.cleanSpeedBonus===bonus&&front.cleanSpeedCooldown===0&&front.isBoosting===hard&&rear.cleanSpeedBonus<.2&&(!hard||!rear.isChevronBoosting),{frontKmh:front.speed*335/3600,frontBonus:front.cleanSpeedBonus,rearBonus:rear.cleanSpeedBonus});
+     record(`rear-victim-keeps-pace-${playerFront?'player':'ai'}-${hard?'hard':'mild'}`,
+      front.speed===before&&front.normalSpeed===before&&front.cleanSpeedBonus===bonus&&front.cleanSpeedCooldown===0&&
+      front.collisionCooldown===0&&front.isBoosting===hard&&rear.collisionCooldown>0&&rear.cleanSpeedBonus<.2&&(!hard||!rear.isChevronBoosting),
+      {frontKmh:front.speed*335/3600,frontBonus:front.cleanSpeedBonus,rearBonus:rear.cleanSpeedBonus});
     }
     for(const frontIndex of[0,1])for(const hard of[false,true]){
      setup('player',400,60);initOpponents();opponents=opponents.slice(0,2);player.z=0;
@@ -129,7 +132,31 @@ module.exports=async function assessNormalPace(browser,baseUrl){
      front.speed=400*3600/335;rear.speed=(hard?773.85:402)*3600/335;front.cleanSpeedBonus=400/335-1;rear.cleanSpeedBonus=.2;resetNormalPace(front);resetNormalPace(rear);
      front.isBoosting=hard;rear.isChevronBoosting=hard;
      const bonus=front.cleanSpeedBonus,dt=1/120;checkOpponentPairContacts(opponents.map(o=>({x:0,z:o.z-o.speed*dt})),dt);
-     record(`ai-pair-protects-rear-victim-${frontIndex}-${hard?'hard':'mild'}`,front.cleanSpeedBonus===bonus&&front.speed>=400*3600/335&&rear.cleanSpeedBonus<.2&&front.cleanSpeedCooldown===0&&front.isBoosting===hard&&(!hard||!rear.isChevronBoosting));
+     record(`ai-pair-protects-rear-victim-${frontIndex}-${hard?'hard':'mild'}`,front.cleanSpeedBonus===bonus&&front.speed===400*3600/335&&
+      rear.cleanSpeedBonus<.2&&front.cleanSpeedCooldown===0&&front.collisionCooldown===0&&rear.collisionCooldown>0&&front.isBoosting===hard&&(!hard||!rear.isChevronBoosting));
+     rear.x=getCarCollisionRange(front,rear)*.99;rear.z=front.z-82;rear.speed=front.speed+500;
+     checkOpponentPairContacts(opponents.map(o=>({x:o.x,z:o.z})),dt);
+     record(`ai-pair-keeps-rear-protection-through-the-overlap-${frontIndex}-${hard?'hard':'mild'}`,
+      front.x===0&&front.speed===400*3600/335&&front.z===500*150&&rear.speed<=front.speed&&front.z-rear.z===COLLISION_Z_RANGE);
+    }
+    for(const {id} of LEVELS){
+     setup('player',400,60,id);initOpponents();
+     const rear=opponents[0];opponents=[rear];paradiseTraffic=[];
+     const dt=1/120,center=racePosition(player),x=getPlayerCollisionX(),width=getCarCollisionRange(player,rear);
+     const frontState=()=>[player.z,player.x,player.speed,player.normalSpeed,player.cleanSpeedBonus,
+      player.cleanSpeedCooldown,player.collisionCooldown,player.hitFlash,player.steerLean].join();
+     const before=frontState();
+     rear.x=rear.targetX=x+width*.96;rear.z=center-80;
+     rear.speed=rear.normalSpeed=player.speed+1300;
+     const playerBefore={x:player.x,collisionX:x,z:center};
+     checkOpponentCollision(playerBefore,[{x:x+width*1.15,z:center-98}],dt);
+     const cornerHit=rear.collisionCooldown>0&&rear.z<=center-COLLISION_Z_RANGE&&rear.speed<=player.speed;
+     rear.z=center-84;rear.speed=player.speed+500;
+     checkOpponentCollision(playerBefore,[{x:rear.x,z:center-COLLISION_Z_RANGE}],dt);
+     const protected=frontState()===before&&rear.speed<=player.speed;
+     player.boosts=1;keys.boost=true;advanceRaceStep(dt);
+     record(`rear-corner-and-repeated-contact-leave-turbo-available-level-${id}`,
+      cornerHit&&protected&&player.isBoosting&&player.boosts===0,{cornerHit,protected,turbo:player.isBoosting});
     }
     const car=setup('player',330,60);player.boosts=1;keys.boost=true;for(let f=0;f<60;f++){ts+=1000/60;loop(ts);}
     const stateBefore=JSON.stringify({speed:car.speed,normal:car.normalSpeed,bonus:car.cleanSpeedBonus,timer:car.boostTimer});

@@ -5792,12 +5792,31 @@ function applyPylonPenalty(car){
     car.speed=Math.max(0,car.speed-loss);
     if(Number.isFinite(car.normalSpeed))car.normalSpeed=Math.max(0,car.normalSpeed-loss);
 }
-function applyRearImpact(front,rear,closing,severity){
-    front.speed=Math.max(0,front.speed+closing*.5);
-    rear.speed=Math.max(0,rear.speed-closing*.5);
-    // The struck car keeps its normal pace and any active turbo.
+function resolveRearContact(front,rear,gap,newImpact){
+    // Resolve both the overlap and the closing speed on the trailing car.
+    rear.z-=Math.max(0,COLLISION_Z_RANGE-gap);
+    const closing=rear.speed-front.speed;
+    if(closing<=0)return;
+    rear.speed=front.speed;
+    if(Number.isFinite(rear.normalSpeed))rear.normalSpeed=Math.min(rear.normalSpeed,rear.speed);
+    if(!newImpact||closing<=.01||rear.collisionCooldown>0)return;
+    const severity=clamp(closing/player.maxSpeed,0,1);
     if(severity>.55)rear.isBoosting=rear.isChevronBoosting=false;
     loseCleanSpeed(severity,rear);
+    rear.collisionCooldown=.18+severity*.22;
+    if(rear===player)rear.hitFlash=Math.max(rear.hitFlash,.15+severity*.65);
+    else rear.decisionTimer=0;
+}
+
+function sweepRaceCarContact(x0,z0,x1,z1,width){
+    const hit=sweepContact(x0,z0,x1,z1,width,-COLLISION_Z_RANGE,COLLISION_Z_RANGE);
+    if(hit?.axis!=='x')return hit;
+    const gap=z0+(z1-z0)*hit.time;
+    // A closing hit at a bumper corner counts as a rear impact.
+    if(Math.abs(gap)>=COLLISION_Z_RANGE*.75&&gap*(z1-z0)<0){
+        return {time:hit.time,axis:'z',side:Math.sign(gap)};
+    }
+    return hit;
 }
 
 function updateOpponentRacecraft(car,dt,snapshot){
@@ -5813,40 +5832,37 @@ function updateOpponentRacecraft(car,dt,snapshot){
     return Math.min(target,car.trafficLimit,car.obstacleLimit);
 }
 
-let opponentContacts=new Set();
+let opponentContacts=new Map();
 function checkOpponentPairContacts(before,dt){
-    const touching=new Set();
+    const touching=new Map();
     for(let i=0;i<opponents.length;i++)for(let j=i+1;j<opponents.length;j++){
         const a=opponents[i],b=opponents[j];if(racerFinished(a)||racerFinished(b))continue;
         const p=before[i],q=before[j],relX=b.x-a.x,relZ=getRaceDistance(b)-getRaceDistance(a);
         const contactWidth=getCarCollisionRange(a,b);
-        const hit=sweepContact(q.x-p.x,q.z-p.z,relX,relZ,contactWidth,-COLLISION_Z_RANGE,COLLISION_Z_RANGE);
+        const hit=sweepRaceCarContact(q.x-p.x,q.z-p.z,relX,relZ,contactWidth);
         if(!hit)continue;
-        const key=i+':'+j;touching.add(key);
-        const relative=hit.axis==='x'?((b.x-q.x)-(a.x-p.x))/dt:b.speed-a.speed;
+        const key=i+':'+j,previousRearSide=opponentContacts.get(key);
+        const rearSide=hit.axis==='z'?hit.side:previousRearSide&&previousRearSide*relZ>=0?previousRearSide:0;
+        touching.set(key,rearSide);
+        if(rearSide){
+            if(rearSide>0)resolveRearContact(b,a,relZ,previousRearSide!==rearSide);
+            else resolveRearContact(a,b,-relZ,previousRearSide!==rearSide);
+            continue;
+        }
+        const relative=((b.x-q.x)-(a.x-p.x))/dt;
         const closing=Math.max(0,-hit.side*relative);
         if(!opponentContacts.has(key)&&closing>.01&&a.collisionCooldown<=0&&b.collisionCooldown<=0){
-            const severity=clamp(closing/(hit.axis==='x'?3:player.maxSpeed),0,1);
-            if(hit.axis==='z'){
-                applyRearImpact(hit.side>0?b:a,hit.side>0?a:b,closing,severity);
-            }else{
-                const loss=1-(.025+severity*.12)*.65;
-                scaleCarSpeed(a,loss);scaleCarSpeed(b,loss);
-                loseCleanSpeed(severity,a);loseCleanSpeed(severity,b);
-                if(severity>.55)a.isBoosting=b.isBoosting=a.isChevronBoosting=b.isChevronBoosting=false;
-            }
+            const severity=clamp(closing/3,0,1);
+            const loss=1-(.025+severity*.12)*.65;
+            scaleCarSpeed(a,loss);scaleCarSpeed(b,loss);
+            loseCleanSpeed(severity,a);loseCleanSpeed(severity,b);
+            if(severity>.55)a.isBoosting=b.isBoosting=a.isChevronBoosting=b.isChevronBoosting=false;
             a.collisionCooldown=b.collisionCooldown=.18+severity*.22;
             a.decisionTimer=b.decisionTimer=0;
         }
-        if(hit.axis==='x'){
-            const separation=Math.max(0,contactWidth-hit.side*relX);
-            const al=getRoadLimits(a.z),bl=getRoadLimits(b.z);
-            a.x=clamp(a.x-hit.side*separation*.5,-al.left,al.right);b.x=clamp(b.x+hit.side*separation*.5,-bl.left,bl.right);
-        }else if(Math.abs(relX)<contactWidth){
-            const separation=Math.max(0,COLLISION_Z_RANGE-hit.side*relZ);
-            if(hit.side>0)a.z-=separation;else b.z-=separation;
-            if(hit.side*(b.speed-a.speed)<0)a.speed=b.speed=(a.speed+b.speed)*.5;
-        }
+        const separation=Math.max(0,contactWidth-hit.side*relX);
+        const al=getRoadLimits(a.z),bl=getRoadLimits(b.z);
+        a.x=clamp(a.x-hit.side*separation*.5,-al.left,al.right);b.x=clamp(b.x+hit.side*separation*.5,-bl.left,bl.right);
     }
     opponentContacts=touching;
 }
@@ -20611,55 +20627,48 @@ function checkOpponentCollision(previousPlayer, previousOpponents, dt) {
     const playerVisualZ = getRaceDistance(player) + getPlayerContactDistance();
     const relX = opp.x - getPlayerCollisionX(), relZ = getRaceDistance(opp) - playerVisualZ;
     const contactWidth=getCarCollisionRange(player,opp);
-    const hit = sweepContact(previous.x - (previousPlayer.collisionX??previousPlayer.x), previous.z - previousPlayer.z, relX, relZ, contactWidth, -COLLISION_Z_RANGE, COLLISION_Z_RANGE);
+    const hit=sweepRaceCarContact(previous.x-(previousPlayer.collisionX??previousPlayer.x),previous.z-previousPlayer.z,relX,relZ,contactWidth);
     if (!hit) {
       if (Math.abs(relX) > contactWidth + 0.025 || Math.abs(relZ) > COLLISION_Z_RANGE + 10) opp.contactAxis = null;
       continue;
     }
-    const oppVX = (opp.x - previous.x) / dt;
-    const closing = Math.max(0, -hit.side * (hit.axis === 'x' ? oppVX - playerVX : opp.speed - player.speed));
-    if (!opp.contactAxis && opp.collisionCooldown <= 0 && player.collisionCooldown <= 0 && closing > 0.01) {
-      const severity = clamp(closing / (hit.axis === 'x' ? 3 : player.maxSpeed), 0, 1);
-      if (hit.axis === 'x') {
-        const playerApproach = Math.max(0, hit.side * playerVX);
-        const oppApproach = Math.max(0, -hit.side * oppVX);
-        const responsibility = playerApproach / Math.max(0.01, playerApproach + oppApproach);
-        const loss = 0.025 + severity * 0.12;
-        scaleCarSpeed(player,1-loss*(.35+responsibility*.65));
-        scaleCarSpeed(opp,1-loss*(1-responsibility*.65));
-        player.steerLean -= hit.side * (0.08 + severity * 0.12);
-        loseCleanSpeed(severity);loseCleanSpeed(severity,opp);
-      } else {
-        applyRearImpact(hit.side>0?opp:player,hit.side>0?player:opp,closing,severity);
-      }
-      player.hitFlash = Math.max(player.hitFlash, 0.15 + severity * 0.65);
-      player.collisionCooldown = opp.collisionCooldown = 0.18 + severity * 0.22;
-      opp.contactAxis = hit.axis; opp.contactSide = hit.side;
+    if(hit.axis==='z'||(opp.contactAxis==='z'&&opp.contactSide*relZ>=0)){
+      const side=hit.axis==='z'?hit.side:opp.contactSide;
+      const newImpact=opp.contactAxis!=='z'||opp.contactSide!==side;
+      if(side>0)resolveRearContact(opp,player,relZ,newImpact);
+      else resolveRearContact(player,opp,-relZ,newImpact);
+      opp.contactAxis='z';opp.contactSide=side;
+      continue;
     }
-    const axis = opp.contactAxis || hit.axis, side = opp.contactAxis ? opp.contactSide : hit.side;
-    if (axis === 'x') {
-      const separation = Math.max(0, contactWidth - side * (opp.x - getPlayerCollisionX()));
-      player.x -= side * separation * 0.5;
-      opp.x += side * separation * 0.5;
-      const pLimits = getRoadLimits(player.z), oLimits = getRoadLimits(opp.z);
-      player.x = clamp(player.x, -pLimits.left, pLimits.right);
-      opp.x = clamp(opp.x, -oLimits.left, oLimits.right);
-      // A car pinned against a wall cannot take its half of the separation.
-      // Give the remaining space to the other car instead of overlapping it.
-      let remaining = Math.max(0, contactWidth - side * (opp.x - getPlayerCollisionX()));
-      opp.x = clamp(opp.x + side * remaining, -oLimits.left, oLimits.right);
-      remaining = Math.max(0, contactWidth - side * (opp.x - getPlayerCollisionX()));
-      player.x = clamp(player.x - side * remaining, -pLimits.left, pLimits.right);
-    } else if (Math.abs(relX) < contactWidth) {
-      const separation = Math.max(0, COLLISION_Z_RANGE - side * relZ);
-      if (side > 0) player.z -= separation;
-      else opp.z -= separation;
-      // During protected contact, still match the closing speed. Otherwise a
-      // car could display full speed while its position is held behind another.
-      if (side * (opp.speed - player.speed) < 0) {
-        player.speed = opp.speed = (player.speed + opp.speed) * 0.5;
-      }
+    const side=opp.contactAxis==='x'?opp.contactSide:hit.side;
+    const oppVX=(opp.x-previous.x)/dt;
+    const closing=Math.max(0,-side*(oppVX-playerVX));
+    if(opp.contactAxis!=='x'&&opp.collisionCooldown<=0&&player.collisionCooldown<=0&&closing>.01){
+      const severity=clamp(closing/3,0,1);
+      const playerApproach=Math.max(0,side*playerVX);
+      const oppApproach=Math.max(0,-side*oppVX);
+      const responsibility=playerApproach/Math.max(.01,playerApproach+oppApproach);
+      const loss=.025+severity*.12;
+      scaleCarSpeed(player,1-loss*(.35+responsibility*.65));
+      scaleCarSpeed(opp,1-loss*(1-responsibility*.65));
+      player.steerLean-=side*(.08+severity*.12);
+      loseCleanSpeed(severity);loseCleanSpeed(severity,opp);
+      player.hitFlash=Math.max(player.hitFlash,.15+severity*.65);
+      player.collisionCooldown=opp.collisionCooldown=.18+severity*.22;
+      opp.contactAxis='x';opp.contactSide=side;
     }
+    const separation = Math.max(0, contactWidth - side * (opp.x - getPlayerCollisionX()));
+    player.x -= side * separation * 0.5;
+    opp.x += side * separation * 0.5;
+    const pLimits = getRoadLimits(player.z), oLimits = getRoadLimits(opp.z);
+    player.x = clamp(player.x, -pLimits.left, pLimits.right);
+    opp.x = clamp(opp.x, -oLimits.left, oLimits.right);
+    // A car pinned against a wall cannot take its half of the separation.
+    // Give the remaining space to the other car instead of overlapping it.
+    let remaining = Math.max(0, contactWidth - side * (opp.x - getPlayerCollisionX()));
+    opp.x = clamp(opp.x + side * remaining, -oLimits.left, oLimits.right);
+    remaining = Math.max(0, contactWidth - side * (opp.x - getPlayerCollisionX()));
+    player.x = clamp(player.x - side * remaining, -pLimits.left, pLimits.right);
   }
 }
 
