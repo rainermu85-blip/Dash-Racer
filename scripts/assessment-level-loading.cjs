@@ -35,12 +35,17 @@ fs.mkdirSync(output,{recursive:true});
      });
      await page.locator('#startBtn').tap();await page.waitForFunction(()=>state==='playing',{},{timeout:12000});
      await page.waitForTimeout(150);
-     const actual=await page.evaluate(()=>({level:currentLevel,state,z:player.z,frames:__frames,segments:SEGMENT_COUNT,lap:document.getElementById('lapVal').textContent}));
+     const actual=await page.evaluate(()=>({
+       level:currentLevel,state,z:player.z,frames:__frames,segments:SEGMENT_COUNT,
+       lap:document.getElementById('lapVal').textContent,
+       staleWorldLayer:!isWorldCourse()&&document.getElementById('worldScene')?.hidden===false
+     }));
      if([1,7,8,9,10,11,12].includes(id))await page.screenshot({path:path.join(output,`${hosting}-level-${id}.png`)});
      await page.locator('#pauseButton').click();
      await page.locator('#exitRaceBtn').tap();
      const menu=await page.locator('#startBtn').isVisible();
-     const pass=menuReady&&actual.level===id&&actual.state==='playing'&&actual.z>0&&actual.frames>before+10&&menu&&!errors.length&&!missing.length;
+     const pass=menuReady&&actual.level===id&&actual.state==='playing'&&actual.z>0&&actual.frames>before+10
+       &&!actual.staleWorldLayer&&menu&&!errors.length&&!missing.length;
      const row={hosting,id,pass,actual,errors:[...errors],missing:[...missing]};results.push(row);console.log(JSON.stringify(row));
     }
    }catch(error){const row={hosting,pass:false,error:error.message,errors,missing};results.push(row);console.log(JSON.stringify(row));}
