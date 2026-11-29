@@ -84,14 +84,28 @@ module.exports=async function assessNormalPace(browser,baseUrl){
     const turboDrop=coastThroughDrop('player',true);
     record('redline-turbo-adds-speed-on-top-of-the-descent',
      turboDrop.peak>playerDrop.peak*1.10&&Math.abs(turboDrop.end-playerDrop.end)<.01,turboDrop);
+    const speedReadout=speed=>{
+     player.speed=speed;
+     updateHUD(0);
+     return Number(document.getElementById('spdVal').textContent);
+    };
     selectLevel(LEVEL_COASTER);startRace();
     record('redline-has-faster-base-pace-for-the-entire-field',
-     player.maxSpeed===RACE_BASE_SPEED*COASTER_PACE&&player.accel===RACE_BASE_ACCEL*COASTER_PACE&&
+     Math.abs(player.maxSpeed/(RACE_BASE_SPEED*1.27)-1.12)<1e-9&&
+     Math.abs(player.accel/(RACE_BASE_ACCEL*1.27)-1.12)<1e-9&&
      opponents.every(car=>car.maxSpeed===player.maxSpeed*car.profile.pace));
+    const dialRatios=[1,1+CLEAN_SPEED_LIMIT,1.65];
+    const redlineDial=dialRatios.map(ratio=>speedReadout(player.maxSpeed*ratio));
+    const downhillDial=speedReadout(playerDrop.peak),downhillTurboDial=speedReadout(turboDrop.peak);
     selectLevel(1);startRace();
     record('leaving-redline-restores-standard-race-pace',
      player.maxSpeed===RACE_BASE_SPEED&&player.accel===RACE_BASE_ACCEL&&
      opponents.every(car=>car.maxSpeed===RACE_BASE_SPEED*car.profile.pace));
+    const standardDial=dialRatios.map(ratio=>speedReadout(player.maxSpeed*ratio));
+    record('redline-dial-matches-the-standard-pace-and-shows-downhill-speed',
+     redlineDial.join()==='335,402,552'&&redlineDial.every((speed,i)=>speed===standardDial[i])&&
+     downhillDial>redlineDial[1]&&downhillTurboDial>redlineDial[2],
+     {redlineDial,standardDial,downhillDial,downhillTurboDial});
     for(const damage of['pylon','barrier','offroad']){
      const control=run('player',370,60,'normal',false,damage),boosted=run('player',370,60,'normal',true,damage);
      const last=boosted.frames.at(-1),other=control.frames.at(-1);

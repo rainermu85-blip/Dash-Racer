@@ -163,6 +163,42 @@ module.exports = async function assessScoreboard(browser, baseUrl, output) {
     const continued = await page.locator('#startBtn').count() === 1;
     return { pass: noOverflow && touchScroll && continued, noOverflow, touchScroll, continued };
   }, { viewport });
+  for (const fallback of [false, true]) await run(`redline-victory-confetti-${fallback ? 'canvas' : 'webgl'}`, async page => {
+    await name(page, 'ICE');
+    await page.locator('#lvl11Btn').tap();
+    await page.locator('#startBtn').tap();
+    return page.evaluate(fallback => {
+      requestAnimationFrame=()=>0;
+      if(fallback){worldDepthRenderer?.hide();worldDepthRenderer=null;}
+      const webgl=Boolean(getWorldDepthRenderer());
+      state='playing';player.lap=raceLapCount();player.z=TRACK_LENGTH-5;
+      player.speed=player.maxSpeed;resetNormalPace(player);
+      advanceRaceStep(MAX_PHYSICS_STEP);
+      const won=player.finished&&getRaceStandings()[0]===player;
+      const draw=render;
+      // Advance the normal particle animation into view before sampling the renderer.
+      render=()=>{};
+      try{
+        lastTime=1000;smoothedDt=1/60;
+        for(let i=1;i<=24;i++)loop(1000+i*1000/60);
+      }finally{render=draw;}
+      const pieces=new Map(confettiParticles.map(particle=>[particle.w,particle]));
+      const visible=confettiParticles.filter(({x,y})=>x>0&&x<W&&y>0&&y<H).length;
+      const fillRect=CanvasRenderingContext2D.prototype.fillRect;
+      let painted=0,foreground=true;
+      CanvasRenderingContext2D.prototype.fillRect=function(x,y,width,height){
+        const piece=pieces.get(width);
+        if(piece&&x===-width/2&&y===-height/2&&height===piece.h){
+          painted++;
+          foreground&&=(this.canvas!==C)===webgl;
+        }
+        return fillRect.call(this,x,y,width,height);
+      };
+      try{render(1400);}finally{CanvasRenderingContext2D.prototype.fillRect=fillRect;}
+      return {pass:won&&webgl!==fallback&&visible>0&&painted>=visible&&foreground,
+        won,webgl,visible,painted,foreground};
+    }, fallback);
+  });
   await run('finish-timer-exit-cannot-reopen-results', async page => {
     await name(page); await page.locator('#startBtn').tap();
     await page.waitForFunction(() => state === 'playing');

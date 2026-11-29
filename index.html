@@ -9170,7 +9170,7 @@ const WORLD_CAR_WIDTH = 1.94;
 const COASTER_RAIL_INSET = .24;
 const WORLD_NEAR = 1.45;
 const COASTER_VIEW = 188;
-const COASTER_PACE=1.27;
+const COASTER_PACE=1.4224;
 const COASTER_DROP_START=775,COASTER_DROP_END=970;
 const COASTER_BOOSTS = new Map([[91,-.46],[311,.44],[685,-.45],[903,.31],[1128,-.43],
   [1354,.41],[1588,-.42],[1916,.44]]);
@@ -10750,6 +10750,7 @@ function drawCoasterActor(actor,time) {
 function drawWorldActor(actor,time,backyard) {
   if(actor.kind==='riverNotice')drawRiverNotice(actor);
   else if(actor.kind==='lastLapBanner')drawLastLapBanner();
+  else if(actor.kind==='confetti')drawConfettiParticle(actor.particle);
   else if(!backyard||!drawBackyardActor(actor,time))drawCoasterActor(actor,time);
 }
 
@@ -10836,6 +10837,13 @@ function renderWorldCourse(course) {
       const center=Math.round(H*.5);
       sprites.push({kind:'lastLapBanner',depth:WORLD_NEAR,bounds:[0,Math.max(0,center-24),W,Math.min(H,center+24)]});
     }
+    // Confetti lives above the depth-tested scene, just like the lap banner.
+    for(const particle of confettiParticles){
+      const {x,y,w,h}=particle,radius=Math.hypot(w,h)*.5;
+      const left=Math.max(0,Math.floor(x-radius)),right=Math.min(W,Math.ceil(x+radius));
+      const top=Math.max(0,Math.floor(y-radius)),bottom=Math.min(H,Math.ceil(y+radius));
+      if(right>left&&bottom>top)sprites.push({kind:'confetti',particle,depth:WORLD_NEAR,bounds:[left,top,right,bottom]});
+    }
     depthRenderer.draw(course,camera,painter,sprites,time,backyard);
     return;
   }
@@ -10845,6 +10853,7 @@ function renderWorldCourse(course) {
     else if(item.kind==='decal')drawWorldDecal(item);
     else drawWorldActor(item,time,backyard);
   }
+  for(const particle of confettiParticles)drawConfettiParticle(particle);
   drawLastLapBanner();
 }
 
@@ -19602,16 +19611,7 @@ function render(ts) {
   if (player.hitFlash > 0 && currentLevel!==LEVEL_BLACKOUT) { ctx.save(); ctx.globalAlpha = Math.min(0.3, player.hitFlash * 0.45); ctx.fillStyle = '#ff355e'; ctx.fillRect(0, 0, W, H); ctx.restore(); }
   if(currentLevel!==LEVEL_BLACKOUT){ctx.fillStyle = vigGrad; ctx.fillRect(0, H*0.65, W, H*0.35);}
 
-  if (confettiParticles.length > 0) {
-      for (let c of confettiParticles) {
-          ctx.save();
-          ctx.translate(c.x, c.y);
-          ctx.rotate(c.rot);
-          ctx.fillStyle = blackoutFinale ? '#fff' : c.color;
-          ctx.fillRect(-c.w/2, -c.h/2, c.w, c.h);
-          ctx.restore();
-      }
-  }
+  for(const particle of confettiParticles)drawConfettiParticle(particle,blackoutFinale);
 
   if (smokeParticles.length > 0) {
       ctx.save();
@@ -19785,7 +19785,9 @@ function updateHUD(ts) {
   const lapStr = Math.min(player.lap, maxLaps) + '/' + maxLaps;
   if (dom.lap !== lapStr) { lapEl.textContent = lapStr; dom.lap = lapStr; }
   
-  const spdStr = String(~~(player.speed * (335 / RACE_BASE_SPEED)));
+  // Calibrate the dial to the course's base pace while keeping turbo and grade visible.
+  const speedScale=currentLevel===LEVEL_COASTER?player.maxSpeed:RACE_BASE_SPEED;
+  const spdStr=String(Math.trunc(player.speed/speedScale*335));
   if (dom.spd !== spdStr) { spdEl.textContent = spdStr; dom.spd = spdStr; }
   
   const pPct = Math.min(100, Math.max(0, (pTotal / totalDist) * 100)).toFixed(1) + '%';
@@ -20079,6 +20081,15 @@ function formatTime(t) {
 }
 
 let confettiParticles = [];
+function drawConfettiParticle({x,y,w,h,rot,color},white=false){
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.rotate(rot);
+    ctx.fillStyle=white?'#fff':color;
+    ctx.fillRect(-w/2,-h/2,w,h);
+    ctx.restore();
+}
+
 function spawnConfetti(place) {
     confettiParticles = [];
     if (!place || place > 3) return;
