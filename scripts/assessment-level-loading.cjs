@@ -23,7 +23,7 @@ fs.mkdirSync(output,{recursive:true});
    try{
     await page.goto(origin+prefix);await page.locator('#introBox.show').tap();
     await page.evaluate(()=>{window.__frames=0;const original=render;render=function(...args){__frames++;return original(...args);};});
-    for(const id of[13,12,11,10,9,8,7,1,2,3,4,5,6,12,13]){
+    for(const id of[13,12,11,10,9,8,7,1,2,3,4,5,6,14,15,16,17,12,13]){
      const before=await page.evaluate(()=>__frames);
      await page.locator('#lvl'+id+'Btn').tap();
      await page.locator('.course-hero').evaluate(img=>img.decode());
