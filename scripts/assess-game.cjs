@@ -55,8 +55,8 @@ async function main() {
   // Edge fixtures deliberately jump to the finish. The races mode never does.
   async function nearFinish(page) {
     await page.evaluate(() => {
-      player.lap = currentLevel === 5 ? 1 : 3;
-      player.z = TRACK_LENGTH - 1;
+      player.lap = raceLapCount();
+      player.z = TRACK_LENGTH - getPlayerContactDistance() - 1;
       player.speed = player.maxSpeed;
       player.x = 0;
     });

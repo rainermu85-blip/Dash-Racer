@@ -53,13 +53,15 @@ module.exports = async function runMechanics(browser, baseUrl) {
       record('five-energy-give-charge', player.energyBallsCollected === 0 && player.boosts === 1, { energy: player.energyBallsCollected, charges: player.boosts });
       reset(6); player.z = 180 * SEGMENT_LENGTH + 30; player.x = -0.5; player.speed = 0; tick();
       record('chevron-turbo', player.isChevronBoosting && player.boosts === 0, { turbo: player.isChevronBoosting, charges: player.boosts });
-      reset(); player.z = TRACK_LENGTH - 1; player.speed = 3600; tick();
-      record('lap-wrap', player.lap === 2 && player.z < TRACK_LENGTH && lapTimes[0] > 0, { lap: player.lap, z: player.z, times: [...lapTimes] });
+      reset(); player.z = TRACK_LENGTH - getPlayerContactDistance() - 1; player.speed = 3600; tick();
+      const lapAtCrossing = lapTimes[0], cameraBehind = player.lap === 1;
+      tick(20);
+      record('lap-wrap', cameraBehind && player.lap === 2 && player.z < TRACK_LENGTH && lapAtCrossing > 0 && lapTimes[0] === lapAtCrossing, { lap: player.lap, z: player.z, times: [...lapTimes] });
       record('first-lap-does-not-show-last-lap', lastLapElapsed === null, { elapsed:lastLapElapsed });
       reset(2); opponents.length=0;
       for(const segment of segments)segment.barrier=segment.pylon=segment.lightning=null;
-      player.lap=2;player.z=TRACK_LENGTH-1;player.speed=3600;tick();
-      record('second-lap-crossing-announces-last-lap', player.lap===3&&lastLapElapsed!==null&&lastLapElapsed<.1,{lap:player.lap,elapsed:lastLapElapsed});
+      player.lap=2;player.z=TRACK_LENGTH-getPlayerContactDistance()-1;player.speed=3600;tick();
+      record('second-lap-crossing-announces-last-lap', player.lap===2&&lastTimedLap===2&&lastLapElapsed!==null&&lastLapElapsed<.1,{lap:player.lap,elapsed:lastLapElapsed});
       // Observe the text actually painted on successive frames, including gaps.
       const writeText=ctx.fillText, bannerFrames=[];
       let bannerPainted=false;
@@ -72,11 +74,12 @@ module.exports = async function runMechanics(browser, baseUrl) {
       const pulses=bannerFrames.filter((painted,i)=>painted&&!bannerFrames[i-1]).length;
       const visibleSeconds=bannerFrames.filter(Boolean).length/60;
       record('last-lap-paints-once-for-one-and-a-half-seconds',pulses===1&&visibleSeconds>1.45&&visibleSeconds<=1.5&&lastLapElapsed===null&&!bannerFrames.at(-1),{pulses,visibleSeconds,elapsed:lastLapElapsed});
-      player.lap=2;player.z=TRACK_LENGTH-1;tick();
+      reset(2);opponents.length=0;
+      player.lap=2;player.z=TRACK_LENGTH-getPlayerContactDistance()-1;player.speed=3600;tick();
       const pausedAt=lastLapElapsed;paused=true;tick(30);paused=false;
       record('last-lap-pauses-with-race',pausedAt!==null&&lastLapElapsed===pausedAt,{pausedAt,elapsed:lastLapElapsed});
       startRace();record('last-lap-clears-on-restart',lastLapElapsed===null,{elapsed:lastLapElapsed});
-      player.lap=2;state='playing';player.z=TRACK_LENGTH-1;player.speed=3600;tick();exitRace();
+      player.lap=2;state='playing';player.z=TRACK_LENGTH-getPlayerContactDistance()-1;player.speed=3600;tick();exitRace();
       record('last-lap-clears-on-exit',lastLapElapsed===null,{elapsed:lastLapElapsed});
       reset(5);
       const zones = [0, 450, 660, 1320, 1490, 2140, 2310].map(i => getDreamZone(i));
@@ -155,16 +158,18 @@ module.exports = async function runMechanics(browser, baseUrl) {
       for (const level of [1, 2, 3, 4, 5, 6]) {
         reset(level); opponents.length = 0;
         player.z = TRACK_LENGTH - 10 * SEGMENT_LENGTH;
-        const drawStrip = trapezoid, drawLabel = ctx.fillText;
-        let whiteCells = 0, finishLabels = 0;
-        window.drawRoadSegment = (...args) => {
-          drawingSegment = { index: args[12], roadVisible: args[13] };
-          try { return drawRoad(...args); }
-          finally { drawingSegment = null; }
-        };
-        window.trapezoid = (...args) => {
-          if (drawingSegment?.index >= SEGMENT_COUNT - 2 && ctx.fillStyle === '#ffffff') whiteCells++;
-          return drawStrip(...args);
+        const drawRow = drawProjectedFinishRow, drawPoly = scenePoly, drawLabel = ctx.fillText;
+        const rows = [];
+        let finishLabels = 0;
+        window.drawProjectedFinishRow = road => {
+          let whiteCells = 0;
+          window.scenePoly = (points, color) => {
+            if (color === '#fff') whiteCells++;
+            return drawPoly(points, color);
+          };
+          try { drawRow(road); }
+          finally { window.scenePoly = drawPoly; }
+          if (whiteCells) rows.push({ index: road.segIdx, whiteCells });
         };
         ctx.fillText = function (text, ...args) {
           if (text === 'FINISH') finishLabels++;
@@ -172,26 +177,28 @@ module.exports = async function runMechanics(browser, baseUrl) {
         };
         try {
           render(ts);
-          paintedFinishes.push({ level, whiteCells, finishLabels });
+          paintedFinishes.push({ level, rows, finishLabels, lastSegment: SEGMENT_COUNT - 1 });
         } finally {
-          window.drawRoadSegment = drawRoad;
-          window.trapezoid = drawStrip;
+          window.drawProjectedFinishRow = drawRow;
           ctx.fillText = drawLabel;
         }
       }
-      record('all-levels-paint-checkered-finish', paintedFinishes.every(sample => sample.whiteCells >= 10), paintedFinishes);
+      record('all-levels-paint-checkered-finish', paintedFinishes.every(sample =>
+        sample.rows.length === 2 && sample.rows.every(row => row.whiteCells === 5) &&
+        sample.rows.some(row => row.index === sample.lastSegment) &&
+        sample.rows.some(row => row.index === (sample.level === 5 ? sample.lastSegment + 1 : 0))), paintedFinishes);
       record('all-levels-have-no-finish-banner', paintedFinishes.every(sample=>sample.finishLabels===0)&&typeof drawUnderwaterFinish==='undefined', paintedFinishes);
       const lastLapMaps=[];
       for(const level of[1,2,3,4,5,6]){
         reset(level);opponents.length=0;
         if(level===5){state='countdown';cntVal=0;cntTimer=.999;}
-        else{player.lap=2;player.z=TRACK_LENGTH-1;player.speed=3600;}
+        else{player.lap=2;player.z=TRACK_LENGTH-getPlayerContactDistance()-1;player.speed=3600;}
         let painted=0;const text=ctx.fillText;
         ctx.fillText=function(label,...args){if(label==='LAST LAP')painted++;return text.call(this,label,...args);};
         try{tick();}finally{ctx.fillText=text;}
-        lastLapMaps.push({level,lap:player.lap,elapsed:lastLapElapsed,painted});
+        lastLapMaps.push({level,lap:player.lap,timed: lastTimedLap,elapsed:lastLapElapsed,painted});
       }
-      record('last-lap-only-on-circuit-maps',lastLapMaps.every(sample=>sample.level===5?sample.elapsed===null&&sample.painted===0&&sample.lap===1:sample.elapsed!==null&&sample.painted===1&&sample.lap===3),lastLapMaps);
+      record('last-lap-only-on-circuit-maps',lastLapMaps.every(sample=>sample.level===5?sample.elapsed===null&&sample.painted===0&&sample.lap===1:sample.elapsed!==null&&sample.painted===1&&sample.timed===2),lastLapMaps);
 
       const glassWall = 0.8;
       const wallContacts = [];
@@ -247,7 +254,7 @@ module.exports = async function runMechanics(browser, baseUrl) {
       record('underwater-glass-walls-continue-after-finish', runout.every(sample => sample.finished && Math.abs(sample.x) <= glassWall), runout);
 
       const otherZones = [];
-      for (const segment of [100, 1000, 1750, 2250]) {
+      for (const segment of [100, 1100, 1750, 2250]) {
         reset(5); opponents.length = 0;
         player.z = segment * SEGMENT_LENGTH; player.x = 1.02;
         player.speed = 0; tick();
@@ -257,7 +264,7 @@ module.exports = async function runMechanics(browser, baseUrl) {
 
       reset(); player.lap = 2; player.z = 0;
       opponents.forEach((opponent, i) => { opponent.lap = 1; opponent.z = i * 100; });
-      opponents[0].lap = 2; opponents[0].z = 200;
+      opponents[0].lap = 2; opponents[0].z = getPlayerContactDistance() + 200;
       const rank = updateHUD(ts);
       record('ranking-uses-total-distance', rank === 2, { rank });
 

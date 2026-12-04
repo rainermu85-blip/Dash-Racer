@@ -43,8 +43,10 @@ module.exports = async function runChapter(browser, baseUrl) {
         const final = segments.at(-1);
         const closure = final.worldY + final.hillDelta - segments[0].worldY;
         record(`chapter-${level}-closed-route`, segments.length === 1200 && Math.abs(closure) < 1e-6 && Math.abs(segments[0].curve) < 1e-9 && Math.abs(segments[0].hillDelta) < 1e-9 && segments.every(s => Number.isFinite(s.worldY) && Number.isFinite(s.curve)), { segments: segments.length, closure });
-        player.lap = 3; player.z = TRACK_LENGTH - 1; player.speed = player.maxSpeed; tick(1);
-        record(`chapter-${level}-three-lap-finish`, player.finished && player.lap === 4 && lapTimes[2] > 0, { finished: player.finished, lap: player.lap, z: player.z });
+        player.lap = 3; player.z = TRACK_LENGTH - getPlayerContactDistance() - 1; player.speed = player.maxSpeed; tick(1);
+        const crossing = player.finished && player.lap === 3 && lapTimes[2] > 0 && player.finishTime === lapTimes[2];
+        tick(20);
+        record(`chapter-${level}-three-lap-finish`, crossing && player.lap === 4 && player.z < TRACK_LENGTH, { crossing, lap: player.lap, z: player.z });
       }
       const walls = [];
       for (const direction of [-1, 1]) {
