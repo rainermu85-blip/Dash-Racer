@@ -67,13 +67,50 @@ module.exports = async function assessConcreteRiver(browser,baseUrl) {
         }
         for(const offset of [0,-.40]){
           player.fovOffset=offset;player.z=464.5*seg;player.x=.72;player.pitch=.2;curveCamera.look=.1;
+          const lane=player.x*RIVER_WIDTH,lift=riverCarHeight(464.5,lane,RIVER_CAR_WIDTH);
+          riverCourse.cameraBankLift=lift-.11;
           const camera=getRiverRaceCamera(riverCourse),pose=getPlayerRenderPose();
-          const lane=player.x*RIVER_WIDTH,car=coasterOffset(camera.car,lane,riverCarHeight(464.5,lane,RIVER_CAR_WIDTH));
+          const car=coasterOffset(camera.car,lane,lift);
           const view=camera.view(car),[x,y]=camera.screen(view);
           const size=RIVER_CAR_WIDTH*camera.focalX/view.z,expected=getCarGeometry(pose.x,pose.y,pose.scale,true).bw;
           record('camera-keeps-car-position-scale-and-contact-'+offset,
             Math.abs(x-pose.x)<.01&&Math.abs(y-pose.y)<.01&&Math.abs(size-expected)<.01&&view.z>WORLD_NEAR,
             {x,y,size,expected});
+        }
+        for(const side of [-1,1]){
+          const z=615*seg, x=side*.84;
+          const uphill=riverSteeringGrip(z,x,side),downhill=riverSteeringGrip(z,x,-side);
+          record('bank-lip-allows-small-uphill-adjustments-'+side,
+            uphill<.65&&downhill>.76&&riverSteeringGrip(z,side*.18,side)===1,{uphill,downhill});
+          for(const turbo of [false,true]){
+            reset();opponents.length=0;player.z=z;player.x=side*.29;
+            player.cleanSpeedBonus=.13;player.speed=player.maxSpeed*(turbo?1.65:1.13);
+            if(turbo){player.isBoosting=true;player.boostTimer=6;player.fovOffset=-.4;}
+            const targets=[.78,.74,.38,.53,.27];
+            let target=0,wallFrames=0,wrongDirection=0,cameraSpeed=0,cameraAcceleration=0,carGap=0,bankHeight=0;
+            let eye=getRiverRaceCamera(riverCourse).eye[1],velocity=0;
+            for(let step=0;step<290;step++){
+              const from=player.x,goal=side*targets[target];
+              keys.left=from>goal+.012;keys.right=from<goal-.012;
+              const input=Number(keys.right)-Number(keys.left);
+              advanceRaceStep(dt);
+              if(input&&Math.sign(player.x-from)!==input)wrongDirection++;
+              wallFrames+=Boolean(player.wallContactSide);
+              const camera=getRiverRaceCamera(riverCourse),nextVelocity=(camera.eye[1]-eye)/dt;
+              cameraSpeed=Math.max(cameraSpeed,Math.abs(nextVelocity));
+              cameraAcceleration=Math.max(cameraAcceleration,Math.abs(nextVelocity-velocity)/dt);
+              eye=camera.eye[1];velocity=nextVelocity;
+              const lift=riverCarHeight(player.z/seg,player.x*RIVER_WIDTH,RIVER_CAR_WIDTH);
+              bankHeight=Math.max(bankHeight,lift);
+              const [,y]=camera.screen(camera.view(coasterOffset(camera.car,player.x*RIVER_WIDTH,lift)));
+              carGap=Math.max(carGap,Math.abs(y-getPlayerRenderPose().y)/H);
+              if(Math.abs(player.x*side-targets[target])<.038&&target<targets.length-1)target++;
+            }
+            record('steer-up-and-down-bank-'+side+'-turbo-'+turbo,
+              target===4&&bankHeight>2&&wallFrames===0&&wrongDirection===0&&Math.abs(player.x*side-.27)<.04&&
+              cameraSpeed<31&&cameraAcceleration<3000&&carGap<.07,
+              {target,bankHeight,wallFrames,wrongDirection,cameraSpeed,cameraAcceleration,carGap});
+          }
         }
         let maxHeadingJump=0;
         for(let i=200;i<=RIVER_LENGTH;i++){

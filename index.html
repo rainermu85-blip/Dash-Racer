@@ -10003,11 +10003,13 @@ function getRiverRaceCamera(course){
     focalX:Math.max(W*.87*zoom,(WORLD_NEAR+.3)*width/course.carWidth),focalY:H*.53*zoom,
     centerX:W*.5-curveCamera.look*W,centerY:Math.trunc(H*.5)+player.pitch*1.5
   };
-  // Locate the physical camera from the common screen position and car width.
-  // Both the tyres and the road therefore use the same projected contact point.
+  // Use the common horizontal framing and car size. Ease the height change
+  // on the banks while keeping the tyres attached to the actual road surface.
   const gap=course.carWidth*lens.focalX/width;
   const slide=(pose.x-lens.centerX)*gap/lens.focalX;
-  const rise=(pose.y-lens.centerY)*gap/lens.focalY;
+  const bankLift=ground[1]-car.point[1]-.11;
+  const bankLag=.46*Math.tanh((course.cameraBankLift-bankLift)/.72);
+  const rise=(pose.y-lens.centerY)*gap/lens.focalY+bankLag;
   const eye=ground.map((v,axis)=>v-car.forward[axis]*gap-car.right[axis]*slide+(axis===1?rise:0));
   const yaw=Math.atan2(car.forward[0],car.forward[2]);
   return makeWorldCamera(car,eye,yaw,0,0,lens);
@@ -10751,7 +10753,7 @@ function drawCoasterActor(actor,time) {
     const sc=clamp(actor.carWidth*scaleX/((isPlayer?164:136)*CAR_RENDER_WIDTH_SCALE),0,1.75);
     const pivot=sc*(isPlayer?92:76)*.45;
     const river=currentLevel===LEVEL_RIVER;
-    const bank=river?clamp(lean,-.46,.46):lean;
+    const bank=river ? .43*Math.tanh(lean/.54) : lean;
     const angle=clamp(bank+(river&&isPlayer?getPlayerRenderPose().lean:(car.steerLean||0)*.055),-.82,.82);
     const pivotAngle=river?bank:angle;
     const cx=x+pivot*Math.sin(pivotAngle),cy=y+pivot*(1-Math.cos(pivotAngle));
@@ -10932,7 +10934,7 @@ function renderWorldCourse(course) {
 
 // Concrete River. All cross-sections, markings and contacts use metres in the
 // same local frame. Race progress still uses the game's usual segment length.
-const RIVER_WIDTH=10.8,RIVER_TOE=5.1,RIVER_STEP=1.49,RIVER_CAR_WIDTH=2.70;
+const RIVER_WIDTH=10.8,RIVER_TOE=5.1,RIVER_STEP=1.49,RIVER_CAR_WIDTH=2.70,RIVER_BANK_GRADE=.79;
 const RIVER_WATER_CONTACT_SCALE=Math.sqrt(.95);
 const RIVER_GATE=270,RIVER_ENTRY_CROSS=259,RIVER_JOIN=357,RIVER_FORK=2205,RIVER_EXIT_GATE=2291,RIVER_EXIT_CROSS=2343,RIVER_HIGHWAY=2468;
 const RIVER_CART_HALF_WIDTH=.602,RIVER_CART_HALF_LENGTH=.731,RIVER_CART_CONTACT_SCALE=.95;
@@ -10971,13 +10973,35 @@ function riverWidth(index){
 function riverBankHeight(across){
   const climb=Math.max(0,Math.abs(across)-RIVER_TOE);
   // Round the junction between the floor and the sloping walls.
-  return .79*(climb<.7?climb*climb/1.4:climb-.35);
+  return RIVER_BANK_GRADE*(climb<.7?climb*climb/1.4:climb-.35);
 }
 function riverHeight(index,across){
   return riverBankHeight(Math.min(riverWidth(index),Math.abs(across)))*riverChannel(index);
 }
 function riverCarHeight(index,across,width){
   return .11+(riverHeight(index,across-width*.5)+riverHeight(index,across+width*.5))*.5;
+}
+function riverSteeringGrip(z,x,direction){
+  const index=z/SEGMENT_LENGTH,lane=x*RIVER_WIDTH,half=RIVER_CAR_WIDTH*.5;
+  const slope=(riverHeight(index,lane+half)-riverHeight(index,lane-half))/RIVER_CAR_WIDTH;
+  // Measure steering along the bank. Leave room for smaller adjustments at
+  // the top, while responding immediately when steering back down.
+  const room=riverWidth(index)-half-Math.abs(lane);
+  const edgeGrip=direction*slope>0?1-.32*Math.abs(slope)/RIVER_BANK_GRADE*(1-riverFade(0,1.35,room)):1;
+  return edgeGrip/Math.hypot(1,slope);
+}
+function riverPlayerSteering(input,dt){
+  const index=player.z/SEGMENT_LENGTH,lane=Math.abs(player.x*RIVER_WIDTH),half=RIVER_CAR_WIDTH*.5;
+  const bank=riverChannel(index)*riverFade(RIVER_TOE-half,RIVER_TOE+half,lane);
+  const target=input*riverSteeringGrip(player.z,player.x,input);
+  // Ease a tap on the incline. A deliberate reversal takes effect at once.
+  const previous=input*player.riverSteer<0?0:player.riverSteer;
+  player.riverSteer=previous+(target-previous)*(1-Math.exp(-dt*40));
+  return target+(player.riverSteer-target)*bank;
+}
+function updateRiverCameraBank(dt){
+  const lift=riverCarHeight(player.z/SEGMENT_LENGTH,player.x*RIVER_WIDTH,RIVER_CAR_WIDTH)-.11;
+  riverCourse.cameraBankLift+=(lift-riverCourse.cameraBankLift)*(1-Math.exp(-dt*12));
 }
 function riverElevation(index){
   if(index<RIVER_JOIN)return RIVER_STREET_Y*(1-riverFade(RIVER_GATE+5,321,index));
@@ -11015,7 +11039,7 @@ function buildRiverRoute(){
   }
   riverCourse={frames,track,length:RIVER_LENGTH,open:true,halfWidth:RIVER_WIDTH,carWidth:RIVER_CAR_WIDTH,
     surfaceHeight:riverHeight,metresPerSegment:RIVER_STEP,viewDistance:220,boosts:RIVER_BOLTS,
-    ground:[],meshes:[],props:[],visitors:[],hazards:[],outfalls:[],decals:[],
+    ground:[],meshes:[],props:[],visitors:[],hazards:[],outfalls:[],decals:[],cameraBankLift:0,
     gates:[RIVER_GATE,RIVER_EXIT_GATE].map(index=>({index,openedAt:null}))};
   buildRiverChannel(riverCourse);
   buildRiverChannelBranches(riverCourse);
@@ -11028,6 +11052,8 @@ function resetRiverRace(){
   for(const gate of riverCourse.gates)gate.openedAt=null;
   riverCourse.cartThrowAt=null;
   riverCourse.trainAt=null;
+  riverCourse.cameraBankLift=0;
+  player.riverSteer=0;
   for(const hazard of riverCourse.hazards){hazard.struckAt=null;hazard.splashAt=null;}
   for(const car of [player,...opponents]){car.riverSplashAt=-Infinity;car.riverPillar=null;}
 }
@@ -20868,7 +20894,8 @@ function advanceRaceStep(dt){
 
     const currentSpeedRatio = Math.max(0, player.speed / player.maxSpeed);
     updatePolishHandling(player,dt);
-    player.x += steerInput * polishSteeringGrip(player) * STEER_SENSITIVITY * dt * (0.48 + currentSpeedRatio * 0.82);
+    const steering=currentLevel===LEVEL_RIVER?riverPlayerSteering(steerInput,dt):steerInput;
+    player.x += steering * polishSteeringGrip(player) * STEER_SENSITIVITY * dt * (0.48 + currentSpeedRatio * 0.82);
 
     let curveAhead = 0, pitchAhead = 0;
     for (let i = 0; i < 20; i++) { 
@@ -20979,7 +21006,9 @@ function advanceRaceStep(dt){
       const steerSpd=opp.maneuver==='avoid'?3.6:opp.maneuver==='pass'?3.0:2.3;
       updatePolishHandling(opp,dt);
       if(opp.dreamEffectTimer>0)opp.targetX+=Math.sin((5-opp.dreamEffectTimer)*3.8+opp.oppIdx)*.11;
-      opp.x += (opp.targetX - opp.x) * dt * steerSpd * polishSteeringGrip(opp) * (opp.dreamEffectTimer>0?.65:1);
+      const steerError=opp.targetX-opp.x;
+      const bankGrip=currentLevel===LEVEL_RIVER?riverSteeringGrip(opp.z,opp.x,steerError):1;
+      opp.x += steerError * dt * steerSpd * bankGrip * polishSteeringGrip(opp) * (opp.dreamEffectTimer>0?.65:1);
       if(opp.speed>0){opp.wallHitCooldown=Math.max(0,(opp.wallHitCooldown||0)-dt);applyRoadContact(dt,(opp.x-previousOpponents[oppIndex].x)/dt,opp);}
       checkPolishContacts(opp,previousOpponents[oppIndex],{x:opp.x,z:oTotal+opp.speed*dt});
       
@@ -21024,6 +21053,7 @@ function advanceRaceStep(dt){
     if(currentLevel===LEVEL_RIVER)updateRiverEvents(previousPlayer,previousOpponents,stepStart,dt);
     // Entry transitions and opponent pushes must respect the road's walls too.
     applyRoadContact(0, (player.x - previousPlayer.x) / dt);
+    if(currentLevel===LEVEL_RIVER)updateRiverCameraBank(dt);
 
     recordRaceFinish(player,previousPlayerRaceZ,stepStart,dt);
     opponents.forEach((car,i)=>recordRaceFinish(car,previousOpponents[i].z,stepStart,dt));
