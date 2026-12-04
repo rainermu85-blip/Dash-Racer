@@ -9555,7 +9555,7 @@ function buildCoasterFair(course) {
     course.props.push({kind:'bulb',point:[x+.9,5.05,z],size:.29,color:'#ffd49a'});
   }
   // Strings of lights lead across the busiest promenades.
-  for (const [x,z,length] of [[31,31,15],[81,258,33],[80,282,32],[88,315,27],[24,297,23],[-121,183,24],[-95,19,25],[5,-61,30],[-18,118,36],[7,163,23]]) {
+  for (const [x,z,length] of [[31,31,12],[81,258,33],[80,282,32],[88,315,27],[24,297,23],[-121,183,24],[-95,19,25],[5,-61,30],[-18,118,36],[7,163,23]]) {
     const mesh=coasterMesh(course,[x+length/2,3,z],length/2+7);
     const cable=u=>[x+length*u,6-5*u*(1-u),z];
     for (let j=0;j<10;j++) {
