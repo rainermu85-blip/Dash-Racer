@@ -10936,7 +10936,8 @@ function renderWorldCourse(course) {
 // same local frame. Race progress still uses the game's usual segment length.
 const RIVER_WIDTH=10.8,RIVER_TOE=5.1,RIVER_STEP=1.49,RIVER_CAR_WIDTH=2.70,RIVER_BANK_GRADE=.79;
 const RIVER_WATER_CONTACT_SCALE=Math.sqrt(.95);
-const RIVER_GATE=270,RIVER_ENTRY_CROSS=259,RIVER_JOIN=357,RIVER_FORK=2205,RIVER_EXIT_GATE=2291,RIVER_EXIT_CROSS=2343,RIVER_HIGHWAY=2468;
+const RIVER_ENTRY_TAPER_START=252,RIVER_GATE=270,RIVER_ENTRY_CROSS=259,RIVER_JOIN=357;
+const RIVER_FORK=2205,RIVER_EXIT_GATE=2291,RIVER_EXIT_CROSS=2343,RIVER_HIGHWAY=2468;
 const RIVER_CART_HALF_WIDTH=.602,RIVER_CART_HALF_LENGTH=.731,RIVER_CART_CONTACT_SCALE=.95;
 const RIVER_CART_DROP=1363,RIVER_CART_THROW_SECONDS=1.05;
 const RIVER_EXIT_LANE_START=2212,RIVER_EXIT_MERGE_START=2296,RIVER_EXIT_MERGE_END=2324;
@@ -10966,9 +10967,22 @@ function riverChannel(index){
   return riverFade(315,RIVER_JOIN,index)*(1-riverFade(RIVER_FORK,RIVER_FORK+42,index));
 }
 function riverWidth(index){
-  const entry=7.65-1.68*riverFade(252,RIVER_GATE,index)+4.83*riverFade(303,RIVER_JOIN,index);
+  const entry=7.65-1.68*riverFade(RIVER_ENTRY_TAPER_START,RIVER_GATE,index)+4.83*riverFade(303,RIVER_JOIN,index);
   const exit=4.94*riverFade(RIVER_FORK,2257,index)-1.53*riverFade(RIVER_EXIT_MERGE_START,RIVER_EXIT_MERGE_END,index)-2.83*riverFade(2428,RIVER_HIGHWAY,index);
   return entry-exit;
+}
+function riverRoadLimit(index){
+  return (riverWidth(index)-RIVER_CAR_WIDTH*.5)/RIVER_WIDTH;
+}
+function guideRiverGateLane(car){
+  const index=car.z/SEGMENT_LENGTH;
+  const start=index<RIVER_FORK?RIVER_ENTRY_TAPER_START:RIVER_FORK;
+  const gate=index<RIVER_FORK?RIVER_GATE:RIVER_EXIT_GATE;
+  if(index<start||index>gate+10)return;
+  // Follow the narrowing lane with room to clear the posts. Contacts with
+  // other cars and hazards are resolved separately from this lane guidance.
+  const limit=riverRoadLimit(index)-.02*riverFade(start,start+8,index);
+  car.x=clamp(car.x,-limit,limit);
 }
 function riverBankHeight(across){
   const climb=Math.max(0,Math.abs(across)-RIVER_TOE);
@@ -11183,6 +11197,7 @@ function updateRiverEvents(beforePlayer,beforeOpponents,start,dt){
     };
     crossing(beforePlayer.z,player.z);
     opponents.forEach((car,i)=>crossing(beforeOpponents[i].z,car.z));
+    // The first car triggers the breakaway animation and keeps its pace.
     if(first<=1)gate.openedAt=start+dt*1000*first;
   }
   if(course.cartThrowAt===null&&player.z>=(RIVER_CART_DROP-44)*SEGMENT_LENGTH)course.cartThrowAt=raceElapsed;
@@ -20668,7 +20683,7 @@ function sweepContact(x0, z0, x1, z1, halfWidth, minZ, maxZ) {
 
 function getRoadLimits(z) {
   if(isWorldCourse()){
-    const limit=currentLevel===LEVEL_RIVER?(riverWidth(z/SEGMENT_LENGTH)-RIVER_CAR_WIDTH/2)/RIVER_WIDTH:activeWorldCourse().railLimit;
+    const limit=currentLevel===LEVEL_RIVER?riverRoadLimit(z/SEGMENT_LENGTH):activeWorldCourse().railLimit;
     return {left:limit,right:limit};
   }
   const segment = getSeg(z);
@@ -20920,6 +20935,7 @@ function advanceRaceStep(dt){
 
     const over = Math.max(0, Math.abs(player.x) - softLimit);
     if (over > 0) { scaleCarSpeed(player,Math.exp(-(3.6+over*3.2)*dt)); player.steerLean += (player.x > 0 ? -0.25 : 0.25) * Math.min(1, over) * dt; }
+    if(currentLevel===LEVEL_RIVER)guideRiverGateLane(player);
     applyRoadContact(dt, (player.x - previousPlayer.x) / dt);
 
     const nextContact = { x: player.x, z: getRaceDistance(player) + player.speed * dt + getPlayerContactDistance() };
@@ -20991,6 +21007,7 @@ function advanceRaceStep(dt){
     }
 
     player.z += playerTravel;
+    if(currentLevel===LEVEL_RIVER)guideRiverGateLane(player);
 
     for (let oppIndex = 0; oppIndex < opponents.length; oppIndex++) {
       const opp = opponents[oppIndex];
@@ -21009,6 +21026,7 @@ function advanceRaceStep(dt){
       const steerError=opp.targetX-opp.x;
       const bankGrip=currentLevel===LEVEL_RIVER?riverSteeringGrip(opp.z,opp.x,steerError):1;
       opp.x += steerError * dt * steerSpd * bankGrip * polishSteeringGrip(opp) * (opp.dreamEffectTimer>0?.65:1);
+      if(currentLevel===LEVEL_RIVER)guideRiverGateLane(opp);
       if(opp.speed>0){opp.wallHitCooldown=Math.max(0,(opp.wallHitCooldown||0)-dt);applyRoadContact(dt,(opp.x-previousOpponents[oppIndex].x)/dt,opp);}
       checkPolishContacts(opp,previousOpponents[oppIndex],{x:opp.x,z:oTotal+opp.speed*dt});
       
@@ -21045,6 +21063,7 @@ function advanceRaceStep(dt){
       }
 
       opp.z += opponentTravel;
+      if(currentLevel===LEVEL_RIVER)guideRiverGateLane(opp);
     }
 
     checkOpponentPairContacts(previousOpponents,dt);

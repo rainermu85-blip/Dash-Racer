@@ -161,6 +161,27 @@ module.exports = async function assessConcreteRiver(browser,baseUrl) {
         };
         for(const index of [RIVER_GATE,RIVER_EXIT_GATE]){
           testGate(index,'player');testGate(index,'opponent');
+          const entry=index===RIVER_GATE;
+          const outer=entry ? .53 : .68;
+          for(const lane of [-outer,0,outer])for(const turbo of [false,true]){
+            reset();opponents.length=0;
+            player.z=(entry?RIVER_ENTRY_TAPER_START-1:RIVER_FORK-1)*seg;
+            player.x=lane;player.cleanSpeedBonus=.2;
+            const pace=player.maxSpeed*(turbo?1.65:1.2);
+            player.speed=pace;player.normalSpeed=player.maxSpeed*1.2;
+            if(turbo){player.isBoosting=true;player.boostTimer=5;}
+            const gate=riverCourse.gates.find(gate=>gate.index===index);
+            let minimum=pace,wallFrames=0;
+            for(let step=0;step<650&&player.z<(index+7)*seg;step++){
+              advanceRaceStep(dt);
+              minimum=Math.min(minimum,player.speed);
+              wallFrames+=Boolean(player.wallContactSide);
+            }
+            record('gate-approach-keeps-pace-'+index+'-lane-'+lane+'-turbo-'+turbo,
+              minimum>=pace-1e-8&&wallFrames===0&&gate.openedAt!==null&&player.z>=(index+7)*seg&&
+              player.isBoosting===turbo&&Math.abs(player.x)<=riverRoadLimit(player.z/seg),
+              {pace,minimum,wallFrames,gate:gate.openedAt,boosting:player.isBoosting,z:player.z/seg});
+          }
         }
         for(const [lane,turbo] of [[-.32,false],[.32,true]]){
           reset();opponents.length=0;
