@@ -31,6 +31,17 @@ module.exports=async function runChevrons(browser,baseUrl){
     for(let n=0;n<200&&player.lastChevronPanelLap!==2;n++)tick(60);
     record('same-panel-works-on-next-lap',firstLap===1&&player.lastChevronPanelLap===2&&player.isChevronBoosting);
     startRace();record('restart-clears-panel-contact',player.lastChevronPanelIdx===-1&&player.lastChevronPanelLap===0);
+    const aiPanels=panelStarts.map((start,panel)=>{
+      const car=opponents[0],side=panel%2?1:-1;
+      let touches=false,miss=true;
+      for(let offset=-1;offset<7;offset+=.125){
+        car.z=(start+offset)*SEGMENT_LENGTH;
+        car.x=side*.5;touches=!!getOpponentChevronContact(car)||touches;
+        car.x=-side*.5;miss=!getOpponentChevronContact(car)&&miss;
+      }
+      return {panel,touches,miss};
+    });
+    record('opponents-cross-the-painted-arrows',aiPanels.every(p=>p.touches&&p.miss),aiPanels);
     // Independently rasterize the real pink paint (with the player hidden), then
     // compare the occupied car-width columns with the analytical overlap.
     // The vignette darkens the paint near the car, so identify its hue rather than full brightness.

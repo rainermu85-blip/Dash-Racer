@@ -222,7 +222,7 @@ module.exports = async function assessScoreboard(browser, baseUrl, output) {
       startRace(); state = 'playing'; paused = true;
       raceElapsed = 100000; playerLapStart = 80000; lapTimes = [40000, 40000, 0];
       for (const s of segments) { s.curve = 0; s.pylon = s.barrier = s.lightning = null; }
-      player.lap = 3; player.z = TRACK_LENGTH - 15; player.x = 0;
+      player.lap = 3; player.z = TRACK_LENGTH - getPlayerContactDistance() - 15; player.x = 0;
       player.speed = player.maxSpeed; resetNormalPace(player);
       opponents.forEach((o, i) => {
         o.lap = 3; o.z = TRACK_LENGTH - (5 - i);
@@ -255,19 +255,20 @@ module.exports = async function assessScoreboard(browser, baseUrl, output) {
       const rival = opponents[0];
       opponents.forEach(o => { o.z = 0; });
       player.z = 20000;
+      const carZ = raceTimingPosition(player);
       raceScore.leadMs = raceScore.passes = 0;
       raceScore.behind.fill(false);
-      rival.z = player.z + 200;
+      rival.z = carZ + 200;
       for (const delta of [-200, 200, -15, 15, -15, 15, -200, 200]) {
         const before = opponents.map(o => ({ z: o.z }));
-        rival.z = player.z - delta;
-        scoreRaceMovement(player.z, before, 0, 1);
+        rival.z = carZ - delta;
+        scoreRaceMovement(carZ, before, 0, 1);
       }
       const passes = raceScore.passes;
       raceScore.leadMs = 0;
-      scoreRaceMovement(player.z, opponents.map(o => ({ z: o.z })), 0, 1);
+      scoreRaceMovement(carZ, opponents.map(o => ({ z: o.z })), 0, 1);
       player.finishTime = 1250;
-      scoreRaceMovement(player.z, opponents.map(o => ({ z: o.z })), 1000, 1);
+      scoreRaceMovement(carZ, opponents.map(o => ({ z: o.z })), 1000, 1);
       return { pass: pickups.join() === '1,1,3' && passes === 2 && raceScore.leadMs === 1250,
         pickups, passes, leadMs: raceScore.leadMs };
     });
@@ -281,14 +282,19 @@ module.exports = async function assessScoreboard(browser, baseUrl, output) {
         selectLevel(level.id);
         startRace();
         const laps = raceLapCount();
+        const grid = [player, ...opponents];
+        const standing = grid.every(car => car.speed === 0);
+        advanceRaceStep(MAX_PHYSICS_STEP);
+        const startsTogether = standing && player.speed > 0 && grid.every(car => car.speed === player.speed);
         player.lap = laps;
-        player.z = TRACK_LENGTH - 1 - (currentLevel === LEVEL_COAST ? getPlayerContactDistance() : 0);
+        player.z = TRACK_LENGTH - 1 - getPlayerContactDistance();
         player.speed = player.maxSpeed;
         advanceRaceStep(MAX_PHYSICS_STEP);
         const first = raceScore.result;
+        const crossedWithCar = player.finished && (isWorldCourse() || player.z < TRACK_LENGTH);
         advanceRaceStep(MAX_PHYSICS_STEP);
         saveRaceScore(); // Completion and redraw must be idempotent.
-        totals.push([level.id, first?.entry.tag, first?.placePoints, readCourseEntries(level.id).length]);
+        totals.push([level.id, first?.entry.tag, first?.placePoints, readCourseEntries(level.id).length, startsTogether, crossedWithCar]);
         exitRace();
       }
       selectLevel(1);
@@ -314,7 +320,8 @@ module.exports = async function assessScoreboard(browser, baseUrl, output) {
     await page.locator('#lvl9Btn').tap();
     await page.locator('[data-record=points]').tap();
     const coast = await read();
-    const pass = courses.length === trackCount && courses.every(([,tag,finish,count]) => tag === 'LAP' && finish === 600 && count === 1)
+    const pass = courses.length === trackCount && courses.every(([,tag,finish,count,startsTogether,crossedWithCar]) =>
+      tag === 'LAP' && finish === 600 && count === 1 && startsTogether && crossedWithCar)
       && result === '2200 PTS' && firstBoard.length === 5
       && firstBoard.every((row,i) => row.endsWith('LAP' + (2200 - 100*i) + ' PTS'))
       && coast.length === 1 && coast[0].includes('LAP');

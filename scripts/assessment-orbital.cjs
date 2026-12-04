@@ -30,7 +30,10 @@ module.exports=async function assessOrbital(browser,baseUrl,output){
     }
     drawOrbitalSprite=paint;stop();
     record(turbo?'clean-race-with-collected-turbos-about-105-seconds':'clean-race-without-turbo-about-109-seconds',player.finished&&raceElapsed>(turbo?102000:107000)&&raceElapsed<(turbo?108000:112000)&&wallFrames===0&&(!turbo||uses>=7),{seconds:raceElapsed/1000,turbos:uses,wallFrames});
-    record('linear-finish-no-wrap-or-last-lap-'+turbo,player.z>=TRACK_LENGTH&&player.lap===2&&player.finishTime>0&&!lastLap&&lapTimes[1]===0,{z:player.z,finish:player.finishTime,lastLap});
+    const crossing={cameraZ:player.z,carZ:racePosition(player),time:player.finishTime};
+    for(let i=0;i<60&&player.z<TRACK_LENGTH;i++)advanceRaceStep(1/120);
+    record('linear-finish-no-wrap-or-last-lap-'+turbo,crossing.cameraZ<TRACK_LENGTH&&crossing.carZ>=TRACK_LENGTH&&player.lap===2&&
+      player.z>=TRACK_LENGTH&&crossing.time>0&&player.finishTime===crossing.time&&!lastLap&&lapTimes[1]===0,{crossing,runout:player.z,lastLap});
     record('shuttle-visible-before-passing-'+turbo,visibleLaunch>=4&&launch.some(s=>s.age>1.35&&s.width>12&&s.height>8),{visibleSamples:visibleLaunch,samples:launch});
    }
    // Drive the shared field to actual crossings, including AI after the player.

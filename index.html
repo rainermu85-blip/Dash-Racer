@@ -1588,9 +1588,6 @@ function drawCoastDeck(roads){
   if(segIdx>=7&&segIdx<=9){
    for(const lane of [-2/3,0,2/3])ribbon(i,i,lane-.16,lane+.16,'#d6b7a4');
   }
-  if(segIdx>=COAST_LENGTH&&segIdx<COAST_LENGTH+2){
-   for(let j=0;j<12;j++)ribbon(i,i,-1+j/6,-1+(j+1)/6,(segIdx+j)%2?'#fff1d9':'#473b53');
-  }
  }
 }
 function drawCoastSubway(x,y,w){
@@ -2325,11 +2322,6 @@ function drawOrbitalDeck(roads){
   while(i+1<roads.length&&roads[i+1].isVisible&&!orbitalProfile(roads[i+1].segIdx).gap&&roads[i+1].segIdx%12<6)i++;
   const last=i++;
   for(const side of[-1,1])ribbon(first,last,side/3-.009,side/3+.009,'#9aabba');
- }
- for(let i=0;i<roads.length;i++){
-  const r=roads[i],index=r.segIdx;
-  if(r.isVisible&&(index<2||(index>=ORBITAL_LENGTH-3&&index<ORBITAL_LENGTH)))
-   for(let k=0;k<12;k++)ribbon(i,i,-1+k/6,-1+(k+1)/6,(k+index)%2?'#e6e5ce':'#303c51');
  }
 }
 function drawOrbitalRoad(x1,y1,w1,x2,y2,w2,s1,s2,index,visible,endIndex=index+1){
@@ -3615,7 +3607,6 @@ function drawParadiseRoad(x1,y1,w1,x2,y2,w2,sc1,sc2,index){
     const a=side*.014,b=side*.014;
     quad(a-.004*twoWay,a+.004*twoWay,b-.004*nextTwoWay,b+.004*nextTwoWay,'#ffd074');
   }
-  if(index<3)for(let j=0;j<12;j++)quad(-1+j/6,-1+(j+1)/6,-1+j/6,-1+(j+1)/6,(j+index)%2?'#f7f1d2':'#333849');
   if(bridge){
     if(island===3){
       const height=i=>{const p=paradiseAddress(i)%700;return Math.max(0,1-Math.abs(p-441)/72,1-Math.abs(p-596)/72)*566;};
@@ -5551,7 +5542,7 @@ function initOpponents() {
     const car = {
       oppIdx: i,
       color, x: startX, baseX: startX, targetX: startX, z: SEGMENT_LENGTH * ((currentLevel===LEVEL_PARADISE?8:4) + i * 5),
-      speed: 1700 + i * 130, maxSpeed: player.maxSpeed * profile.pace, profile, cleanSpeedBonus: 0, lap: 1,
+      speed: 0, maxSpeed: player.maxSpeed * profile.pace, profile, cleanSpeedBonus: 0, lap: 1,
       isBoosting: false, boostTimer: 0, timeInLane: Math.random() * 5.0,
       chevronDecisions: {}, isChevronBoosting: false, chevronBoostTimer: 0, lastChevronPanelIdx: -1,
       collisionCooldown: 0, contactSide: 0, contactAxis: null,
@@ -6032,9 +6023,9 @@ function updateCurveCamera(dt){
   curveCamera.look+=(target-curveCamera.look)*(1-Math.exp(-dt*3));
 }
 
-function project(worldZ, worldX, worldY, camZ, camX, camY, projY, rawY = false) {
+function project(worldZ, worldX, worldY, camZ, camX, camY, projY, rawY = false, fovOffset = player.fovOffset) {
   const tz = worldZ - camZ; if (tz <= 0) return null;
-  const scale = (CAMERA_DEPTH + player.fovOffset) / tz;
+  const scale = (CAMERA_DEPTH + fovOffset) / tz;
   return { scale, x: W/2 + scale*(worldX-camX)*W/2, y: rawY ? projY - scale*(worldY-camY)*H/2 : Math.min(H, projY - scale*(worldY-camY)*H/2), w: scale*ROAD_WIDTH*W/2 };
 }
 
@@ -6060,7 +6051,10 @@ function getPlayerRenderPose(){
   return{x:clamp(W/2-look*.37+player.x*W*.18+steer*5,W*.1,W*.9),y:H-76+Math.max(0,-player.pitch*.5),scale:1.64*clamp(W/1000,.85,1),lean:clamp(player.steerLean*.12-player.x*.018,-.16,.16)};
 }
 function getPlayerChevronFootprint(){
-  const pose=getPlayerRenderPose(),car=getCarGeometry(pose.x,pose.y,pose.scale,true),sin=Math.sin(pose.lean),cos=Math.cos(pose.lean);
+  return getCarGroundFootprint(getPlayerRenderPose(),true);
+}
+function getCarGroundFootprint(pose,isPlayer){
+  const car=getCarGeometry(pose.x,pose.y,pose.scale,isPlayer),sin=Math.sin(pose.lean),cos=Math.cos(pose.lean);
   // Ground footprint spans the visible rear tires and bumper, excluding exhaust and glow.
   const corners=[[-.475,-.36],[.475,-.36],[.475,-.06],[-.475,-.06]].map(([x,y])=>{
     const dx=x*car.bw,dy=pose.y+y*car.bh-car.pivotY;
@@ -6101,21 +6095,25 @@ function getChevronOverlap(shape,footprint,clipY=H){
   return width;
 }
 function getPlayerRoadProjection(footprint){
-  const start=Math.floor(player.z/SEGMENT_LENGTH),base=segments[start%SEGMENT_COUNT];
-  const fraction=player.z/SEGMENT_LENGTH-start,camY=CAMERA_HEIGHT+base.worldY+base.hillDelta*fraction,horizon=Math.trunc(H*.5)+player.pitch*1.5;
+  return getRoadContactProjection(footprint.top,player.z,player.x*ROAD_WIDTH*.82,player.pitch,curveCamera.look*W,player.fovOffset);
+}
+function getRoadContactProjection(top,camZ,camX,pitch,lookOffset,fovOffset){
+  const start=Math.floor(camZ/SEGMENT_LENGTH),base=getSeg(start*SEGMENT_LENGTH);
+  const fraction=camZ/SEGMENT_LENGTH-start,camY=CAMERA_HEIGHT+base.worldY+base.hillDelta*fraction,horizon=Math.trunc(H*.5)+pitch*1.5;
+  const roadPoint=(z,y)=>project(z,0,y,camZ,camX,camY,horizon,false,fovOffset);
   const projected=new Map();let offset=0,delta=0,maxY=H,stop=Infinity;
   for(let n=0;n<450;n++){
     if(n>stop+2)break;
-    const index=start+n,seg=segments[index%SEGMENT_COUNT],z=index*SEGMENT_LENGTH;
-    let p1=project(z,0,seg.worldY,player.z,player.x*ROAD_WIDTH*.82,camY,horizon);
-    const p2=project(z+SEGMENT_LENGTH,0,seg.worldY+seg.hillDelta,player.z,player.x*ROAD_WIDTH*.82,camY,horizon);
-    if(!p1&&p2)p1=project(player.z+1,0,seg.worldY,player.z,player.x*ROAD_WIDTH*.82,camY,horizon);
+    const index=start+n,z=index*SEGMENT_LENGTH,seg=getSeg(z);
+    let p1=roadPoint(z,seg.worldY);
+    const p2=roadPoint(z+SEGMENT_LENGTH,seg.worldY+seg.hillDelta);
+    if(!p1&&p2)p1=roadPoint(camZ+1,seg.worldY);
     if(!p1||!p2)continue;
-    const x1=p1.x+offset-curveCamera.look*W;delta+=seg.curve*5;offset+=delta;delta*=.85;
-    const x2=p2.x+offset-curveCamera.look*W,clipY=maxY,visible=p1.y>=0&&p2.y<maxY;
+    const x1=p1.x+offset-lookOffset;delta+=seg.curve*5;offset+=delta;delta*=.85;
+    const x2=p2.x+offset-lookOffset,clipY=maxY,visible=p1.y>=0&&p2.y<maxY;
     projected.set(index,{p1,p2,x1,x2,clipY,visible});
     if(visible)maxY=p2.y;
-    if(maxY<footprint.top&&stop===Infinity)stop=n;
+    if(maxY<top&&stop===Infinity)stop=n;
   }
   const at=(index,t)=>{const p=projected.get(index);return p?{x:p.x1+(p.x2-p.x1)*t,y:p.p1.y+(p.p2.y-p.p1.y)*t,w:p.p1.w+(p.p2.w-p.p1.w)*t}:null;};
   return{projected,at};
@@ -6129,13 +6127,38 @@ function launchOrbitalCar(car,previous,next){
 }
 function getPlayerChevronContact(){
   if(currentLevel!==LEVEL_SPACE||player.finished)return null;
-  const footprint=getPlayerChevronFootprint(),{projected,at}=getPlayerRoadProjection(footprint);
+  const footprint=getPlayerChevronFootprint();
+  return findChevronContact(player.lap,footprint,getPlayerRoadProjection(footprint));
+}
+function getOpponentChevronContact(car){
+  if(currentLevel!==LEVEL_SPACE||racerFinished(car))return null;
+  const index=Math.floor(car.z/SEGMENT_LENGTH);
+  if(!panelStarts.some(start=>index>=start-2&&index<start+CHEVRON_PANEL_LENGTH+2))return null;
+
+  // Project the same paint from a local camera so a driver can hit an arrow
+  // even when that driver is outside the player's viewport.
+  const heightAt=z=>{
+    const distance=z/SEGMENT_LENGTH,seg=getSeg(z);
+    return seg.worldY+seg.hillDelta*(distance-Math.floor(distance));
+  };
+  const gap=CAMERA_DEPTH*CAMERA_HEIGHT*H/(2*Math.max(100,H*.5-76));
+  const camZ=car.z-gap,floorY=H-76;
+  const rise=CAMERA_HEIGHT+heightAt(camZ)-heightAt(car.z);
+  const pitch=(floorY-Math.trunc(H*.5)-CAMERA_DEPTH/gap*rise*H/2)/1.5;
+  const scale=getOpponentRenderScale(CAMERA_DEPTH/gap);
+  const projection=getRoadContactProjection(floorY-76*scale,camZ,car.x*ROAD_WIDTH,pitch,0,0);
+  const center=projection.at(index,car.z/SEGMENT_LENGTH-index);
+  if(!center)return null;
+  const footprint=getCarGroundFootprint({x:center.x+car.x*center.w,y:floorY,scale,lean:0},false);
+  return findChevronContact(car.lap,footprint,projection);
+}
+function findChevronContact(lap,footprint,{projected,at}){
   for(const lapOffset of[0,SEGMENT_COUNT])for(let panel=0;panel<panelStarts.length;panel++)for(const arrow of[0,2,4]){
     const index=lapOffset+panelStarts[panel]+arrow,slice=projected.get(index);
     if(!slice?.visible)continue;
     const shape=getChevronShape(index,panel%2?1:-1,at);if(!shape)continue;
     const overlap=getChevronOverlap(shape,footprint,slice.clipY);
-    if(overlap>footprint.width/3+1e-6)return{index:panel,lap:player.lap+lapOffset/SEGMENT_COUNT,overlap,width:footprint.width};
+    if(overlap>footprint.width/3+1e-6)return{index:panel,lap:lap+lapOffset/SEGMENT_COUNT,overlap,width:footprint.width};
   }
   return null;
 }
@@ -6154,16 +6177,34 @@ function trapezoid(x1l, y1, x1r, x2l, y2, x2r) {
 }
 function drawGlowRect(x, y, w, h, color, blur = 12, alpha = 0.35) { ctx.save(); ctx.globalAlpha = alpha; ctx.shadowBlur = blur; ctx.shadowColor = color; ctx.fillStyle = color; ctx.fillRect(x, y, w, h); ctx.restore(); }
 
-function drawCheckeredLine(x1, y1, w1, x2, y2, w2, isAlt) {
-    ctx.fillStyle = isAlt ? '#ffffff' : '#111111';
-    trapezoid(x1 - w1 * 1.18, y1, x1 + w1 * 1.18, x2 - w2 * 1.18, y2, x2 + w2 * 1.18);
-    const columns = 10;
-    for (let c = 0; c < columns; c++) {
-        ctx.fillStyle = (c + (isAlt ? 1 : 0)) % 2 === 0 ? '#111111' : '#ffffff';
-        const stripW1 = w1 * 2 / columns, stripW2 = w2 * 2 / columns;
-        const sx1 = x1 - w1 + c * stripW1, sx2 = x2 - w2 + c * stripW2;
-        trapezoid(sx1, y1, sx1 + stripW1, sx2, y2, sx2 + stripW2);
-    }
+function drawProjectedFinishRow(road){
+  const {segIdx,roadStart,p1Scale,p2Scale,isVisible,clipY}=road;
+  const before=segIdx===SEGMENT_COUNT-1;
+  const after=segIdx===0||(isPointToPoint()&&segIdx===SEGMENT_COUNT);
+  if(!isVisible||(!before&&!after))return;
+  const start=Math.max(roadStart,before ? .40 : 0),end=before ? 1 : .60;
+  if(start>=end)return;
+
+  const at=t=>{
+    const f=(t-roadStart)/(1-roadStart);
+    const mix=f*p2Scale/((1-f)*p1Scale+f*p2Scale);
+    const x=road.rx1+(road.rx2-road.rx1)*mix,y=road.y1+(road.y2-road.y1)*mix;
+    const width=currentLevel===LEVEL_PARADISE?paradiseRoadScale(segIdx+t):
+      currentLevel===LEVEL_HILLS?hillsRoadHalfWidth(segIdx+t):1;
+    return {x,y,w:(road.w1+(road.w2-road.w1)*mix)*width};
+  };
+  const columns=currentLevel===LEVEL_PARADISE||currentLevel===LEVEL_ORBITAL||currentLevel===LEVEL_COAST?12:10;
+  const a=at(start),b=at(end);
+  ctx.save();
+  ctx.beginPath();ctx.rect(0,0,W,clipY);ctx.clip();
+  const [light,dark]=currentLevel===LEVEL_ORBITAL?['#e6e5ce','#303c51']:
+    currentLevel===LEVEL_COAST?['#fff1d9','#473b53']:['#fff','#000'];
+  scenePoly([[a.x-a.w,a.y],[a.x+a.w,a.y],[b.x+b.w,b.y],[b.x-b.w,b.y]],dark);
+  for(let col=Number(before);col<columns;col+=2){
+    const l=-1+2*col/columns,r=-1+2*(col+1)/columns;
+    scenePoly([[a.x+l*a.w,a.y],[a.x+r*a.w,a.y],[b.x+r*b.w,b.y],[b.x+l*b.w,b.y]],light);
+  }
+  ctx.restore();
 }
 
 function drawUnderwaterArch(x, y, w) {
@@ -8090,8 +8131,7 @@ function drawChapterRoad(x1, y1, w1, x2, y2, w2, isAlt, isStart, index) {
           if(index%4===0)patch(left(index),right(index),left(index+1),right(index+1),'#f3cb9a');
         }
     }
-    if (isStart) drawCheckeredLine(x1, y1, w1, x2, y2, w2, isAlt);
-    else band(-1, 1, tunnel ? (isAlt ? '#24201b' : '#211c18') : highway ? (isAlt ? '#171222' : '#120e1c') : '#382e3e');
+    band(-1, 1, tunnel ? (isAlt ? '#24201b' : '#211c18') : highway ? (isAlt ? '#171222' : '#120e1c') : '#382e3e');
     if(currentLevel===LEVEL_HILLS&&index>=526&&index<554){
         // Amber entry stripe and a hatched taper lead into the separate left lane.
         band(-.98,-.94,'#ffd25d');
@@ -9137,7 +9177,7 @@ function drawBlackoutTower(index,camX,camY,horizon,look,background){
 }
 
 function drawBlackoutMarkings(roads,background){
-  const deck=new Path2D(),checker=new Path2D(),paint=new Path2D(),rail=new Path2D();
+  const deck=new Path2D(),paint=new Path2D(),rail=new Path2D();
   function strip(path,r,left,right,nearWidth=1,farWidth=1){
     const center=(left+right)/2, half=(right-left)/2;
     path.moveTo(r.rx1+r.w1*(center-half*nearWidth),r.y1);
@@ -9155,10 +9195,7 @@ function drawBlackoutMarkings(roads,background){
     strip(paint,road,-1.024,-.976,near,end);
     strip(paint,road,.976,1.024,near,end);
     const index=road.segIdx;
-    if(index>=SEGMENT_COUNT-2||index<2){
-      strip(checker,road,-1,1);
-      for(let sq=index<2?0:1;sq<10;sq+=2)strip(paint,road,-1+sq*.2,-1+(sq+1)*.2);
-    }else if(index%8<4)strip(paint,road,-.021,.021,near,end);
+    if(index%8<4)strip(paint,road,-.021,.021,near,end);
     if(index>=BLACKOUT_BRIDGE_START&&index<BLACKOUT_BRIDGE_END){
       for(const side of [-1,1]){
         const x1=road.rx1+side*1.055*road.w1, x2=road.rx2+side*1.055*road.w2;
@@ -9174,7 +9211,6 @@ function drawBlackoutMarkings(roads,background){
     }
   }
   ctx.fillStyle=background;ctx.fill(deck);
-  ctx.fillStyle='#000';ctx.fill(checker);
   ctx.fillStyle='#fff';ctx.fill(paint);ctx.fill(rail);
 }
 
@@ -9283,7 +9319,7 @@ function buildCoasterRoute(){
   if(!coasterCourse){
     coasterCourse=makeWorldCourse(COASTER_STATIONS,{length:COASTER_LENGTH,halfWidth:COASTER_HALF_WIDTH,
       railInset:COASTER_RAIL_INSET,viewDistance:COASTER_VIEW,boosts:COASTER_BOOSTS,maxBank:.79,
-      cameraGap:6.0,cameraHeight:3.35,cameraDip:.16});
+      cameraGap:4.65,cameraHeight:3.35,cameraDip:.16});
     buildCoasterSteel(coasterCourse);
     buildCoasterFair(coasterCourse);
     coasterCourse.mountains=makeCoasterMountainPanorama();
@@ -9916,15 +9952,29 @@ function drawGhostTrainMotion(course,painter,time){
 function getWorldRaceCamera(course) {
   const metre = SEGMENT_LENGTH / course.metresPerSegment;
   const car = sampleWorldCourse(course,player.z);
-  const back = sampleWorldCourse(course,player.z - course.cameraGap*metre);
+  // Widen the view on turbo and move the chase camera in with the lens.
+  // The scenery opens up while the car keeps a steady size near the bottom.
+  const zoom=1+player.fovOffset*.34;
+  const back = sampleWorldCourse(course,player.z - course.cameraGap*metre*zoom);
   const ahead = sampleWorldCourse(course,player.z + (5.1+1.9*clamp(player.speed/player.maxSpeed,0,1.4))*metre);
-  const eye = coasterOffset(back,player.x*course.halfWidth*.78,course.cameraHeight);
+  const eye = coasterOffset(back,player.x*course.halfWidth*.78,course.cameraHeight*zoom);
   const dx=ahead.point[0]-back.point[0], dy=ahead.point[1]-back.point[1], dz=ahead.point[2]-back.point[2];
   const yaw=Math.atan2(dx,dz);
   const pitch=clamp(Math.atan2(dy,Math.hypot(dx,dz))-course.cameraDip,-.88,.42);
-  const roll=car.bank*(worldReducedMotion.matches?.14:.48);
-  const zoom=1+player.fovOffset*.16;
-  const lens={focalX:W*.94*zoom,focalY:H*.57*zoom,centerX:W*.5,centerY:H*.625};
+  const roll=car.bank*(worldReducedMotion.matches?.14:.34);
+  const lens={focalX:W*1.04*zoom,focalY:H*.57*zoom,centerX:W*.5,centerY:H*.65};
+  const camera=makeWorldCamera(car,eye,yaw,pitch,roll,lens);
+  const lane=player.x*course.halfWidth;
+  const point=coasterOffset(car,lane,.11+(course.surfaceHeight?.(player.z/SEGMENT_LENGTH,lane)??0));
+  const view=camera.view(point);
+  const [carX,carY]=camera.screen(view);
+  const targetX=W*(.5+player.x*.18),targetY=getPlayerRenderPose().y;
+  const halfWidth=Math.min(WORLD_CAR_WIDTH*lens.focalX/view.z,164*CAR_RENDER_WIDTH_SCALE*1.75)*.5;
+  const sideMargin=halfWidth+W*.025;
+  const framedX=clamp(carX+clamp((targetX-carX)*.65,-W*.11,W*.11),sideMargin,W-sideMargin);
+  const framedY=Math.min(carY+clamp((targetY-carY)*.70,-H*.08,H*.08),H-32);
+  lens.centerX+=framedX-carX;
+  lens.centerY+=framedY-carY;
   return makeWorldCamera(car,eye,yaw,pitch,roll,lens);
 }
 
@@ -12371,7 +12421,7 @@ function buildBackyardRoute(){
   if(!backyardCourse){
     backyardCourse=makeWorldCourse(BACKYARD_STATIONS,{length:BACKYARD_LENGTH,halfWidth:4.18,
       railInset:.20,viewDistance:245,boosts:BACKYARD_BOOSTS,maxBank:.62,
-      cameraGap:6.65,cameraHeight:3.10,cameraDip:.15});
+      cameraGap:5.10,cameraHeight:3.25,cameraDip:.15});
     buildBackyardGarden(backyardCourse);
     buildBackyardTrack(backyardCourse);
   }
@@ -13086,8 +13136,6 @@ function drawRoadSegment(x1, y1, w1, x2, y2, w2, isAlt, isStart, isBridge, p1Sca
                     const lw2 = Math.max(1, w2 * 0.007);
                     trapezoid(lx1 - lw1, y1, lx1 + lw1, lx2 - lw2, y2, lx2 + lw2);
                 }
-
-                if (isStart) drawCheckeredLine(x1, y1, w1, x2, y2, w2, isAlt);
             }
             // Elevated structures remain visible over the exit crest even when
             // the road beneath them is hidden. Nearer road/tunnel segments still
@@ -13134,156 +13182,152 @@ function drawRoadSegment(x1, y1, w1, x2, y2, w2, isAlt, isStart, isBridge, p1Sca
     
     // --- DRAW ASPHALT ROADBED (only if segment road is actually visible on screen) ---
     if (isVisible) {
-        if (isStart) {
-            drawCheckeredLine(x1, y1, w1, x2, y2, w2, isAlt);
+        if (currentLevel === LEVEL_SPACE) {
+            // Keep the road base perfectly clean and tight up to the exact edge
+            ctx.fillStyle = '#05030d';
+            trapezoid(x1 - w1 * 1.01, y1, x1 + w1 * 1.01, x2 - w2 * 1.01, y2, x2 + w2 * 1.01);
+        } else if (isBridge) {
+            ctx.fillStyle = '#030308';
+            trapezoid(x1 - w1 * 1.33, y1, x1 + w1 * 1.33, x2 - w2 * 1.33, y2, x2 + w2 * 1.33);
         } else {
-            if (currentLevel === LEVEL_SPACE) {
-                // Keep the road base perfectly clean and tight up to the exact edge
-                ctx.fillStyle = '#05030d';
-                trapezoid(x1 - w1 * 1.01, y1, x1 + w1 * 1.01, x2 - w2 * 1.01, y2, x2 + w2 * 1.01);
-            } else if (isBridge) {
-                ctx.fillStyle = '#030308';
-                trapezoid(x1 - w1 * 1.33, y1, x1 + w1 * 1.33, x2 - w2 * 1.33, y2, x2 + w2 * 1.33);
-            } else {
-                // Rumble strips
-                ctx.fillStyle = isAlt ? '#1d0e31' : '#150924';
-                trapezoid(x1 - w1 * 1.18, y1, x1 + w1 * 1.18, x2 - w2 * 1.18, y2, x2 + w2 * 1.18);
-            }
-            
-            ctx.fillStyle = isAlt ? '#15142a' : '#0f1022'; trapezoid(x1 - w1, y1, x1 + w1, x2 - w2, y2, x2 + w2);
-            
-            // Glowing cyan/magenta edge markings or lateral glowing light bands (Space Wave!)
-            if (currentLevel === LEVEL_SPACE) {
-                // Draw majestic upright light bands that glow inwards and outwards! (Bigger laser streams)
-                const h1 = w1 * 0.16; // Double the height
-                const h2 = w2 * 0.16; // Double the height
-                
-                // Perspective-scaled tube widths (wider/thicker close-up)
-                const tw1 = Math.max(3.0, w1 * 0.024);
-                const tw2 = Math.max(3.0, w2 * 0.024);
-                
-                const glowSpan = 0.25; // Wider glowing spread
+            // Rumble strips
+            ctx.fillStyle = isAlt ? '#1d0e31' : '#150924';
+            trapezoid(x1 - w1 * 1.18, y1, x1 + w1 * 1.18, x2 - w2 * 1.18, y2, x2 + w2 * 1.18);
+        }
 
-                // --- LEFT LIGHT BAND (Neon Cyan) ---
-                // Outward Glow (to the left)
-                ctx.fillStyle = isAlt ? 'rgba(33, 212, 253, 0.45)' : 'rgba(33, 212, 253, 0.22)';
-                trapezoid(x1 - w1 - w1 * glowSpan, y1 - h1 * 0.5, x1 - w1, x2 - w2 - w2 * glowSpan, y2 - h2 * 0.5, x2 - w2);
-                // Inward Glow (to the right, onto the track)
-                ctx.fillStyle = isAlt ? 'rgba(33, 212, 253, 0.55)' : 'rgba(33, 212, 253, 0.28)';
-                trapezoid(x1 - w1, y1 - h1 * 0.5, x1 - w1 + w1 * glowSpan, x2 - w2, y2 - h2 * 0.5, x2 - w2 + w2 * glowSpan);
-                // Solid bracket base
-                ctx.fillStyle = '#08061a';
-                trapezoid(x1 - w1 - tw1 - 1, y1, x1 - w1 + 1, x2 - w2 - tw2 - 1, y2, x2 - w2 + 1);
-                // Optimized layered glow (No shadowBlur for 300x speedup!)
-                // Wide soft bloom
-                ctx.fillStyle = 'rgba(33, 212, 253, 0.15)';
-                trapezoid(x1 - w1 - tw1 * 3.5, y1 - h1 * 1.1, x1 - w1 + tw1 * 3.5, x2 - w2 - tw2 * 3.5, y2 - h2 * 1.1, x2 - w2 + tw2 * 3.5);
-                // Medium bright bloom
-                ctx.fillStyle = 'rgba(33, 212, 253, 0.45)';
-                trapezoid(x1 - w1 - tw1 * 2.0, y1 - h1 * 1.02, x1 - w1 + tw1 * 2.0, x2 - w2 - tw2 * 2.0, y2 - h2 * 1.02, x2 - w2 + tw2 * 2.0);
-                // White hot core
-                ctx.fillStyle = '#ffffff';
-                trapezoid(x1 - w1 - tw1, y1 - h1, x1 - w1 + tw1, x2 - w2 - tw2, y2 - h2, x2 - w2 + tw2);
- 
-                // --- RIGHT LIGHT BAND (Neon Magenta) ---
-                // Outward Glow (to the right)
-                ctx.fillStyle = isAlt ? 'rgba(255, 79, 216, 0.45)' : 'rgba(255, 79, 216, 0.22)';
-                trapezoid(x1 + w1, y1 - h1 * 0.5, x1 + w1 + w1 * glowSpan, x2 + w2, y2 - h2 * 0.5, x2 + w2 + w2 * glowSpan);
-                // Inward Glow (to the left, onto the track)
-                ctx.fillStyle = isAlt ? 'rgba(255, 79, 216, 0.55)' : 'rgba(255, 79, 216, 0.28)';
-                trapezoid(x1 + w1 - w1 * glowSpan, y1 - h1 * 0.5, x1 + w1, x2 + w2 - w2 * glowSpan, y2 - h2 * 0.5, x2 + w2);
-                // Solid bracket base
-                ctx.fillStyle = '#08061a';
-                trapezoid(x1 + w1 - 1, y1, x1 + w1 + tw1 + 1, x2 + w2 - 1, y2, x2 + w2 + tw2 + 1);
-                // Optimized layered glow (No shadowBlur for 300x speedup!)
-                // Wide soft bloom
-                ctx.fillStyle = 'rgba(255, 79, 216, 0.15)';
-                trapezoid(x1 + w1 - tw1 * 3.5, y1 - h1 * 1.1, x1 + w1 + tw1 * 3.5, x2 + w2 - tw2 * 3.5, y2 - h2 * 1.1, x2 + w2 + tw2 * 3.5);
-                // Medium bright bloom
-                ctx.fillStyle = 'rgba(255, 79, 216, 0.45)';
-                trapezoid(x1 + w1 - tw1 * 2.0, y1 - h1 * 1.02, x1 + w1 + tw1 * 2.0, x2 + w2 - tw2 * 2.0, y2 - h2 * 1.02, x2 + w2 + tw2 * 2.0);
-                // White hot core
-                ctx.fillStyle = '#ffffff';
-                trapezoid(x1 + w1 - tw1, y1 - h1, x1 + w1 + tw1, x2 + w2 - tw2, y2 - h2, x2 + w2 + tw2);
+        ctx.fillStyle = isAlt ? '#15142a' : '#0f1022'; trapezoid(x1 - w1, y1, x1 + w1, x2 - w2, y2, x2 + w2);
 
-                // --- GLOWING FLOOR PANELS (Sleek broad lane chevrons, alternating track sides, 6 segments long each) ---
-                const panelLength = CHEVRON_PANEL_LENGTH;
-                let panelSide = null;
-                let panelOffset = -1;
-                for (let pIdx = 0; pIdx < panelStarts.length; pIdx++) {
-                    const start = panelStarts[pIdx];
-                    if (segIdx >= start && segIdx < start + panelLength) {
-                        panelSide = (pIdx % 2 === 0) ? 'left' : 'right';
-                        panelOffset = segIdx - start;
-                        break;
-                    }
+        // Glowing cyan/magenta edge markings or lateral glowing light bands (Space Wave!)
+        if (currentLevel === LEVEL_SPACE) {
+            // Draw majestic upright light bands that glow inwards and outwards! (Bigger laser streams)
+            const h1 = w1 * 0.16; // Double the height
+            const h2 = w2 * 0.16; // Double the height
+
+            // Perspective-scaled tube widths (wider/thicker close-up)
+            const tw1 = Math.max(3.0, w1 * 0.024);
+            const tw2 = Math.max(3.0, w2 * 0.024);
+
+            const glowSpan = 0.25; // Wider glowing spread
+
+            // --- LEFT LIGHT BAND (Neon Cyan) ---
+            // Outward Glow (to the left)
+            ctx.fillStyle = isAlt ? 'rgba(33, 212, 253, 0.45)' : 'rgba(33, 212, 253, 0.22)';
+            trapezoid(x1 - w1 - w1 * glowSpan, y1 - h1 * 0.5, x1 - w1, x2 - w2 - w2 * glowSpan, y2 - h2 * 0.5, x2 - w2);
+            // Inward Glow (to the right, onto the track)
+            ctx.fillStyle = isAlt ? 'rgba(33, 212, 253, 0.55)' : 'rgba(33, 212, 253, 0.28)';
+            trapezoid(x1 - w1, y1 - h1 * 0.5, x1 - w1 + w1 * glowSpan, x2 - w2, y2 - h2 * 0.5, x2 - w2 + w2 * glowSpan);
+            // Solid bracket base
+            ctx.fillStyle = '#08061a';
+            trapezoid(x1 - w1 - tw1 - 1, y1, x1 - w1 + 1, x2 - w2 - tw2 - 1, y2, x2 - w2 + 1);
+            // Optimized layered glow (No shadowBlur for 300x speedup!)
+            // Wide soft bloom
+            ctx.fillStyle = 'rgba(33, 212, 253, 0.15)';
+            trapezoid(x1 - w1 - tw1 * 3.5, y1 - h1 * 1.1, x1 - w1 + tw1 * 3.5, x2 - w2 - tw2 * 3.5, y2 - h2 * 1.1, x2 - w2 + tw2 * 3.5);
+            // Medium bright bloom
+            ctx.fillStyle = 'rgba(33, 212, 253, 0.45)';
+            trapezoid(x1 - w1 - tw1 * 2.0, y1 - h1 * 1.02, x1 - w1 + tw1 * 2.0, x2 - w2 - tw2 * 2.0, y2 - h2 * 1.02, x2 - w2 + tw2 * 2.0);
+            // White hot core
+            ctx.fillStyle = '#ffffff';
+            trapezoid(x1 - w1 - tw1, y1 - h1, x1 - w1 + tw1, x2 - w2 - tw2, y2 - h2, x2 - w2 + tw2);
+
+            // --- RIGHT LIGHT BAND (Neon Magenta) ---
+            // Outward Glow (to the right)
+            ctx.fillStyle = isAlt ? 'rgba(255, 79, 216, 0.45)' : 'rgba(255, 79, 216, 0.22)';
+            trapezoid(x1 + w1, y1 - h1 * 0.5, x1 + w1 + w1 * glowSpan, x2 + w2, y2 - h2 * 0.5, x2 + w2 + w2 * glowSpan);
+            // Inward Glow (to the left, onto the track)
+            ctx.fillStyle = isAlt ? 'rgba(255, 79, 216, 0.55)' : 'rgba(255, 79, 216, 0.28)';
+            trapezoid(x1 + w1 - w1 * glowSpan, y1 - h1 * 0.5, x1 + w1, x2 + w2 - w2 * glowSpan, y2 - h2 * 0.5, x2 + w2);
+            // Solid bracket base
+            ctx.fillStyle = '#08061a';
+            trapezoid(x1 + w1 - 1, y1, x1 + w1 + tw1 + 1, x2 + w2 - 1, y2, x2 + w2 + tw2 + 1);
+            // Optimized layered glow (No shadowBlur for 300x speedup!)
+            // Wide soft bloom
+            ctx.fillStyle = 'rgba(255, 79, 216, 0.15)';
+            trapezoid(x1 + w1 - tw1 * 3.5, y1 - h1 * 1.1, x1 + w1 + tw1 * 3.5, x2 + w2 - tw2 * 3.5, y2 - h2 * 1.1, x2 + w2 + tw2 * 3.5);
+            // Medium bright bloom
+            ctx.fillStyle = 'rgba(255, 79, 216, 0.45)';
+            trapezoid(x1 + w1 - tw1 * 2.0, y1 - h1 * 1.02, x1 + w1 + tw1 * 2.0, x2 + w2 - tw2 * 2.0, y2 - h2 * 1.02, x2 + w2 + tw2 * 2.0);
+            // White hot core
+            ctx.fillStyle = '#ffffff';
+            trapezoid(x1 + w1 - tw1, y1 - h1, x1 + w1 + tw1, x2 + w2 - tw2, y2 - h2, x2 + w2 + tw2);
+
+            // --- GLOWING FLOOR PANELS (Sleek broad lane chevrons, alternating track sides, 6 segments long each) ---
+            const panelLength = CHEVRON_PANEL_LENGTH;
+            let panelSide = null;
+            let panelOffset = -1;
+            for (let pIdx = 0; pIdx < panelStarts.length; pIdx++) {
+                const start = panelStarts[pIdx];
+                if (segIdx >= start && segIdx < start + panelLength) {
+                    panelSide = (pIdx % 2 === 0) ? 'left' : 'right';
+                    panelOffset = segIdx - start;
+                    break;
                 }
+            }
 
-                if (panelSide && (panelOffset === 0 || panelOffset === 2 || panelOffset === 4)) {
-                    // Draw a single stable chevron spanning from t=0.1 on the current segment (wings)
-                    // to t=0.7 on the next segment (peak), making it 150% as long as it is wide (steep & sleek)
-                    const shape=getChevronShape(segIdx,panelSide==='left'?-1:1);
-                    if(shape){
-                        ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
-                        const y_wings=shape.left.y,y_peak=shape.tip.y,w_wings=shape.roadHalf;
-                        const xl1=shape.left.x,xr1=shape.right.x,xc2=shape.tip.x;
+            if (panelSide && (panelOffset === 0 || panelOffset === 2 || panelOffset === 4)) {
+                // Draw a single stable chevron spanning from t=0.1 on the current segment (wings)
+                // to t=0.7 on the next segment (peak), making it 150% as long as it is wide (steep & sleek)
+                const shape=getChevronShape(segIdx,panelSide==='left'?-1:1);
+                if(shape){
+                    ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+                    const y_wings=shape.left.y,y_peak=shape.tip.y,w_wings=shape.roadHalf;
+                    const xl1=shape.left.x,xr1=shape.right.x,xc2=shape.tip.x;
 
-                        // A1. Extra Wide Neon Pink ambient glow / halo
-                        ctx.strokeStyle = 'rgba(255, 0, 127, 0.25)';
-                        ctx.lineWidth = Math.max(9.0, w_wings * 0.12);
-                        ctx.beginPath();
-                        ctx.moveTo(xl1, y_wings);
-                        ctx.lineTo(xc2, y_peak);
-                        ctx.lineTo(xr1, y_wings);
-                        ctx.stroke();
+                    // A1. Extra Wide Neon Pink ambient glow / halo
+                    ctx.strokeStyle = 'rgba(255, 0, 127, 0.25)';
+                    ctx.lineWidth = Math.max(9.0, w_wings * 0.12);
+                    ctx.beginPath();
+                    ctx.moveTo(xl1, y_wings);
+                    ctx.lineTo(xc2, y_peak);
+                    ctx.lineTo(xr1, y_wings);
+                    ctx.stroke();
 
-                        // A2. Thick Neon Pink outline
-                        ctx.strokeStyle = '#ff007f';
-                        ctx.lineWidth = shape.stroke;
-                        ctx.beginPath();
-                        ctx.moveTo(xl1, y_wings);
-                        ctx.lineTo(xc2, y_peak);
-                        ctx.lineTo(xr1, y_wings);
-                        ctx.stroke();
+                    // A2. Thick Neon Pink outline
+                    ctx.strokeStyle = '#ff007f';
+                    ctx.lineWidth = shape.stroke;
+                    ctx.beginPath();
+                    ctx.moveTo(xl1, y_wings);
+                    ctx.lineTo(xc2, y_peak);
+                    ctx.lineTo(xr1, y_wings);
+                    ctx.stroke();
 
-                        // B. Bright Neon Cyan core (draws inside the wider pink stroke)
-                        ctx.strokeStyle = 'rgba(0, 240, 255, 0.85)';
-                        ctx.lineWidth = Math.max(2.5, w_wings * 0.035);
-                        ctx.beginPath();
-                        ctx.moveTo(xl1, y_wings);
-                        ctx.lineTo(xc2, y_peak);
-                        ctx.lineTo(xr1, y_wings);
-                        ctx.stroke();
+                    // B. Bright Neon Cyan core (draws inside the wider pink stroke)
+                    ctx.strokeStyle = 'rgba(0, 240, 255, 0.85)';
+                    ctx.lineWidth = Math.max(2.5, w_wings * 0.035);
+                    ctx.beginPath();
+                    ctx.moveTo(xl1, y_wings);
+                    ctx.lineTo(xc2, y_peak);
+                    ctx.lineTo(xr1, y_wings);
+                    ctx.stroke();
 
-                        // C. Pure white-hot central core line
-                        ctx.strokeStyle = '#ffffff';
-                        ctx.lineWidth = Math.max(0.8, w_wings * 0.01);
-                        ctx.beginPath();
-                        ctx.moveTo(xl1, y_wings);
-                        ctx.lineTo(xc2, y_peak);
-                        ctx.lineTo(xr1, y_wings);
-                        ctx.stroke();
+                    // C. Pure white-hot central core line
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = Math.max(0.8, w_wings * 0.01);
+                    ctx.beginPath();
+                    ctx.moveTo(xl1, y_wings);
+                    ctx.lineTo(xc2, y_peak);
+                    ctx.lineTo(xr1, y_wings);
+                    ctx.stroke();
 
-                        ctx.restore();
-                    }
+                    ctx.restore();
                 }
-            } else {
-                ctx.fillStyle = isAlt ? '#21d4fd' : '#ff4fd8';
-                const e1 = w1 * 0.038, e2 = w2 * 0.038; 
-                trapezoid(x1 - w1, y1, x1 - w1 + e1, x2 - w2, y2, x2 - w2 + e2); 
-                trapezoid(x1 + w1 - e1, y1, x1 + w1, x2 + w2 - e2, y2, x2 + w2);
             }
-            
-            // Center lines
-            if (!isAlt) { ctx.fillStyle = 'rgba(255, 211, 77, 0.75)'; const d1 = w1 * 0.015, d2 = w2 * 0.015; trapezoid(x1 - d1, y1, x1 + d1, x2 - d2, y2, x2 + d2); }
-            ctx.fillStyle = 'rgba(90, 240, 255, 0.2)';
-            for (let l = 1; l < LANES; l++) {
-                const lr = l / LANES, lx1 = x1 - w1 + 2 * w1 * lr, lx2 = x2 - w2 + 2 * w2 * lr, lw1 = Math.max(1, w1 * 0.007), lw2 = Math.max(1, w2 * 0.007);
-                trapezoid(lx1 - lw1, y1, lx1 + lw1, lx2 - lw2, y2, lx2 + lw2);
-            }
+        } else {
+            ctx.fillStyle = isAlt ? '#21d4fd' : '#ff4fd8';
+            const e1 = w1 * 0.038, e2 = w2 * 0.038;
+            trapezoid(x1 - w1, y1, x1 - w1 + e1, x2 - w2, y2, x2 - w2 + e2);
+            trapezoid(x1 + w1 - e1, y1, x1 + w1, x2 + w2 - e2, y2, x2 + w2);
+        }
+
+        // Center lines
+        if (!isAlt) { ctx.fillStyle = 'rgba(255, 211, 77, 0.75)'; const d1 = w1 * 0.015, d2 = w2 * 0.015; trapezoid(x1 - d1, y1, x1 + d1, x2 - d2, y2, x2 + d2); }
+        ctx.fillStyle = 'rgba(90, 240, 255, 0.2)';
+        for (let l = 1; l < LANES; l++) {
+            const lr = l / LANES, lx1 = x1 - w1 + 2 * w1 * lr, lx2 = x2 - w2 + 2 * w2 * lr, lw1 = Math.max(1, w1 * 0.007), lw2 = Math.max(1, w2 * 0.007);
+            trapezoid(lx1 - lw1, y1, lx1 + lw1, lx2 - lw2, y2, lx2 + lw2);
         }
     }
-    
+
     if (currentLevel === 2) {
         if (isOceanRockTunnel(segIdx)) drawOceanRockTunnelSegment(x1,y1,w1,x2,y2,w2,p1Scale,p2Scale,segIdx);
         if ([OCEAN_ROCK_TUNNEL.start,OCEAN_ROCK_TUNNEL.end].includes(segIdx) && player.z < segIdx * SEGMENT_LENGTH - 64) {
@@ -13335,9 +13379,16 @@ function getPlayerSurfaceOverlap(patch,kind,footprint,projected){
   for(const [left,right]of spans){width+=Math.max(0,right-Math.max(left,end));end=Math.max(end,right);}
   return width/footprint.width;
 }
+function opponentSpriteScalePerDepth(){
+  return 692*H/Math.max(10,H*.5-76);
+}
+function getOpponentRenderScale(scale,responsiveFactor=clamp(W/1000,.85,1)){
+  return Math.min(1.8,scale*opponentSpriteScalePerDepth())*responsiveFactor;
+}
 function getOpponentSurfaceWidth(){
-  // Invert the existing opponent sprite projection into road-width units.
-  return 136*.95*(692*H/Math.max(10,H*.5-76))*clamp(W/1000,.85,1)/(ROAD_WIDTH*W/2);
+  // Invert the opponent's drawn tyre width into road coordinates for the sweep.
+  const spriteWidth=getCarGeometry(0,0,1,false).bw*2*CAR_OUTLINE_HALF_WIDTH;
+  return spriteWidth*opponentSpriteScalePerDepth()*clamp(W/1000,.85,1)/(ROAD_WIDTH*W/2);
 }
 function sweepDreamSurface(from,to,patch,kind,carWidth){
   if(Math.max(from.z,to.z)<patch.start*SEGMENT_LENGTH||Math.min(from.z,to.z)>(patch.end+1)*SEGMENT_LENGTH)return false;
@@ -18916,6 +18967,7 @@ function render(ts) {
       isBridge: seg.isBridge,
       p1Scale: p1.scale,
       p2Scale: p2.scale,
+      roadStart: clippedRoad?(firstZ-segWorldZ)/SEGMENT_LENGTH:0,
       isPillar: seg.isPillar,
       segIdx: segIdx,
       clipY:segmentClipY,
@@ -19061,14 +19113,14 @@ function render(ts) {
     }
 
     for (const opp of opponents) {
-      const oppWorldZ = opp.z + (opp.lap - player.lap) * TRACK_LENGTH;
+      const oppWorldZ = isPointToPoint() ? opp.z : opp.z + (opp.lap - player.lap) * TRACK_LENGTH;
       if (oppWorldZ >= segWorldZ && oppWorldZ < segWorldZ + SEGMENT_LENGTH) {
         if (oppWorldZ >= player.z) {
           const p = projectVehicle(oppWorldZ, opp.x, seg, segWorldZ, seg.curveOffset, curveOffset);
           if (!p) continue;
           const s = getCleanSpriteFromPool(); s.type = 'car';
           s.x = p.x; s.y = p.y;
-          s.sc = Math.min(1.8, p.scale * (692 * H / Math.max(10, H * 0.5 - 76))) * responsiveFactor;
+          s.sc = getOpponentRenderScale(p.scale,responsiveFactor);
           s.color = opp.color; s.depth = n + (oppWorldZ - segWorldZ) / SEGMENT_LENGTH; s.isOppBoosting = opp.isBoosting; s.isOppChevronBoosting = opp.isChevronBoosting; s.clipY = segmentClipY; s.segIdx = segIdx;
         }
       }
@@ -19518,6 +19570,7 @@ function render(ts) {
       if(end)drawOrbitalRoad(roadSeg.rx1,roadSeg.y1,roadSeg.w1,end.rx2,end.y2,end.w2,roadSeg.p1Scale,end.p2Scale,roadSeg.segIdx,roadSeg.isVisible||end.isVisible,end.segIdx+1);
     }else if(currentLevel!==LEVEL_BLACKOUT)drawRoadSegment(roadSeg.rx1, roadSeg.y1, roadSeg.w1, roadSeg.rx2, roadSeg.y2, roadSeg.w2, roadSeg.color, roadSeg.isStart, roadSeg.isBridge, roadSeg.p1Scale, roadSeg.p2Scale, roadSeg.isPillar, roadSeg.segIdx, roadSeg.isVisible);
     
+    drawProjectedFinishRow(roadSeg);
     if(roadSeg.isVisible)drawDreamSurfaces(roadSeg.rx1,roadSeg.y1,roadSeg.w1,roadSeg.rx2,roadSeg.y2,roadSeg.w2,roadSeg.segIdx);
     if(pierAnchor && roadSeg.segIdx>=OCEAN_PIER_INDEX && roadSeg.segIdx<OCEAN_PIER_INDEX+OCEAN_PIER_LENGTH){
       ctx.save();ctx.beginPath();ctx.rect(0,0,W,segments[roadSeg.segIdx].clipY);ctx.clip();
@@ -19787,13 +19840,14 @@ function updateHUD(ts) {
   
   const maxLaps = raceLapCount();
   const totalDist = maxLaps * TRACK_LENGTH;
-  const pTotal = (player.lap - 1) * TRACK_LENGTH + player.z;
+  const pTotal = player.finished ? totalDist : raceTimingPosition(player);
+  const timedLap = Math.max(player.lap, lastTimedLap + 1);
   const place=getRaceStandings().indexOf(player)+1;
   
   const placeStr = PLACE_NAMES[Math.min(place-1,5)];
   if (dom.place !== placeStr) { placeEl.textContent = placeStr; dom.place = placeStr; }
   
-  const lapStr = Math.min(player.lap, maxLaps) + '/' + maxLaps;
+  const lapStr = Math.min(timedLap, maxLaps) + '/' + maxLaps;
   if (dom.lap !== lapStr) { lapEl.textContent = lapStr; dom.lap = lapStr; }
   
   // Calibrate the dial to the course's base pace while keeping turbo and grade visible.
@@ -19826,10 +19880,10 @@ function updateHUD(ts) {
           }
       }
       let t = lapTimes[i];
-      if (player.lap - 1 === i && state === 'playing') t = currentLapTime;
+      if (timedLap - 1 === i && state === 'playing' && !player.finished) t = currentLapTime;
       const formatted = `L${i+1}  ${formatHUDTime(t)}`;
       const isBest = t > 0 && t === bestLapTime;
-      const cls = 'lapTime'+(player.lap-1===i?' current':isBest?' best':'');
+      const cls = 'lapTime'+(timedLap-1===i&&!player.finished?' current':isBest?' best':'');
       
       if (dom.timeLapsText[i] !== formatted) {
           timeLaps[i].textContent = formatted;
@@ -20044,7 +20098,7 @@ function withAlpha(color, alpha) {
 }
 
 let state = 'intro'; let lastTime = 0, cntTimer = 0, cntVal = 3, resultTimer = null;
-let lapTimes = [0, 0, 0]; let currentLapTime = 0; let bestLapTime = Infinity;
+let lapTimes = [0, 0, 0], lastTimedLap = 0, currentLapTime = 0, bestLapTime = Infinity;
 let lastLapElapsed=null;
 let paused = false; let smoothedDt = 0.0166;
 let raceElapsed=0,playerLapStart=0,raceRunId=0,fieldCompletionTimer=null;
@@ -20189,7 +20243,7 @@ function startRace() {
     initChapterTraffic();assignDriverNames();
     player.finishTime=null;opponents.forEach(car=>car.finishTime=null);
     activeFlyingPylons = []; blinkingBarriers = []; confettiParticles = []; smokeParticles = []; activePopups = [];
-    lapTimes = [0, 0, 0]; currentLapTime = 0; bestLapTime = Infinity;
+    lapTimes = [0, 0, 0]; lastTimedLap = 0; currentLapTime = 0; bestLapTime = Infinity;
     player.x = currentLevel===LEVEL_PARADISE?1/3:0; player.z = 0; player.speed = 0; player.lap = 1; player.finished = false; player.collisionCooldown = 0; player.hitFlash = 0; player.steerLean = 0; player.pitch = 0; player.curveAheadSmooth = 0; player.fovOffset = 0;
     player.boosts = 0; player.isBoosting = false; player.boostTimer = 0; player.isSparking = false;
     player.energyBallsCollected = 0; player.isChevronBoosting = false; player.chevronBoostTimer = 0; player.lastChevronPanelIdx = -1;player.lastChevronPanelLap=0;
@@ -20212,7 +20266,7 @@ function startRace() {
 
 function raceFinishDistance(){return TRACK_LENGTH*(raceLapCount());}
 function raceTimingPosition(car){
-    return currentLevel===LEVEL_COAST?racePosition(car):getRaceDistance(car);
+    return racePosition(car);
 }
 function getRaceStandings(){
     return [player,...opponents].map((car,index)=>({car,index})).sort((a,b)=>{
@@ -20222,11 +20276,14 @@ function getRaceStandings(){
         return raceTimingPosition(b.car)-raceTimingPosition(a.car)||a.index-b.index;
     }).map(entry=>entry.car);
 }
+function raceCrossingTime(line,previous,distance,start,dt){
+    const fraction=previous>=line?0:clamp((line-previous)/(distance-previous),0,1);
+    return start+dt*1000*fraction;
+}
 function recordRaceFinish(car,previous,start,dt){
     const distance=raceTimingPosition(car),finish=raceFinishDistance();
     if(car.finishTime!=null||distance<finish)return;
-    const fraction=previous>=finish?0:clamp((finish-previous)/Math.max(.000001,distance-previous),0,1);
-    car.finishTime=start+dt*1000*fraction;
+    car.finishTime=raceCrossingTime(finish,previous,distance,start,dt);
 }
 function formatRaceTime(ms){
     const cs=Math.max(0,Math.floor(ms/10)),minutes=Math.floor(cs/6000),seconds=Math.floor(cs/100)%60;
@@ -20834,7 +20891,6 @@ function advanceRaceStep(dt){
       const oppOffroad=Math.abs(opp.x)>=roadSoftLimit(opp.z);
       updateOpponentRacecraft(opp,dt,trafficSnapshot);
       advanceNormalAndTurboSpeed(opp,dt,getOpponentBaseSpeed(opp),oppOffroad,Math.min(opp.trafficLimit??Infinity,opp.obstacleLimit??Infinity));
-      const oppSegIdx = isPointToPoint() ? ~~(opp.z / SEGMENT_LENGTH) : ~~(opp.z / SEGMENT_LENGTH) % SEGMENT_COUNT;
       const steerSpd=opp.maneuver==='avoid'?3.6:opp.maneuver==='pass'?3.0:2.3;
       updatePolishHandling(opp,dt);
       if(opp.dreamEffectTimer>0)opp.targetX+=Math.sin((5-opp.dreamEffectTimer)*3.8+opp.oppIdx)*.11;
@@ -20842,27 +20898,12 @@ function advanceRaceStep(dt){
       if(opp.speed>0){opp.wallHitCooldown=Math.max(0,(opp.wallHitCooldown||0)-dt);applyRoadContact(dt,(opp.x-previousOpponents[oppIndex].x)/dt,opp);}
       checkPolishContacts(opp,previousOpponents[oppIndex],{x:opp.x,z:oTotal+opp.speed*dt});
       
-      // Opponent Chevron crossing check
-      if (currentLevel === LEVEL_SPACE) {
-          let oppCrossedChevron = -1;
-          for (let pIdx = 0; pIdx < panelStarts.length; pIdx++) {
-              const start = panelStarts[pIdx];
-              if (oppSegIdx >= start && oppSegIdx < start + 6) {
-                  const side = (pIdx % 2 === 0) ? 'left' : 'right';
-                  const targetX = (side === 'left') ? -0.5 : 0.5;
-                  if (Math.abs(opp.x - targetX) < 0.35) {
-                      oppCrossedChevron = pIdx;
-                  }
-                  break;
-              }
-          }
-          if (oppCrossedChevron>=0&&(opp.lastChevronPanelIdx!==oppCrossedChevron||opp.lastChevronPanelLap!==opp.lap)) {
-              opp.lastChevronPanelIdx=oppCrossedChevron;opp.lastChevronPanelLap=opp.lap;
-              opp.isChevronBoosting = true;
-              opp.chevronBoostTimer = 2.0;
-              // A ground boost cannot immediately hand out a free normal turbo.
-              opp.randomTurboReadyAt=Math.max(opp.randomTurboReadyAt||0,opp.raceAge+2+OPP_RANDOM_TURBO.cooldown);
-          }
+      const groundBoost=getOpponentChevronContact(opp);
+      if(groundBoost&&(opp.lastChevronPanelIdx!==groundBoost.index||opp.lastChevronPanelLap!==groundBoost.lap)){
+        opp.lastChevronPanelIdx=groundBoost.index;opp.lastChevronPanelLap=groundBoost.lap;
+        opp.isChevronBoosting=true;
+        opp.chevronBoostTimer=2;
+        opp.randomTurboReadyAt=Math.max(opp.randomTurboReadyAt||0,opp.raceAge+2+OPP_RANDOM_TURBO.cooldown);
       }
 
       const nextOpponent = { x: opp.x, z: getRaceDistance(opp) + opp.speed * dt };
@@ -20912,23 +20953,17 @@ function advanceRaceStep(dt){
     // Finalize laps after contact resolution, so an impact at the line cannot
     // award a lap or finish a race before the movement is actually complete.
     const timingPosition=raceTimingPosition(player);
-    const lapBoundary=currentLevel===LEVEL_COAST?timingPosition:player.z;
-    if (lapBoundary >= TRACK_LENGTH && !player.finished) {
-      const distance=timingPosition,boundary=player.lap*TRACK_LENGTH;
-      const fraction=previousPlayerRaceZ>=boundary?0:clamp((boundary-previousPlayerRaceZ)/Math.max(.000001,distance-previousPlayerRaceZ),0,1);
-      const lapEnd=stepStart+dt*1000*fraction,lapTime=lapEnd-playerLapStart;
-      if (!isPointToPoint()) player.z -= TRACK_LENGTH;
-      lapTimes[player.lap - 1] = lapTime;
+    const boundary=player.lap*TRACK_LENGTH;
+    if (!player.finished && player.lap>lastTimedLap && timingPosition>=boundary) {
+      lastTimedLap=player.lap;
+      const lapEnd=raceCrossingTime(boundary,previousPlayerRaceZ,timingPosition,stepStart,dt);
+      const lapTime=lapEnd-playerLapStart;
+      lapTimes[lastTimedLap-1]=lapTime;
       if (lapTime < bestLapTime) bestLapTime = lapTime;
-      playerLapStart=lapEnd;currentLapTime=raceElapsed-lapEnd;player.lap++;
+      playerLapStart=lapEnd;currentLapTime=raceElapsed-lapEnd;
       const maxLaps = raceLapCount();
-      if(maxLaps>1&&player.lap===maxLaps)lastLapElapsed=0;
-      segments.forEach(s => {
-        if (s.pylon) s.pylon.active = true;
-        if (s.barrier) { s.barrier.active = true; s.barrier.state = 'idle'; s.barrier.blinkCount = 0; }
-        if (s.lightning) s.lightning.active = true;
-      });
-      if (player.lap > maxLaps) {
+      if(lastTimedLap+1===maxLaps)lastLapElapsed=0;
+      if (lastTimedLap >= maxLaps) {
         player.finished = true;currentLapTime=0;
         saveRaceScore();
         const finalPlace = updateHUD(ts);
@@ -20939,6 +20974,17 @@ function advanceRaceStep(dt){
           resultTimer = setTimeout(() => { resultTimer = null; showResult(); }, 1500);
         }
       }
+    }
+    // Circuit rendering uses the camera's wrapped z; the lap clock follows the car.
+    if(player.z>=TRACK_LENGTH){
+      if(!isPointToPoint()){
+        player.z-=TRACK_LENGTH;player.lap++;
+        segments.forEach(s => {
+          if (s.pylon) s.pylon.active = true;
+          if (s.barrier) { s.barrier.active = true; s.barrier.state = 'idle'; s.barrier.blinkCount = 0; }
+          if (s.lightning) s.lightning.active = true;
+        });
+      }else if(player.lap===1)player.lap++;
     }
     if(currentLevel===LEVEL_ORBITAL&&player.finished)advanceOrbitalPodArrival();
 }

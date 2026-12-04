@@ -230,9 +230,9 @@ module.exports = async function runCollisions(browser, baseUrl) {
         tick();
         record('point-to-point-runout-does-not-wrap-pickups', segments[300].lightning.active && player.boosts === 0, { active: segments[300].lightning.active, charges: player.boosts });
 
-        setup(); player.lap = 3; player.z = TRACK_LENGTH - 40;
+        setup(); player.lap = 3; player.z = TRACK_LENGTH - getPlayerContactDistance() - 40;
         addOpponent({ relZ: 91 }); tick();
-        record('collision-at-line-does-not-award-premature-finish', !player.finished && player.lap === 3 && player.z < TRACK_LENGTH, { finished: player.finished, lap: player.lap, z: player.z });
+        record('collision-at-line-does-not-award-premature-finish', !player.finished && player.lap === 3 && raceTimingPosition(player) < raceFinishDistance(), { finished: player.finished, lap: player.lap, z: raceTimingPosition(player) });
 
         setup(); player.isBoosting = true; player.boostTimer = 5;
         player.fovOffset = -0.4; player.speed = player.maxSpeed * 1.65;
