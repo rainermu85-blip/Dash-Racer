@@ -43,7 +43,7 @@ fs.mkdirSync(output,{recursive:true});
      if([1,7,8,9,10,11,12,13].includes(id))await page.screenshot({path:path.join(output,`${hosting}-level-${id}.png`)});
      await page.locator('#pauseButton').click();
      await page.locator('#exitRaceBtn').tap();
-     const menu=await page.locator('#startBtn').isVisible();
+     const menu=await page.locator('.menu-panel').isVisible() && await page.locator('#startBtn').count()===0;
      const pass=menuReady&&actual.level===id&&actual.state==='playing'&&actual.z>0&&actual.frames>before+10
        &&!actual.staleWorldLayer&&menu&&!errors.length&&!missing.length;
      const row={hosting,id,pass,actual,errors:[...errors],missing:[...missing]};results.push(row);console.log(JSON.stringify(row));

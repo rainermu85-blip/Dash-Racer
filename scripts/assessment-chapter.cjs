@@ -178,7 +178,7 @@ module.exports = async function runChapter(browser, baseUrl) {
       exitRace();
       const count = menu.querySelectorAll('.level-card').length;
       const selected = menu.querySelector('.level-card.selected')?.id;
-      record('exit-rebuilds-world-menu', state === 'intro' && Boolean(document.getElementById('startBtn'))
+      record('exit-rebuilds-world-menu', state === 'intro' && !document.getElementById('startBtn')
         && count === LEVELS.length && selected === 'lvl3Btn', { state, count, selected });
       return checks;
     });

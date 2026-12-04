@@ -48,6 +48,7 @@ async function main() {
   }
 
   async function start(page) {
+    if (await page.locator('.menu-panel').count()) await page.locator('.level-card.selected').tap();
     await page.locator('#startBtn').tap();
     await page.waitForFunction(() => state === 'playing');
   }
@@ -72,7 +73,7 @@ async function main() {
         await page.locator('#exitRaceBtn').tap();
         const immediate = await page.evaluate(() => state);
         await page.waitForTimeout(1800);
-        const later = await page.evaluate(() => ({ state, menu: !!document.getElementById('startBtn') }));
+        const later = await page.evaluate(() => ({ state, menu: !!document.querySelector('.menu-panel') }));
         return { pass: later.state === 'intro' && later.menu, immediate, later };
       });
       await run('finish-restart-exit-main-menu', async page => {
@@ -80,12 +81,11 @@ async function main() {
         await nearFinish(page);
         await page.waitForFunction(() => state === 'result');
         await page.locator('#continueBtn').tap();
-        await page.locator('#startBtn').tap();
-        await page.waitForFunction(() => state === 'playing');
+        await start(page);
         await page.keyboard.press('Escape');
         await page.locator('#exitRaceBtn').tap();
         const actual = await page.evaluate(() => ({
-          state, menu: !!document.getElementById('startBtn'),
+          state, menu: !!document.querySelector('.menu-panel'),
           resultVisible: document.getElementById('overlay').textContent.includes('RACE COMPLETED'),
         }));
         return { pass: actual.menu && !actual.resultVisible, actual };
@@ -122,8 +122,7 @@ async function main() {
         await page.waitForFunction(() => state === 'result');
         await page.locator('#continueBtn').tap();
         await page.locator('#lvl6Btn').tap();
-        await page.locator('#startBtn').tap();
-        await page.waitForFunction(() => state === 'playing');
+        await start(page);
         const actual = await page.evaluate(() => ({
           level: currentLevel, count: SEGMENT_COUNT, segments: segments.length,
           lap: player.lap, finished: player.finished, boosts: player.boosts,

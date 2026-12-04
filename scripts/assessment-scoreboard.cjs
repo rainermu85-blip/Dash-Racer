@@ -22,10 +22,35 @@ module.exports = async function assessScoreboard(browser, baseUrl, output) {
     for (let i = 0; i < 3; i++) await page.locator('#driverChar' + i).fill(tag[i]);
     await page.locator('#saveDriverBtn').tap();
   }
+  async function tapStart(page) {
+    if (await page.locator('.menu-panel').count()) await page.locator('.level-card.selected').tap();
+    await page.locator('#startBtn').tap();
+  }
   async function frame(page, filename) {
     await page.waitForTimeout(550); // Intro fades out over half a second.
     await page.screenshot({ path: path.join(output, filename + '.png') });
   }
+  await run('course-details-scroll-with-fixed-start', async page => {
+    await name(page);
+    const overview = await page.locator('#startBtn').count() === 0;
+    await page.locator('#lvl12Btn').tap();
+    const start = page.locator('#startBtn');
+    const before = await start.boundingBox();
+    const input = await page.context().newCDPSession(page);
+    await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 240 }] });
+    for (let y = 220; y >= 55; y -= 15) {
+      await input.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y }] });
+      await page.waitForTimeout(20);
+    }
+    await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await page.waitForFunction(() => document.querySelector('.course-scroll').scrollTop > 50);
+    const after = await start.boundingBox();
+    const fixed = before.y === after.y && after.y + after.height <= 360;
+    await frame(page, 'course-detail-landscape');
+    await start.tap();
+    const started = await page.evaluate(() => state === 'countdown' && currentLevel === LEVEL_BACKYARD);
+    return { pass: overview && fixed && started, overview, fixed, started };
+  }, { viewport: { width: 480, height: 360 } });
   await run('first-run-name-validation-storage-options', async page => {
     const first = await page.evaluate(() => ({
       fields: document.querySelectorAll('.driver-char').length,
@@ -44,7 +69,7 @@ module.exports = async function assessScoreboard(browser, baseUrl, output) {
     await page.reload();
     await page.locator('#introBox.show').waitFor();
     await page.locator('#introBox').tap();
-    const returning = await page.locator('#startBtn').count() === 1 && await page.locator('#driverForm').count() === 0;
+    const returning = await page.locator('.menu-panel').count() === 1 && await page.locator('#driverForm').count() === 0;
     await page.locator('#optionsBtn').tap();
     await page.locator('#driverChar0').evaluate(e => {
       const clipboardData = new DataTransfer(); clipboardData.setData('text', '!b?2-d99');
@@ -64,7 +89,7 @@ module.exports = async function assessScoreboard(browser, baseUrl, output) {
   });
   await run('pause-options-freeze-race-and-keyboard-isolation', async page => {
     await name(page);
-    await page.locator('#startBtn').tap();
+    await tapStart(page);
     await page.waitForTimeout(400);
     const countdown = await page.evaluate(() => state === 'countdown' && raceElapsed === 0);
     await page.waitForFunction(() => state === 'playing');
@@ -91,7 +116,7 @@ module.exports = async function assessScoreboard(browser, baseUrl, output) {
   for (const level of [1, 2, 3, 4, 5, 6]) await run(`classification-all-drivers-level-${level}`, async page => {
     await name(page, 'ICE');
     await page.locator('#lvl' + level + 'Btn').tap();
-    await page.locator('#startBtn').tap();
+    await tapStart(page);
     await page.waitForFunction(() => state === 'playing');
     await page.evaluate(() => {
       // Coherent penultimate-lap times; crossing interpolation must add up.
@@ -132,8 +157,8 @@ module.exports = async function assessScoreboard(browser, baseUrl, output) {
     });
     await frame(page, 'results-level-' + level);
     await page.locator('#continueBtn').tap();
-    const menu = await page.evaluate(() => state === 'intro' && !!document.getElementById('startBtn') && !document.querySelector('.results-table') && document.getElementById('lvl' + currentLevel + 'Btn').classList.contains('selected'));
-    await page.locator('#startBtn').tap();
+    const menu = await page.evaluate(() => state === 'intro' && !!document.querySelector('.menu-panel') && !document.querySelector('.results-table') && document.getElementById('lvl' + currentLevel + 'Btn').classList.contains('selected'));
+    await tapStart(page);
     const reset = await page.evaluate(() => state === 'countdown' && raceElapsed === 0 && player.finishTime == null && opponents.every(o => o.finishTime == null) && lapTimes.every(t => t === 0));
     return { pass: actual.rows === 6 && actual.times.every(Number.isFinite) && actual.sorted && actual.stable && actual.exact && actual.own === 'ICE' && new Set(actual.names).size === 6 && actual.cups.join(',') === 'Gold trophy,Silver trophy,Bronze trophy' && Math.abs(actual.total - actual.sum) < .001 && actual.scoreOnly && !actual.overflow && menu && reset, ...actual, menu, reset };
   });
@@ -160,13 +185,13 @@ module.exports = async function assessScoreboard(browser, baseUrl, output) {
       touchScroll = await page.evaluate(() => document.getElementById('overlay').scrollTop > 50);
     }
     await page.locator('#continueBtn').tap(); // Must scroll into view on short screens.
-    const continued = await page.locator('#startBtn').count() === 1;
+    const continued = await page.locator('.menu-panel').count() === 1;
     return { pass: noOverflow && touchScroll && continued, noOverflow, touchScroll, continued };
   }, { viewport });
   for (const fallback of [false, true]) await run(`redline-victory-confetti-${fallback ? 'canvas' : 'webgl'}`, async page => {
     await name(page, 'ICE');
     await page.locator('#lvl11Btn').tap();
-    await page.locator('#startBtn').tap();
+    await tapStart(page);
     return page.evaluate(fallback => {
       requestAnimationFrame=()=>0;
       if(fallback){worldDepthRenderer?.hide();worldDepthRenderer=null;}
@@ -200,20 +225,20 @@ module.exports = async function assessScoreboard(browser, baseUrl, output) {
     }, fallback);
   });
   await run('finish-timer-exit-cannot-reopen-results', async page => {
-    await name(page); await page.locator('#startBtn').tap();
+    await name(page); await tapStart(page);
     await page.waitForFunction(() => state === 'playing');
     await page.evaluate(() => { player.lap = 3; player.z = TRACK_LENGTH - 1; player.speed = player.maxSpeed; });
     await page.waitForFunction(() => player.finished);
     await page.keyboard.press('Escape');
     await page.locator('#exitRaceBtn').tap();
     await page.waitForTimeout(1700);
-    const stable = await page.evaluate(() => state === 'intro' && !!document.getElementById('startBtn') && !document.querySelector('.result-panel'));
+    const stable = await page.evaluate(() => state === 'intro' && !!document.querySelector('.menu-panel') && !document.querySelector('.result-panel'));
     await page.evaluate(() => {
       startRace(); state = 'playing'; player.lap = 3; player.z = TRACK_LENGTH - 1; player.speed = player.maxSpeed;
       advanceRaceStep(1 / 120); clearTimeout(resultTimer); showResult(); exitRace();
     });
     await page.waitForTimeout(200);
-    const completionCanceled = await page.evaluate(() => state === 'intro' && !!document.getElementById('startBtn') && !document.querySelector('.result-panel'));
+    const completionCanceled = await page.evaluate(() => state === 'intro' && !!document.querySelector('.menu-panel') && !document.querySelector('.result-panel'));
     return { pass: stable && completionCanceled, stable, completionCanceled };
   });
   await run('same-step-finish-order-is-independent-of-array-order', async page => {
@@ -222,11 +247,11 @@ module.exports = async function assessScoreboard(browser, baseUrl, output) {
       startRace(); state = 'playing'; paused = true;
       raceElapsed = 100000; playerLapStart = 80000; lapTimes = [40000, 40000, 0];
       for (const s of segments) { s.curve = 0; s.pylon = s.barrier = s.lightning = null; }
-      player.lap = 3; player.z = TRACK_LENGTH - getPlayerContactDistance() - 15; player.x = 0;
+      player.lap = 3; player.z = TRACK_LENGTH - getPlayerContactDistance() - 15; player.x = .85;
       player.speed = player.maxSpeed; resetNormalPace(player);
       opponents.forEach((o, i) => {
         o.lap = 3; o.z = TRACK_LENGTH - (5 - i);
-        o.x = o.targetX = (i - 2) * (getCarCollisionRange(opponents[0], opponents[1]) + .01);
+        o.x = o.targetX = -.90 + i * (getCarCollisionRange(opponents[0], opponents[1]) + .02);
         o.speed = o.maxSpeed; resetNormalPace(o);
       });
       advanceRaceStep(1 / 120);
@@ -367,7 +392,7 @@ module.exports = async function assessScoreboard(browser, baseUrl, output) {
   await run('blocked-storage-still-allows-name-and-play', async page => {
     await page.evaluate(() => Storage.prototype.setItem = () => { throw new DOMException('Blocked', 'SecurityError'); });
     await name(page, 'R3D');
-    await page.locator('#startBtn').tap();
+    await tapStart(page);
     const playable = await page.evaluate(() => state === 'countdown' && driverTag === 'R3D' && new Set([player, ...opponents].map(c => c.driverTag)).size === 6);
     const sessionBoard = await page.evaluate(() => {
       player.finishTime = 12345;

@@ -42,7 +42,8 @@ module.exports=async function assessParadise(browser,baseUrl,output){
    record('jumbo-touchdown-visible-on-runway',planeContact&&planeContact.width>80&&planeContact.height===0&&Math.abs(planeContact.groundDelta)<.01,planeContact);
    clearTimeout(resultTimer);resultTimer=null;
    record('normal-driving-finishes-in-90-to-100-seconds',player.finished&&raceElapsed>=90000&&raceElapsed<=100000,{seconds:raceElapsed/1000,times,islands});
-   record('one-lap-finish-without-last-lap-banner',player.lap===2&&raceLapCount()===1&&player.finishTime>0&&!lastLap,{lap:player.lap,finish:player.finishTime,lastLap});
+   record('one-lap-finish-without-last-lap-banner',raceTimingPosition(player)>=raceFinishDistance()&&
+     raceLapCount()===1&&lastTimedLap===1&&player.finishTime>0&&!lastLap,{lap:lastTimedLap,finish:player.finishTime,lastLap});
    const crossing=planeSamples.find(p=>p.x>=0),landing=planeSamples.find(p=>p.landed);
    record('jumbo-crosses-then-lands-before-driver-passes',crossing&&landing&&crossing.segment<landing.segment&&landing.segment<PARADISE_PLANE_SEGMENT&&crossing.height>0&&landing.height===0&&landing.x>4.8,{crossing,landing});
    selectLevel(7);startRace();state='playing';
@@ -141,7 +142,7 @@ module.exports=async function assessParadise(browser,baseUrl,output){
    clearTimeout(resultTimer);resultTimer=null;updateHUD(0);
    record('six-racers-finish-single-lap-with-real-times',[player,...opponents].every(c=>c.finishTime>0&&c.lap>=2),{seconds:raceElapsed/1000,times:getRaceStandings().map(c=>({name:c.driverTag,time:c.finishTime}))});
    state='result';renderScoreboard();record('scoreboard-has-six-times-and-correct-level',document.querySelectorAll('.results-table tbody tr').length===6&&document.querySelector('.result-course').textContent==='PARADISE CIRCUIT',{});
-   document.getElementById('continueBtn').click();record('continue-returns-to-level-selection',state==='intro'&&!!document.getElementById('lvl7Btn')&&!!document.getElementById('startBtn'),{});
+   document.getElementById('continueBtn').click();record('continue-returns-to-level-selection',state==='intro'&&!!document.getElementById('lvl7Btn')&&!document.getElementById('startBtn'),{});
    for(const level of LEVELS){
     selectLevel(level.id);
     const expectedLaps=[5,7,8,9,13].includes(level.id)?1:[11,12].includes(level.id)?2:3;

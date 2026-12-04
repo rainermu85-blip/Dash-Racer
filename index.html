@@ -100,7 +100,6 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
   text-wrap:balance;overflow-wrap:anywhere;
 }
 .obtn.menu-start{width:100%;font-size:11px;padding:16px 12px;background:rgba(255,79,216,.12);border-color:#ff4fd8;color:#fff1fa;box-shadow:0 0 18px rgba(255,79,216,.25)}
-#quickStartTrack{display:block;margin-top:8px;font-size:8px;line-height:1.4;letter-spacing:.55px;color:#e8c8ed}
 .menu-hint{font:10px/1.5 system-ui,sans-serif;color:#bca9ce;text-align:center}
 #pauseOverlay{position:absolute;inset:0;z-index:16;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(0,0,0,.75)}
 #pauseOverlay.hide{display:none}
@@ -163,8 +162,14 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
 .result-driver{font-size:16px;letter-spacing:2px;text-shadow:1px 1px 0 #090411}
 .result-you{display:block;margin-top:5px;color:#81e7f2;font-size:6px;letter-spacing:1px}
 .result-time{text-align:right;color:#f3e5fa;font-size:12px;letter-spacing:0}
-.result-panel.course-menu{text-align:left;padding:0;overflow:hidden}
+#overlay:has(>.course-menu){overflow:hidden}
+.result-panel.course-menu{display:flex;flex-direction:column;flex:1;min-height:0;margin:0 auto;text-align:left;padding:0;overflow:hidden}
+.course-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .course-body{padding:18px}
+.course-actions{
+  flex:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:center;gap:8px;
+  padding:10px 12px max(10px,env(safe-area-inset-bottom));border-top:1px solid #6b3b73;background:#1a0b27;
+}
 .course-hero{display:block;width:100%;height:auto;border-bottom:2px solid var(--accent)}
 .course-menu .otitle{font-size:clamp(19px,5vw,27px);text-align:left;margin:7px 0 12px}
 .course-tag{font-size:9px;line-height:1.4;color:var(--accent);letter-spacing:.5px}
@@ -175,7 +180,7 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
 .record-tile:hover,.record-tile:focus-visible{border-color:var(--accent)}
 .record-tile span{font-size:clamp(7px,1.9vw,9px);line-height:1.5}
 .record-tile strong{font-size:clamp(9px,2.6vw,12px);color:var(--accent);white-space:nowrap}
-.course-menu .profile-back{display:block;margin:8px auto 0;min-height:40px}
+.course-actions .profile-back{min-height:44px;padding:8px 4px;line-height:1.5}
 .highscores{margin:16px 0 20px;border-top:1px solid #65406f}
 .highscores h2{color:#82edfb;font-size:15px;letter-spacing:2px;margin:16px 0 9px}
 .highscores ol{list-style:none;padding:0;margin:0}
@@ -10169,6 +10174,7 @@ function worldDepthQueue(camera,viewDistance) {
   function sprite(object,point=object.point) {
     const actor=projectWorldSprite(object,point,camera,viewDistance);
     if(actor)queue.push(actor);
+    return actor;
   }
   function mesh(batch) {
     const p=camera.view(batch.point), r=batch.radius;
@@ -10850,6 +10856,7 @@ function renderWorldCourse(course) {
     painter.sprite=(object,point=object.point)=>{
       const actor=projectWorldSprite(object,point,camera,course.viewDistance);
       if(actor)sprites.push(actor);
+      return actor;
     };
   } else {
     for(const batch of course.ground)painter.mesh(batch);
@@ -12421,8 +12428,8 @@ const BACKYARD_PADS = [
 const BACKYARD_PAD_LENGTH = 12;
 const BACKYARD_PAD_HALF = .365;
 const BACKYARD_CHEVRON_TIME = 1.35;
-const BACKYARD_CAT_CROSSING = 449;
-let backyardCatJumpAt = null;
+const BACKYARD_CAT_CROSSING = 1235;
+let backyardCatJumpAt = null, backyardCatDeparted = false;
 
 function buildBackyardRoute(){
   if(!backyardCourse){
@@ -12899,24 +12906,23 @@ function drawBackyardSky(camera){
   scenePoly([[0,left],[W,right],[W,H],[0,H]],'#69a14f');
 }
 
-function drawBackyardCatMotion(painter,camera){
-  const frame=backyardCourse.frames[BACKYARD_CAT_CROSSING];
-  const view=camera.view(frame.point);
-  if(view.z < -12||view.z > 70||Math.abs(view.x)>view.z*.7+14)return;
-
+function drawBackyardCatMotion(painter){
+  if(backyardCatDeparted)return;
   const age=worldReducedMotion.matches||backyardCatJumpAt===null?-1:(raceElapsed-backyardCatJumpAt)/1000;
+  const windup=clamp(age/.16,0,1);
   const jump=clamp((age-.16)/.78,0,1);
-  const escape=clamp((age-.94)/1.15,0,1);
-  const crouch=age>=0&&age<.16?Math.sin(age/.16*Math.PI):0;
-  const gait=escape>0&&escape<1?Math.sin(escape*8*Math.PI):0;
-  const across=-9+18*jump+8*escape;
-  const point=coasterOffset(frame,across);
-  point[1]=.08+26*jump*(1-jump);
-  painter.sprite({kind:'gardenCat',size:2.55,jump,crouch,gait},point);
+  const walking=Math.max(0,age-.94);
+  const frame=backyardCourse.frames[BACKYARD_CAT_CROSSING];
+  const point=coasterOffset(frame,-15+24*jump+8*walking);
+  point[1]=.08+28*jump*(1-jump);
+  const actor=painter.sprite({kind:'gardenCat',size:2.55,jump,sit:1-windup,
+    crouch:Math.sin(windup*Math.PI),gait:Math.sin(walking*6*Math.PI)},point);
+  // Retire the cat only when its own silhouette leaves the view after landing.
+  if(walking>0&&!actor)backyardCatDeparted=true;
 }
 
 function drawBackyardMotion(painter,time,camera){
-  drawBackyardCatMotion(painter,camera);
+  drawBackyardCatMotion(painter);
   for(const line of BACKYARD_LINES){
     const viewer=camera.view([line.x,32,(line.start+line.end)/2]);
     if(viewer.z<-57||viewer.z>220||Math.abs(viewer.x)>.65*viewer.z+72)continue;
@@ -13027,7 +13033,7 @@ function drawBackyardCar(cx,cy,scale,car,angle,time){
   ctx.restore();
 }
 
-function drawBackyardCat({x,y,scaleX,scaleY,size,jump,crouch,gait}){
+function drawBackyardCat({x,y,scaleX,scaleY,size,jump,sit,crouch,gait}){
   const flying=jump>0&&jump<1;
   const stretch=flying?Math.sin(jump*Math.PI):0;
   const fur='#34323d',shade='#27252f',cream='#fff0d6';
@@ -13039,18 +13045,19 @@ function drawBackyardCat({x,y,scaleX,scaleY,size,jump,crouch,gait}){
   ctx.lineCap='round';
   ctx.strokeStyle=shade;ctx.lineWidth=.11;
   ctx.beginPath();ctx.moveTo(-.45,-.39);
-  ctx.bezierCurveTo(-.78,-.29,-1.23,-.42,-1.19,-.75-stretch*.08);
+  ctx.bezierCurveTo(-.78,-.29+sit*.17,-1.23+sit*.27,-.42+sit*.23,-1.19+sit*.97,-.75-stretch*.08+sit*.61);
   ctx.stroke();
   for(const [hip,direction] of [[-.43,-1],[.40,1]]){
-    const stride=flying?direction*(.16+stretch*.18):gait*.16*direction;
+    const stride=flying?direction*(.16+stretch*.18):gait*.16*direction+sit*.10*direction;
     const pawY=flying?-.19:0;
     sceneLine([[hip+.10,-.44],[hip+stride*.7,-.20],[hip+stride+.1,pawY-.035]],shade,.12);
     sceneLine([[hip,-.40],[hip+stride*.55,-.19],[hip+stride,pawY-.025]],fur,.14);
     sceneLine([[hip+stride-.035,pawY-.023],[hip+stride+.058,pawY-.02]],cream,.086);
   }
   ctx.fillStyle=fur;ctx.beginPath();
-  ctx.ellipse(-.07,-.42,.59+stretch*.09,.24-crouch*.047,0,0,Math.PI*2);ctx.fill();
-  scenePoly([[.27,-.63],[.50,-.64],[.58,-.40],[.38,-.24]],cream);
+  ctx.ellipse(-.07-sit*.18,-.42,.59+stretch*.09-sit*.23,.24-crouch*.047+sit*.17,0,0,Math.PI*2);ctx.fill();
+  scenePoly([[.27-sit*.20,-.63-sit*.14],[.50-sit*.25,-.64-sit*.14],[.58-sit*.23,-.40],[.38-sit*.14,-.24]],cream);
+  ctx.translate(-sit*.24,-sit*.16);
   ctx.fillStyle=fur;ctx.beginPath();ctx.ellipse(.56,-.63,.24,.22,0,0,Math.PI*2);ctx.fill();
   scenePoly([[.38,-.73],[.39,-1.00],[.54,-.84],[.65,-.81],[.72,-.96],[.76,-.70]],fur);
   scenePoly([[.42,-.80],[.43,-.91],[.50,-.81]],'#b77f83');
@@ -20004,8 +20011,6 @@ function selectLevel(lvl) {
     button.classList.toggle('selected', active);
     button.setAttribute('aria-pressed', String(active));
   }
-  const quickStartTrack = document.getElementById('quickStartTrack');
-  if (quickStartTrack) quickStartTrack.textContent = level.name;
 }
 
 function renderLevelSelection() {
@@ -20115,12 +20120,10 @@ function buildMainMenu() {
   ov.innerHTML = `<main class="menu-panel" lang="en">
     <h1 class="otitle">TURBO DASH</h1>
     ${renderLevelSelection()}
-    <button class="obtn menu-start" id="startBtn" type="button">START RACE<span id="quickStartTrack"></span></button>
     <div class="menu-footer"><span>DRIVER<strong>${driverTag||'---'}</strong></span><button class="menu-options" id="optionsBtn" type="button">OPTIONS</button></div>
     <div class="menu-hint">AUTO ACCELERATE · ◀ ▶ STEER · ⚡ BOOST</div>
   </main>`;
   bindLevelSelection();
-  document.getElementById('startBtn').onclick = startRace;
   document.getElementById('optionsBtn').onclick=()=>showDriverName('options');
   selectLevel(currentLevel);
 }
@@ -20324,7 +20327,7 @@ function startRace() {
     raceScore={pickups:0,overflow:0,passes:0,leadMs:0,behind:opponents.map(car=>
         raceTimingPosition(car)-raceTimingPosition(player)>=COLLISION_Z_RANGE),result:null};
     resetPolishCar(player);opponents.forEach(resetPolishCar);
-    backyardCatJumpAt=null;
+    backyardCatJumpAt=null;backyardCatDeparted=false;
     if(currentLevel===LEVEL_RIVER)resetRiverRace();
     bgOffset = 0; lastTime = 0; state = 'countdown'; cntVal = 3; cntTimer = 0; paused = false;
     document.getElementById('pauseOverlay').classList.add('hide');
@@ -20481,19 +20484,24 @@ function showCourseMenu(focusType){
         return `<button class="record-tile" data-record="${type}"><span>${label}</span><strong>${best?recordValue(best,type):'—'}</strong></button>`;
     }).join('');
     ov.innerHTML=`<section lang="en" class="result-panel course-menu" style="--accent:${level.color}" aria-labelledby="courseTitle">
-      <div class="course-body"><div class="course-tag">${level.tag}</div><h1 class="otitle" id="courseTitle" tabindex="-1">${level.name}</h1>
-      <p class="course-copy">${level.description}</p><div class="record-tiles">${tiles}</div>
-      <div class="course-format" id="courseFormat">${format}</div>
-      <button class="obtn menu-start" id="startBtn" type="button" aria-describedby="courseFormat">START RACE</button>
-      <button class="profile-back" id="courseBackBtn" type="button">BACK TO TRACKS</button></div></section>`;
+      <div class="course-scroll" role="region" aria-label="Track details" tabindex="0">
+        <div class="course-body"><div class="course-tag">${level.tag}</div><h1 class="otitle" id="courseTitle" tabindex="-1">${level.name}</h1>
+        <p class="course-copy">${level.description}</p><div class="record-tiles">${tiles}</div>
+        <div class="course-format" id="courseFormat">${format}</div></div>
+      </div>
+      <footer class="course-actions">
+        <button class="profile-back" id="courseBackBtn" type="button">BACK TO TRACKS</button>
+        <button class="obtn menu-start" id="startBtn" type="button" aria-describedby="courseFormat">START RACE</button>
+      </footer>
+    </section>`;
     const picture=document.getElementById('coursePictures').content.querySelector(`[data-course="${currentLevel}"]`).cloneNode();
     picture.className='course-hero';
-    ov.firstElementChild.prepend(picture);
+    ov.querySelector('.course-scroll').prepend(picture);
     for(const button of ov.querySelectorAll('[data-record]'))button.onclick=()=>showCourseScores(button.dataset.record);
     document.getElementById('startBtn').onclick=startRace;
     document.getElementById('courseBackBtn').onclick=()=>{showMainMenu();document.getElementById('lvl'+currentLevel+'Btn').focus();};
-    (focusType?ov.querySelector(`[data-record="${focusType}"]`):document.getElementById('courseTitle')).focus({preventScroll:true});
     ov.scrollTop=0;
+    (focusType?ov.querySelector(`[data-record="${focusType}"]`):document.getElementById('courseTitle')).focus({preventScroll:!focusType});
 }
 function showCourseScores(type){
     const ov=document.getElementById('overlay'),level=LEVELS.find(item=>item.id===currentLevel);
@@ -20806,7 +20814,7 @@ function advanceRaceStep(dt){
     raceElapsed+=dt*1000;const ts=raceElapsed;
     // Give the cat time to land even when the car approaches on turbo.
     if(currentLevel===LEVEL_BACKYARD&&backyardCatJumpAt===null&&!player.finished&&
-       player.z>=(BACKYARD_CAT_CROSSING-42)*SEGMENT_LENGTH&&player.z<BACKYARD_CAT_CROSSING*SEGMENT_LENGTH){
+       player.z>=(BACKYARD_CAT_CROSSING-54)*SEGMENT_LENGTH&&player.z<BACKYARD_CAT_CROSSING*SEGMENT_LENGTH){
       backyardCatJumpAt=stepStart;
     }
     prepareNormalPace(player);opponents.forEach(prepareNormalPace);
