@@ -10220,6 +10220,11 @@ function projectWorldSprite(object, point, camera, viewDistance) {
     if (font<4.8) return null;
     halfWidth = font*actor.label.length*.52+4;
     above = below = font+2;
+  } else if (actor.kind==='gardenCat') {
+    // Pack the silhouette tightly into the existing actor atlas.
+    halfWidth = actor.size*actor.scaleX*1.44+2;
+    above = actor.size*actor.scaleY*1.28+2;
+    below = actor.size*actor.scaleY*.34+2;
   } else {
     const size = actor.size*scale;
     halfWidth = size*1.4+2;
@@ -12416,6 +12421,8 @@ const BACKYARD_PADS = [
 const BACKYARD_PAD_LENGTH = 12;
 const BACKYARD_PAD_HALF = .365;
 const BACKYARD_CHEVRON_TIME = 1.35;
+const BACKYARD_CAT_CROSSING = 449;
+let backyardCatJumpAt = null;
 
 function buildBackyardRoute(){
   if(!backyardCourse){
@@ -12563,15 +12570,25 @@ function buildBackyardGarden(course){
       const spread=coastSceneryNoise(seed),distance=7.3+spread*6.15;
       const [x,,zz]=coasterOffset(frame,side*distance);
       if(Math.abs(x)>210||zz>257)continue;
-      course.props.push({kind:'grass',point:[x,.12,zz],size:.92+coastSceneryNoise(seed+2)*1.6,seed,flowers:i%11===0});
+      addBackyardGrass(course,[x,.12,zz],.92+coastSceneryNoise(seed+2)*1.6,seed,i%11===0);
     }
   }
   for(const [x,z,r] of [[-197,144,9],[-197,218,10],[-168,226,8],[-16,247,9],[188,235,8],[205,87,7],
-     [-97,-32,10],[-59,-35,7],[39,-39,6],[170,-39,8],[26,41,5],[-153,120,6]]){
+     [-97,-32,10],[-59,-35,7],[39,-39,6],[170,-39,8],[26,41,5],[-147,119,6]]){
     const mesh=coasterMesh(course,[x,4,z],r+11);
     backyardFoliage(mesh,x,r*.58,z,r,r*.72,r*.92,x,0);
     backyardFoliage(mesh,x-r*.49,r*.37,z+r*.50,r*.72,r*.58,r*.61,z,0);
   }
+}
+
+function addBackyardGrass(course,point,size,seed,flowers){
+  const [x,y,z]=point;
+  const clearance=course.halfWidth+size*.8+1.35;
+  const tip=y+size*1.1+.65;
+  // Check other passes of the folded track too, including the low banked edge.
+  const overlaps=course.frames.some(({point:[px,py,pz],right})=>
+    py-course.halfWidth*Math.abs(right[1])<tip&&(px-x)**2+(pz-z)**2<clearance**2);
+  if(!overlaps)course.props.push({kind:'grass',point,size,seed,flowers});
 }
 
 function buildBackyardFence(course){
@@ -12850,7 +12867,7 @@ function buildBackyardLawnProps(course){
       pot.beams.push([rim(i,h,h*.78),rim(i+1,h,h*.78),.59,'#e1a779']);
     }
     backyardFoliage(pot,x,h+1.0,z,h*.83,h*.77,h*.83,z,1);
-    course.props.push({kind:'grass',point:[x,h+2,z],size:h*.75,seed:z+59,flowers:true});
+    addBackyardGrass(course,[x,h+2,z],h*.75,z+59,true);
   }
 }
 
@@ -12882,7 +12899,24 @@ function drawBackyardSky(camera){
   scenePoly([[0,left],[W,right],[W,H],[0,H]],'#69a14f');
 }
 
+function drawBackyardCatMotion(painter,camera){
+  const frame=backyardCourse.frames[BACKYARD_CAT_CROSSING];
+  const view=camera.view(frame.point);
+  if(view.z < -12||view.z > 70||Math.abs(view.x)>view.z*.7+14)return;
+
+  const age=worldReducedMotion.matches||backyardCatJumpAt===null?-1:(raceElapsed-backyardCatJumpAt)/1000;
+  const jump=clamp((age-.16)/.78,0,1);
+  const escape=clamp((age-.94)/1.15,0,1);
+  const crouch=age>=0&&age<.16?Math.sin(age/.16*Math.PI):0;
+  const gait=escape>0&&escape<1?Math.sin(escape*8*Math.PI):0;
+  const across=-9+18*jump+8*escape;
+  const point=coasterOffset(frame,across);
+  point[1]=.08+26*jump*(1-jump);
+  painter.sprite({kind:'gardenCat',size:2.55,jump,crouch,gait},point);
+}
+
 function drawBackyardMotion(painter,time,camera){
+  drawBackyardCatMotion(painter,camera);
   for(const line of BACKYARD_LINES){
     const viewer=camera.view([line.x,32,(line.start+line.end)/2]);
     if(viewer.z<-57||viewer.z>220||Math.abs(viewer.x)>.65*viewer.z+72)continue;
@@ -12993,8 +13027,45 @@ function drawBackyardCar(cx,cy,scale,car,angle,time){
   ctx.restore();
 }
 
+function drawBackyardCat({x,y,scaleX,scaleY,size,jump,crouch,gait}){
+  const flying=jump>0&&jump<1;
+  const stretch=flying?Math.sin(jump*Math.PI):0;
+  const fur='#34323d',shade='#27252f',cream='#fff0d6';
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.scale(scaleX*size,scaleY*size);
+  if(flying)ctx.rotate((jump-.5)*.62);
+  ctx.translate(0,crouch*.10);
+  ctx.lineCap='round';
+  ctx.strokeStyle=shade;ctx.lineWidth=.11;
+  ctx.beginPath();ctx.moveTo(-.45,-.39);
+  ctx.bezierCurveTo(-.78,-.29,-1.23,-.42,-1.19,-.75-stretch*.08);
+  ctx.stroke();
+  for(const [hip,direction] of [[-.43,-1],[.40,1]]){
+    const stride=flying?direction*(.16+stretch*.18):gait*.16*direction;
+    const pawY=flying?-.19:0;
+    sceneLine([[hip+.10,-.44],[hip+stride*.7,-.20],[hip+stride+.1,pawY-.035]],shade,.12);
+    sceneLine([[hip,-.40],[hip+stride*.55,-.19],[hip+stride,pawY-.025]],fur,.14);
+    sceneLine([[hip+stride-.035,pawY-.023],[hip+stride+.058,pawY-.02]],cream,.086);
+  }
+  ctx.fillStyle=fur;ctx.beginPath();
+  ctx.ellipse(-.07,-.42,.59+stretch*.09,.24-crouch*.047,0,0,Math.PI*2);ctx.fill();
+  scenePoly([[.27,-.63],[.50,-.64],[.58,-.40],[.38,-.24]],cream);
+  ctx.fillStyle=fur;ctx.beginPath();ctx.ellipse(.56,-.63,.24,.22,0,0,Math.PI*2);ctx.fill();
+  scenePoly([[.38,-.73],[.39,-1.00],[.54,-.84],[.65,-.81],[.72,-.96],[.76,-.70]],fur);
+  scenePoly([[.42,-.80],[.43,-.91],[.50,-.81]],'#b77f83');
+  scenePoly([[.61,-.65],[.81,-.58],[.72,-.47],[.53,-.51]],cream);
+  ctx.fillStyle='#bad99a';ctx.fillRect(.614,-.718,.077,.050);
+  ctx.fillStyle='#b98186';ctx.fillRect(.771,-.582,.050,.042);
+  ctx.restore();
+}
+
 function drawBackyardActor(actor,time){
   const {kind,x,y,scaleX,scaleY,size}=actor;
+  if(kind==='gardenCat'){
+    drawBackyardCat(actor);
+    return true;
+  }
   if(kind==='waterDrop'){
     const r=clamp(size*scaleX,.25,1.6);
     ctx.fillStyle='#cfedeb';ctx.fillRect(x-r*.5,y-r,r*1.7,r*2.5);
@@ -20253,6 +20324,7 @@ function startRace() {
     raceScore={pickups:0,overflow:0,passes:0,leadMs:0,behind:opponents.map(car=>
         raceTimingPosition(car)-raceTimingPosition(player)>=COLLISION_Z_RANGE),result:null};
     resetPolishCar(player);opponents.forEach(resetPolishCar);
+    backyardCatJumpAt=null;
     if(currentLevel===LEVEL_RIVER)resetRiverRace();
     bgOffset = 0; lastTime = 0; state = 'countdown'; cntVal = 3; cntTimer = 0; paused = false;
     document.getElementById('pauseOverlay').classList.add('hide');
@@ -20732,6 +20804,11 @@ function checkOpponentCollision(previousPlayer, previousOpponents, dt) {
 function advanceRaceStep(dt){
     const stepStart=raceElapsed,previousPlayerRaceZ=raceTimingPosition(player);
     raceElapsed+=dt*1000;const ts=raceElapsed;
+    // Give the cat time to land even when the car approaches on turbo.
+    if(currentLevel===LEVEL_BACKYARD&&backyardCatJumpAt===null&&!player.finished&&
+       player.z>=(BACKYARD_CAT_CROSSING-42)*SEGMENT_LENGTH&&player.z<BACKYARD_CAT_CROSSING*SEGMENT_LENGTH){
+      backyardCatJumpAt=stepStart;
+    }
     prepareNormalPace(player);opponents.forEach(prepareNormalPace);
     const previousPlayer = { x: player.x, collisionX:getPlayerCollisionX(), z: getRaceDistance(player) + getPlayerContactDistance() };
     const previousOpponents = opponents.map(opp => ({ x: opp.x, z: getRaceDistance(opp) }));
