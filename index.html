@@ -13501,7 +13501,7 @@ function buildAndes(course){
     const foot=([x,,z])=>[x+4.4,.04,z+(z<167?-3:3)];
     const shoulder=([x,y,z])=>[x+1.15,y*.57,z];
     const rock=['#78857a','#64786b','#728276','#667a70'];
-    falls.faces.push([[foot(a),foot(b),shoulder(b),shoulder(a)],rock[(i+2)%4],
+    falls.faces.push([[foot(a),foot(b),shoulder(b),shoulder(a)],rock[(i+2)%4]],
       [[shoulder(a),shoulder(b),b,a],rock[i%4]],
       [[a,b,[b[0]-8,b[1]-2,b[2]],[a[0]-8,a[1]-2,a[2]]],'#7e9076']);
   }
