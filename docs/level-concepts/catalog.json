@@ -61,6 +61,22 @@
       "levelId": 9,
       "targetSecondsWithTurbo": 130,
       "segments": 3830
+    },
+    {
+      "key": "egypt",
+      "workingTitle": "Egypt",
+      "inspiration": "Eine Arcade-Runde im alten Ägypten",
+      "layout": "circuit",
+      "document": "egypt.md",
+      "scenes": [
+        "Tal der Könige",
+        "Kleopatras Palast",
+        "Sphinx",
+        "Auffahrt an der Pyramide und Einfahrt durch die Fensteröffnung",
+        "Hieroglyphen und Tutanchamuns Sarkophag",
+        "Rückkehr ins Tal"
+      ],
+      "status": "concept"
     }
   ]
 }
