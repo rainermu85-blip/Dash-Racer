@@ -6037,6 +6037,9 @@ function updateCurveCamera(dt){
   let target;
   if(currentLevel===LEVEL_RIVER){
     target=getRiverCameraLook(lookAhead);
+  }else if(currentLevel===LEVEL_VENICE){
+    const course=activeWorldCourse();
+    target=worldTangentLook(sampleWorldCourse(course,player.z),sampleWorldCourse(course,player.z+lookAhead*SEGMENT_LENGTH));
   }else{
     let center=0,heading=0;
     for(let i=0;i<Math.ceil(lookAhead);i++){
@@ -9249,6 +9252,13 @@ const COASTER_RAIL_INSET = .24;
 const WORLD_NEAR = 1.45;
 const COASTER_VIEW = 188;
 const COASTER_PACE=1.4224;
+const VENICE_PACE=1.30;
+
+function racePaceMultiplier(level){
+  if(level===LEVEL_COASTER)return COASTER_PACE;
+  if(level===LEVEL_VENICE)return VENICE_PACE;
+  return 1;
+}
 const COASTER_DROP_START=775,COASTER_DROP_END=970;
 const COASTER_BOOSTS = new Map([[91,-.46],[311,.44],[685,-.45],[903,.31],[1128,-.43],
   [1354,.41],[1588,-.42],[1916,.44]]);
@@ -9977,6 +9987,14 @@ function drawGhostTrainMotion(course,painter,time){
 }
 
 function getWorldRaceCamera(course) {
+  if(course.wonder===LEVEL_VENICE){
+    const car=sampleWorldCourse(course,player.z);
+    const [rightX,,rightZ]=car.right;
+    const length=Math.hypot(rightX,rightZ);
+    car.right=[rightX/length,0,rightZ/length];
+    const ground=coasterOffset(car,player.x*course.halfWidth,.11);
+    return getRoadAlignedCamera(car,ground,[-car.right[2],0,car.right[0]],WORLD_CAR_WIDTH);
+  }
   const metre = SEGMENT_LENGTH / course.metresPerSegment;
   const car = sampleWorldCourse(course,player.z);
   // Widen the view on turbo and move the chase camera in with the lens.
@@ -9989,7 +10007,7 @@ function getWorldRaceCamera(course) {
   const yaw=Math.atan2(dx,dz);
   const pitch=clamp(Math.atan2(dy,Math.hypot(dx,dz))-course.cameraDip,-.88,.42);
   const roll=car.bank*(worldReducedMotion.matches?.14:.34);
-  const lens={focalX:W*(course.wonder===LEVEL_VENICE?.86:1.04)*zoom,focalY:H*.57*zoom,centerX:W*.5,centerY:H*.65};
+  const lens={focalX:W*1.04*zoom,focalY:H*.57*zoom,centerX:W*.5,centerY:H*.65};
   const camera=makeWorldCamera(car,eye,yaw,pitch,roll,lens);
   const lane=player.x*course.halfWidth;
   const point=coasterOffset(car,lane,.11+(course.surfaceHeight?.(player.z/SEGMENT_LENGTH,lane)??0));
@@ -9998,8 +10016,7 @@ function getWorldRaceCamera(course) {
   const targetX=W*(.5+player.x*.18),targetY=getPlayerRenderPose().y;
   const halfWidth=Math.min(WORLD_CAR_WIDTH*lens.focalX/view.z,164*CAR_RENDER_WIDTH_SCALE*1.75)*.5;
   const sideMargin=halfWidth+W*.025;
-  const aimX=course.wonder===LEVEL_VENICE ? targetX : carX+clamp((targetX-carX)*.65,-W*.11,W*.11);
-  const framedX=clamp(aimX,sideMargin,W-sideMargin);
+  const framedX=clamp(carX+clamp((targetX-carX)*.65,-W*.11,W*.11),sideMargin,W-sideMargin);
   const framedY=Math.min(carY+clamp((targetY-carY)*.70,-H*.08,H*.08),H-32);
   lens.centerX+=framedX-carX;
   lens.centerY+=framedY-carY;
@@ -10008,33 +10025,42 @@ function getWorldRaceCamera(course) {
 
 function getRiverCameraLook(lookAhead){
   const index=player.z/SEGMENT_LENGTH;
-  const car=riverFrame(riverCourse,index),ahead=riverFrame(riverCourse,index+lookAhead);
+  return worldTangentLook(riverFrame(riverCourse,index),riverFrame(riverCourse,index+lookAhead));
+}
+
+function worldTangentLook(car,ahead){
+  const [rightX,,rightZ]=car.right;
   const dx=ahead.point[0]-car.point[0],dz=ahead.point[2]-car.point[2];
-  const lateral=dx*car.right[0]+dz*car.right[2];
-  const forward=dx*car.forward[0]+dz*car.forward[2];
+  const lateral=dx*rightX+dz*rightZ;
+  const forward=dx*(car.forward?.[0]??-rightZ)+dz*(car.forward?.[2]??rightX);
   // The 3D camera already follows the local heading. Only lead the upcoming bend slightly.
   return clamp(.65*lateral/forward,-.12,.12);
 }
 
 function getRiverRaceCamera(course){
-  const index=player.z/SEGMENT_LENGTH,car=riverFrame(course,index),pose=getPlayerRenderPose();
+  const index=player.z/SEGMENT_LENGTH,car=riverFrame(course,index);
   const lane=player.x*course.halfWidth;
   const ground=coasterOffset(car,lane,riverCarHeight(index,lane,course.carWidth));
+  const bankLift=ground[1]-car.point[1]-.11;
+  const bankLag=.46*Math.tanh((course.cameraBankLift-bankLift)/.72);
+  return getRoadAlignedCamera(car,ground,car.forward,course.carWidth,bankLag);
+}
+
+function getRoadAlignedCamera(car,ground,forward,carWidth,bankLag=0){
+  const pose=getPlayerRenderPose();
   const zoom=(CAMERA_DEPTH+player.fovOffset)/CAMERA_DEPTH;
   const width=getCarGeometry(pose.x,pose.y,pose.scale,true).bw;
   const lens={
-    focalX:Math.max(W*.87*zoom,(WORLD_NEAR+.3)*width/course.carWidth),focalY:H*.53*zoom,
+    focalX:Math.max(W*.87*zoom,(WORLD_NEAR+.3)*width/carWidth),focalY:H*.53*zoom,
     centerX:W*.5-curveCamera.look*W,centerY:Math.trunc(H*.5)+player.pitch*1.5
   };
   // Use the common horizontal framing and car size. Ease the height change
   // on the banks while keeping the tyres attached to the actual road surface.
-  const gap=course.carWidth*lens.focalX/width;
+  const gap=carWidth*lens.focalX/width;
   const slide=(pose.x-lens.centerX)*gap/lens.focalX;
-  const bankLift=ground[1]-car.point[1]-.11;
-  const bankLag=.46*Math.tanh((course.cameraBankLift-bankLift)/.72);
   const rise=(pose.y-lens.centerY)*gap/lens.focalY+bankLag;
-  const eye=ground.map((v,axis)=>v-car.forward[axis]*gap-car.right[axis]*slide+(axis===1?rise:0));
-  const yaw=Math.atan2(car.forward[0],car.forward[2]);
+  const eye=ground.map((v,axis)=>v-forward[axis]*gap-car.right[axis]*slide+(axis===1?rise:0));
+  const yaw=Math.atan2(forward[0],forward[2]);
   return makeWorldCamera(car,eye,yaw,0,0,lens);
 }
 
@@ -10811,8 +10837,9 @@ function drawCoasterActor(actor,time) {
     const pivot=sc*(isPlayer?92:76)*.45;
     const river=currentLevel===LEVEL_RIVER;
     const bank=river ? .43*Math.tanh(lean/.54) : lean;
-    const angle=clamp(bank+(river&&isPlayer?getPlayerRenderPose().lean:(car.steerLean||0)*.055),-.82,.82);
-    const pivotAngle=river?bank:angle;
+    const commonSteering=isPlayer&&(river||currentLevel===LEVEL_VENICE);
+    const angle=clamp(bank+(commonSteering?getPlayerRenderPose().lean:(car.steerLean||0)*.055),-.82,.82);
+    const pivotAngle=river||commonSteering?bank:angle;
     const cx=x+pivot*Math.sin(pivotAngle),cy=y+pivot*(1-Math.cos(pivotAngle));
     if(isPlayer)playerLastScreenX=cx;
     if(currentLevel===LEVEL_BACKYARD)drawBackyardCar(cx,cy,sc,car,angle,time);
@@ -13256,7 +13283,7 @@ function buildWonderWorldCourse(level){
   const venice=level===LEVEL_VENICE;
   const course=makeWorldCourse(venice?VENICE_STATIONS:ANDES_STATIONS,{
     length:venice?VENICE_LENGTH:ANDES_LENGTH,halfWidth:venice?4.8:4.65,railInset:.25,
-    viewDistance:venice?225:260,maxBank:venice?0:.37,cameraGap:venice?5.7:5.2,cameraHeight:venice?3.05:3.3,cameraDip:venice?.11:.16,
+    viewDistance:venice?225:260,maxBank:venice?0:.37,cameraGap:5.2,cameraHeight:3.3,cameraDip:.16,
     boosts:new Map(venice?[[84,-.42],[314,.42],[579,-.42],[803,.42],[1040,-.39]]:
       [[96,.42],[302,-.39],[521,.41],[734,-.43],[943,.42],[1157,-.39]])
   });
@@ -14262,7 +14289,7 @@ const VENICE_SHOW=[
   {at:.797,lead:47,offset:5,height:19,colors:['#ee936e','#ffe19d']},
   {at:.867,aimAhead:.031,lead:60,offset:0,height:20,colors:['#ffce87','#ed728f']},
   {at:.918,lead:58,offset:-7,height:21,colors:['#faa197','#fde2ae']},
-  {at:.950,lead:72,offset:-4,height:24,colors:['#ffda88','#fff0b8']}
+  {at:.939,lead:76,offset:-4,height:24,colors:['#ffda88','#fff0b8']}
 ];
 function cueVeniceFireworks(course){
   if(player.lap!==raceLapCount()||player.finished)return;
@@ -21617,7 +21644,7 @@ function updateHUD(ts) {
   if (dom.lap !== lapStr) { lapEl.textContent = lapStr; dom.lap = lapStr; }
   
   // Calibrate the dial to the course's base pace while keeping turbo and grade visible.
-  const speedScale=currentLevel===LEVEL_COASTER?player.maxSpeed:RACE_BASE_SPEED;
+  const speedScale=RACE_BASE_SPEED*racePaceMultiplier(currentLevel);
   const spdStr=String(Math.trunc(player.speed/speedScale*335));
   if (dom.spd !== spdStr) { spdEl.textContent = spdStr; dom.spd = spdStr; }
   
@@ -21998,7 +22025,7 @@ function startRace() {
     curveCamera.look=0;
     lastLapElapsed=null;
     clearTimeout(resultTimer); resultTimer = null;
-    const pace=currentLevel===LEVEL_COASTER?COASTER_PACE:1;
+    const pace=racePaceMultiplier(currentLevel);
     player.maxSpeed=RACE_BASE_SPEED*pace;
     player.accel=RACE_BASE_ACCEL*pace;
     initBackground(); buildSegments(); initOpponents();

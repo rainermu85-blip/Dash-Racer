@@ -37,7 +37,7 @@ module.exports = async function assessVeniceCarnival(browser, baseUrl) {
         state = 'playing';
         const bolts = segments.filter(segment => segment.lightning);
         const cues = [], visibleSeconds = VENICE_SHOW.map(() => 0);
-        let maxRoll = 0, carOffsetError = 0, boosted = false, boatStreak = 0, bestStreak = 0, steps = 0;
+        let cameraError = 0, wallFrames = 0, boosted = false, boatStreak = 0, bestStreak = 0, steps = 0;
         while ((!player.finished || opponents.some(car => car.finishTime == null)) && raceElapsed < 220000) {
           const index = player.z / SEGMENT_LENGTH;
           const pickup = bolts.find(segment => segment.lightning.active && segment.index >= index - 2 && segment.index < index + 16);
@@ -48,15 +48,20 @@ module.exports = async function assessVeniceCarnival(browser, baseUrl) {
           const lap = player.lap, progress = player.z / TRACK_LENGTH;
           advanceRaceStep(dt);
           boosted ||= player.isBoosting;
+          wallFrames += Boolean(player.wallContactSide);
           for (let i = cues.length; i < course.salvos.length && course.salvos[i] !== null; i++) {
             cues.push({ lap, progress, time: course.salvos[i] });
           }
           if (++steps % 8) continue;
           const camera = getWorldRaceCamera(course);
-          maxRoll = Math.max(maxRoll, Math.abs(camera.horizon(0) - camera.horizon(W)));
+          const pose = getPlayerRenderPose();
           const car = coasterOffset(camera.car, player.x * course.halfWidth, .11);
-          const carX = camera.screen(camera.view(car))[0];
-          carOffsetError = Math.max(carOffsetError, Math.abs(carX / W - (.5 + player.x * .18)));
+          const view = camera.view(car), [x, y] = camera.screen(view);
+          const width = WORLD_CAR_WIDTH * camera.focalX / view.z;
+          cameraError = Math.max(cameraError, Math.abs(x - pose.x), Math.abs(y - pose.y),
+            Math.abs(width - getCarGeometry(pose.x, pose.y, pose.scale, true).bw),
+            Math.abs(camera.horizon(0) - (Math.trunc(H * .5) + player.pitch * 1.5)),
+            Math.abs(camera.horizon(W) - camera.horizon(0)));
           if (lap === 1 && index < 325) {
             const pose = veniceBoatPose(VENICE_GONDOLAS[0], 4 + raceElapsed / 1000);
             const view = camera.view([pose.x, 1.8, pose.z]), [x, y] = camera.screen(view);
@@ -76,7 +81,8 @@ module.exports = async function assessVeniceCarnival(browser, baseUrl) {
         const laps = lapTimes.slice(0, 2), times = [player, ...opponents].map(car => car.finishTime);
         record('two-laps-and-full-field', laps.length === 2 && laps.every(t => t > 0) && times.length === 6 && times.every(t => t > 0), { laps, times });
         if (!fallback) record('turbo-drive', boosted, boosted);
-        record('camera-tracks-the-lane', maxRoll < .01 && carOffsetError < .025, { maxRoll, carOffsetError });
+        record('camera-matches-common-race-framing', cameraError < .04, { maxPixelError: cameraError });
+        record('faster-circuit-without-wall-contact', player.finishTime < 78000 && wallFrames === 0, { seconds: player.finishTime / 1000, wallFrames });
         record('gondola-readable-on-approach', bestStreak > 1.6, { seconds: bestStreak });
         record('six-cues-only-in-last-third-of-lap-two', cues.length === 6 && cues.every((cue, i) =>
           cue.lap === 2 && cue.progress >= Math.max(2 / 3, VENICE_SHOW[i].at) && cue.progress < VENICE_SHOW[i].at + .002 &&
