@@ -22743,7 +22743,7 @@ function renderScoreboard(){
       <button class="obtn menu-start" type="button" id="continueBtn">CONTINUE</button>
     </section>`;
     ov.classList.remove('hide');ov.scrollTop=0;
-    if(state==='result')startResultsMusic();
+    if(state==='result')queueResultsMusic();
     document.getElementById('continueBtn').onclick=()=>{
         raceRunId++;clearTimeout(resultTimer);resultTimer=null;clearTimeout(fieldCompletionTimer);fieldCompletionTimer=null;
         state='intro';showMainMenu();updateControlUI();document.getElementById(`lvl${currentLevel}Btn`).focus();
@@ -23386,10 +23386,12 @@ function loop(ts) {
 const MENU_MUSIC_GAIN=.45;
 const MENU_MUSIC_DETAIL_GAIN=.18;
 const MENU_MUSIC_FADE=.24;
+const RESULTS_MUSIC_DELAY_MS=1300;
 const menuMusic=document.getElementById('menuMusic');
 const resultsMusicUrl=document.getElementById('resultsMusic').content.querySelector('audio').getAttribute('src');
 let menuMusicContext=null,menuMusicGain=null,menuMusicInitialized=false;
 let menuMusicActive=true,menuMusicPauseTimer=null;
+let resultsMusicTimer=null,menuMusicTargetGain=MENU_MUSIC_GAIN;
 
 function startMenuMusic(){
   if(!menuMusicActive||menuMusic.ended)return;
@@ -23411,6 +23413,7 @@ function startMenuMusic(){
 }
 
 function fadeMenuMusic(volume){
+  menuMusicTargetGain=volume;
   if(!menuMusicActive||!menuMusicInitialized)return;
   if(!menuMusicGain){
     menuMusic.volume=volume;
@@ -23431,6 +23434,8 @@ function prepareResultsMusic(){
 }
 
 function stopMenuMusic(){
+  clearTimeout(resultsMusicTimer);
+  resultsMusicTimer=null;
   if(!menuMusicActive)return;
   fadeMenuMusic(0);
   menuMusicActive=false;
@@ -23441,14 +23446,21 @@ function stopMenuMusic(){
   },MENU_MUSIC_FADE*1000);
 }
 
+function queueResultsMusic(){
+  if(menuMusicActive||resultsMusicTimer!==null)return;
+  menuMusicTargetGain=MENU_MUSIC_GAIN;
+  resultsMusicTimer=setTimeout(startResultsMusic,RESULTS_MUSIC_DELAY_MS);
+}
+
 function startResultsMusic(){
+  resultsMusicTimer=null;
   if(menuMusicActive)return;
   clearTimeout(menuMusicPauseTimer);
   menuMusicPauseTimer=null;
   menuMusic.pause();
   prepareResultsMusic();
   menuMusicActive=true;
-  fadeMenuMusic(MENU_MUSIC_GAIN);
+  fadeMenuMusic(menuMusicTargetGain);
   startMenuMusic();
 }
 
