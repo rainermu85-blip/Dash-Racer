@@ -268,6 +268,7 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
   </div>
 </div>
 <audio id="menuMusic" src="./assets/audio/menu-theme.mp3" preload="none"></audio>
+<template id="resultsMusic"><audio src="./assets/audio/results-theme.mp3"></audio></template>
 <template id="coursePictures">
   <img data-course="1" src="./assets/courses/neon-city.webp" alt="Blue suspension cables frame the night skyline." width="760" height="430">
   <img data-course="2" src="./assets/courses/ocean-drive.webp" alt="Sailboats and a beach hut beside the coastal road." width="760" height="430">
@@ -22742,6 +22743,7 @@ function renderScoreboard(){
       <button class="obtn menu-start" type="button" id="continueBtn">CONTINUE</button>
     </section>`;
     ov.classList.remove('hide');ov.scrollTop=0;
+    if(state==='result')startResultsMusic();
     document.getElementById('continueBtn').onclick=()=>{
         raceRunId++;clearTimeout(resultTimer);resultTimer=null;clearTimeout(fieldCompletionTimer);fieldCompletionTimer=null;
         state='intro';showMainMenu();updateControlUI();document.getElementById(`lvl${currentLevel}Btn`).focus();
@@ -23385,15 +23387,18 @@ const MENU_MUSIC_GAIN=.45;
 const MENU_MUSIC_DETAIL_GAIN=.18;
 const MENU_MUSIC_FADE=.24;
 const menuMusic=document.getElementById('menuMusic');
-let menuMusicContext=null,menuMusicGain=null,menuMusicStarted=false,menuMusicStopped=false;
+const resultsMusicUrl=document.getElementById('resultsMusic').content.querySelector('audio').getAttribute('src');
+let menuMusicContext=null,menuMusicGain=null,menuMusicInitialized=false;
+let menuMusicActive=true,menuMusicPauseTimer=null;
 
 function startMenuMusic(){
-  if(menuMusicStopped||menuMusic.ended)return;
-  if(!menuMusicStarted){
-    menuMusicStarted=true;
+  if(!menuMusicActive||menuMusic.ended)return;
+  if(!menuMusicInitialized){
+    menuMusicInitialized=true;
     const AudioContextClass=window.AudioContext||window.webkitAudioContext;
     if(AudioContextClass){
-      // Use Web Audio gain so the fades work on iOS, too.
+      // Keep the same media element and audio graph across songs so mobile
+      // browsers can reuse the playback permission granted on the title screen.
       menuMusicContext=new AudioContextClass();
       menuMusicGain=menuMusicContext.createGain();
       menuMusicGain.gain.value=MENU_MUSIC_GAIN;
@@ -23401,14 +23406,12 @@ function startMenuMusic(){
       menuMusicGain.connect(menuMusicContext.destination);
     }else menuMusic.volume=MENU_MUSIC_GAIN;
   }
-  // An autoplay rejection must leave both playback and the audio clock
-  // eligible for a retry during the first tap on the title screen.
   if(menuMusicContext?.state==='suspended')menuMusicContext.resume().catch(()=>{});
   if(menuMusic.paused)menuMusic.play().catch(()=>{});
 }
 
 function fadeMenuMusic(volume){
-  if(!menuMusicStarted||menuMusicStopped)return;
+  if(!menuMusicActive||!menuMusicInitialized)return;
   if(!menuMusicGain){
     menuMusic.volume=volume;
     return;
@@ -23420,14 +23423,33 @@ function fadeMenuMusic(volume){
   gain.setTargetAtTime(volume,now,MENU_MUSIC_FADE/5);
 }
 
+function prepareResultsMusic(){
+  if(menuMusic.getAttribute('src')!==resultsMusicUrl){
+    menuMusic.preload='auto';
+    menuMusic.setAttribute('src',resultsMusicUrl);
+  }else if(menuMusic.currentTime!==0)menuMusic.currentTime=0;
+}
+
 function stopMenuMusic(){
-  if(!menuMusicStarted||menuMusicStopped)return;
+  if(!menuMusicActive)return;
   fadeMenuMusic(0);
-  menuMusicStopped=true;
-  setTimeout(()=>{
+  menuMusicActive=false;
+  menuMusicPauseTimer=setTimeout(()=>{
     menuMusic.pause();
-    menuMusicContext?.close().catch(()=>{});
+    prepareResultsMusic();
+    menuMusicPauseTimer=null;
   },MENU_MUSIC_FADE*1000);
+}
+
+function startResultsMusic(){
+  if(menuMusicActive)return;
+  clearTimeout(menuMusicPauseTimer);
+  menuMusicPauseTimer=null;
+  menuMusic.pause();
+  prepareResultsMusic();
+  menuMusicActive=true;
+  fadeMenuMusic(MENU_MUSIC_GAIN);
+  startMenuMusic();
 }
 
 function showMainMenu() {
@@ -23477,9 +23499,10 @@ document.getElementById('exitRaceBtn').onclick = exitRace;
 document.getElementById('pauseOptionsBtn').onclick=showPauseOptions;
 
 document.getElementById('introScreen').onclick = () => {
-  startMenuMusic();
   if (document.getElementById('introBox').classList.contains('show'))showMainMenu();
 };
+// Retry a blocked autoplay attempt on a tap, including Continue on the results screen.
+document.addEventListener('click',()=>startMenuMusic(),{capture:true});
 startMenuMusic();
 
 requestAnimationFrame(loop);
