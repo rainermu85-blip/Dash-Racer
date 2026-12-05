@@ -286,6 +286,7 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
   <img data-course="17" src="./assets/courses/himalaya-crossing.webp" alt="Prayer flags overlook a turquoise lake on the Tibetan plateau." width="768" height="576">
   <img data-course="13" src="./assets/courses/concrete-river.webp" alt="Neon-lit concrete banks climb on both sides of the flood channel toward a bridge with three passages." width="768" height="576">
 </template>
+<template id="veniceGalleryArt"><img src="./assets/art/venice-gallery.webp" alt=""></template>
 <script>
 // Coast to Coast uses the shared race projection and point-to-point finish.
 const COAST_LENGTH=3830,COAST_DRAW_DISTANCE=215;
@@ -4728,7 +4729,7 @@ const LANES = 3; const ROAD_WIDTH = 2250; const CAMERA_HEIGHT = 700; const CAMER
 const LEVEL_HILLS = 3, LEVEL_HIGHWAY = 4, LEVEL_DREAM = 5, LEVEL_SPACE = 6, LEVEL_PARADISE = 7, LEVEL_ORBITAL = 8, LEVEL_COAST = 9, LEVEL_BLACKOUT = 10, LEVEL_COASTER = 11, LEVEL_BACKYARD = 12, LEVEL_RIVER = 13;
 const COASTER_LENGTH = 2240, BACKYARD_LENGTH = 1800, RIVER_LENGTH = 2575;
 const LEVEL_VENICE=14,LEVEL_KYOTO=15,LEVEL_ANDES=16,LEVEL_HIMALAYA=17;
-const VENICE_LENGTH=1256,KYOTO_LENGTH=1280,ANDES_LENGTH=1336,HIMALAYA_LENGTH=3600;
+const VENICE_LENGTH=1208,KYOTO_LENGTH=1280,ANDES_LENGTH=1336,HIMALAYA_LENGTH=3600;
 const LEVELS = [
   { id: 1, name: 'NEON CITY', tag: 'DOWNTOWN / 1989', color: '#ffe066', segments: 1150,
     description: "The last light hangs between the towers. Electric palms flash past on the way to the river. Across the suspension bridge, the whole skyline fits between the cables." },
@@ -4757,7 +4758,7 @@ const LEVELS = [
   { id: LEVEL_RIVER, name: 'CONCRETE RIVER', tag: 'L.A. FLOOD CHANNEL', color: '#65f3e1', segments: RIVER_LENGTH,
     description: "Cross the industrial junction and break through the flood district gate. Ride the painted banks beneath the viaducts, then take the ramp out on the right. The feeder leads straight toward the Los Angeles skyline." },
   { id: LEVEL_VENICE, name:'VENICE CARNIVAL', tag:'MASQUERADE / GRAND CANAL', color:'#ffc681', segments:VENICE_LENGTH,
-    description:"Dancers fill the moonlit piazza and gondoliers row past the velvet balconies of the Grand Canal. Cross the Rialto and board a gilded festival galley at the Arsenal. Fireworks bloom above the lagoon on the final lap." },
+    description:"Cross the moonlit Rialto and climb a wooden gangway through a window of the Doge's Palace. Follow the crimson carpet around the paintings or keep right for the narrow Loggia Segreta. Board the Arsenal galley and race back to the piazza beneath the final-lap fireworks." },
   { id: LEVEL_KYOTO, name:'KYOTO', tag:'CASTLE TOWN / SAMURAI ERA', color:'#ff9d9a', segments:KYOTO_LENGTH,
     description:"Lanterns glow under the cherry blossoms. The red torii lead to a castle of layered gabled roofs and banners. Through the outer gate, the descent opens into a run of bends." },
   { id: LEVEL_ANDES, name:'ANDES', tag:'STONE TERRACES / CLOUD FOREST', color:'#b6d887', segments:ANDES_LENGTH,
@@ -4778,6 +4779,7 @@ function isPointToPoint(level=currentLevel){return level===LEVEL_DREAM||level===
 function isWorldCourse(level=currentLevel){return level===LEVEL_COASTER||level===LEVEL_BACKYARD||level===LEVEL_RIVER||isWonderWorldCourse(level);}
 function raceLapCount(level=currentLevel){
   if(isPointToPoint(level)||level===LEVEL_PARADISE)return 1;
+  if(level===LEVEL_VENICE)return 3;
   return isWorldCourse(level)||level===LEVEL_KYOTO?2:3;
 }
 const HIGHWAY_CROSSINGS = [
@@ -5602,7 +5604,7 @@ function roadPreview(car,profile){
     const objects=[];
     for(let n=0;n<=Math.ceil(horizon/SEGMENT_LENGTH);n++){
         if(isPointToPoint()&&car.z+n*SEGMENT_LENGTH>=TRACK_LENGTH)break;
-        const seg=getSeg(car.z+n*SEGMENT_LENGTH),limits=getRoadLimits(car.z+n*SEGMENT_LENGTH);
+        const seg=getSeg(car.z+n*SEGMENT_LENGTH),limits=getRoadLimits(car.z+n*SEGMENT_LENGTH,car);
         left=Math.min(left,limits.left-.10);right=Math.min(right,limits.right-.10);
         const edges=currentLevel===LEVEL_COAST?coastFixedEdges(seg.index):null;
         if(edges){
@@ -5878,7 +5880,7 @@ function checkOpponentPairContacts(before,dt){
             a.decisionTimer=b.decisionTimer=0;
         }
         const separation=Math.max(0,contactWidth-hit.side*relX);
-        const al=getRoadLimits(a.z),bl=getRoadLimits(b.z);
+        const al=getRoadLimits(a.z,a),bl=getRoadLimits(b.z,b);
         a.x=clamp(a.x-hit.side*separation*.5,-al.left,al.right);b.x=clamp(b.x+hit.side*separation*.5,-bl.left,bl.right);
     }
     opponentContacts=touching;
@@ -6039,7 +6041,7 @@ function updateCurveCamera(dt){
     target=getRiverCameraLook(lookAhead);
   }else if(currentLevel===LEVEL_VENICE){
     const course=activeWorldCourse();
-    target=worldTangentLook(sampleWorldCourse(course,player.z),sampleWorldCourse(course,player.z+lookAhead*SEGMENT_LENGTH));
+    target=worldTangentLook(veniceDriverFrame(course,player.z,player),veniceDriverFrame(course,player.z+lookAhead*SEGMENT_LENGTH,player));
   }else{
     let center=0,heading=0;
     for(let i=0;i<Math.ceil(lookAhead);i++){
@@ -9988,7 +9990,7 @@ function drawGhostTrainMotion(course,painter,time){
 
 function getWorldRaceCamera(course) {
   if(course.wonder===LEVEL_VENICE){
-    const car=sampleWorldCourse(course,player.z);
+    const car=veniceDriverFrame(course,player.z,player);
     const [rightX,,rightZ]=car.right;
     const length=Math.hypot(rightX,rightZ);
     car.right=[rightX/length,0,rightZ/length];
@@ -10154,7 +10156,11 @@ function worldSphereTest(camera,far){
     -x<=z*left+radius*l && x<=z*right+radius*r && y<=z*top+radius*t && -y<=z*bottom+radius*b;
 }
 
-function worldDepthQueue(camera,viewDistance) {
+function worldDepthQueue(camera,viewDistance,insideGallery=false) {
+  // Canvas has no depth buffer. From inside the palace, the solid floor and
+  // enclosing walls occlude the canal outside, including objects below the windows.
+  let layer=0;
+  const layerAt=point=>insideGallery&&insideDucalGallery(point,.75)?2:0;
   const inView=worldSphereTest(camera,viewDistance);
   const queue=[], surfaceDepths=new Map();
   // Clip to the near plane before perspective division. This keeps beams and
@@ -10176,7 +10182,7 @@ function worldDepthQueue(camera,viewDistance) {
     return clipped;
   }
   const depthOf=points=>points.reduce((sum,point)=>sum+point.z,0)/points.length;
-  function enqueuePolygon(viewPoints,color,depthBias,owner,paintHeight) {
+  function enqueuePolygon(viewPoints,color,depthBias,owner,paintHeight,itemLayer) {
     const clipped=clipPolygon(viewPoints);
     if(clipped.length<3)return;
     const points=clipped.map(camera.screen);
@@ -10187,7 +10193,7 @@ function worldDepthQueue(camera,viewDistance) {
       const surfaceDepth=surfaceDepths.get(owner);
       if(Number.isFinite(surfaceDepth))depth=surfaceDepth-.004-paintHeight*.1;
     }
-    queue.push({kind:'face',points,depth,color});
+    queue.push({kind:'face',points,depth,color,layer:itemLayer});
   }
   function face(points,color,oneSided=false,depthBias=0,owner=null,paintHeight=0) {
     if(oneSided){
@@ -10196,7 +10202,8 @@ function worldDepthQueue(camera,viewDistance) {
       const [ex,ey,ez]=camera.eye.map((v,j)=>v-a[j]);
       if((uy*vz-uz*vy)*ex+(uz*vx-ux*vz)*ey+(ux*vy-uy*vx)*ez<=0)return;
     }
-    enqueuePolygon(points.map(camera.view),color,depthBias,owner,paintHeight);
+    const belowFloor=layer===2&&points.every(p=>p[1]<DUCAL_FLOOR-.035);
+    enqueuePolygon(points.map(camera.view),color,depthBias,owner,paintHeight,belowFloor?0:layer);
   }
   function beam(start,end,width,color,underDeck) {
     // A crossmember can be seen from the midway, but the deck covers it when
@@ -10224,17 +10231,18 @@ function worldDepthQueue(camera,viewDistance) {
       const [x,y]=camera.screen(v),w=scale/v.z;
       return {top:[x+nx*w,y+ny*w],bottom:[x-nx*w,y-ny*w],depth:v.z};
     };
+    const itemLayer=layer===2&&Math.max(start[1],end[1])<DUCAL_FLOOR-.035?0:layer;
     let left=edge(0);
     for(let i=1;i<=spans;i++){
       const right=edge(i/spans);
       queue.push({kind:'face',points:[left.top,right.top,right.bottom,left.bottom],
-        depth:(left.depth+right.depth)/2,color});
+        depth:(left.depth+right.depth)/2,color,layer:itemLayer});
       left=right;
     }
   }
   function sprite(object,point=object.point) {
     const actor=projectWorldSprite(object,point,camera,viewDistance);
-    if(actor)queue.push(actor);
+    if(actor){actor.layer=layerAt(point);queue.push(actor);}
     return actor;
   }
   function mesh(batch) {
@@ -10249,8 +10257,10 @@ function worldDepthQueue(camera,viewDistance) {
       batch=batch.canvasFar;
       if(batch.sprite)sprite(batch.sprite);
     }
+    layer=layerAt(batch.point??[0,0,0]);
     for(const area of batch.faces)face(...area);
     for(const member of batch.beams)beam(...member);
+    layer=0;
   }
   function decal(mark) {
     if(!inView(camera.view(mark.point),mark.radius))return;
@@ -10258,9 +10268,12 @@ function worldDepthQueue(camera,viewDistance) {
     for(const panel of mark.panels){
       const p=camera.view(panel.point);
       if(!inView(p,panel.radius))continue;
+      if(panel.normal && (camera.eye[0]-panel.point[0])*panel.normal[0]+(camera.eye[2]-panel.point[2])*panel.normal[1]<=0)continue;
       if(!mark.surface && p.z-panel.radius>32)continue;
       const vertices=p.z<Math.max(14,panel.radius*1.65)?panel.near:panel.far;
+      layer=insideGallery&&mark.marble?1:layerAt(panel.point);
       decalTriangles(vertices,mark.image);
+      layer=0;
     }
   }
   function decalTriangles(vertices,image){
@@ -10276,7 +10289,7 @@ function worldDepthQueue(camera,viewDistance) {
       if(p.every(v=>v[0]<0)||p.every(v=>v[0]>W)||p.every(v=>v[1]<0)||p.every(v=>v[1]>H))continue;
       for(let j=1;j+1<p.length;j++){
         const points=[p[0],p[j],p[j+1]],uv=[clipped[0],clipped[j],clipped[j+1]];
-        queue.push({kind:'decal',image,points,uv,depth:depthOf(uv)-.16});
+        queue.push({kind:'decal',image,points,uv,depth:depthOf(uv)-.16,layer});
       }
     }
   }
@@ -10934,7 +10947,8 @@ function renderWorldCourse(course) {
   const river=currentLevel===LEVEL_RIVER;
   const camera=river?getRiverRaceCamera(course):getWorldRaceCamera(course);
   const depthRenderer=getWorldDepthRenderer();
-  const painter=depthRenderer ? makeWorldTriangles() : worldDepthQueue(camera,course.viewDistance);
+  const insideGallery=!depthRenderer&&course.wonder===LEVEL_VENICE&&insideDucalGallery(camera.eye);
+  const painter=depthRenderer ? makeWorldTriangles() : worldDepthQueue(camera,course.viewDistance,insideGallery);
   const backyard=currentLevel===LEVEL_BACKYARD;
   const sprites=[];
   const carWidth=course.carWidth??WORLD_CAR_WIDTH;
@@ -10955,12 +10969,12 @@ function renderWorldCourse(course) {
     for(const item of painter.queue)scenePoly(item.points,item.color);
     painter.queue.length=0;
     if(course.wonder===LEVEL_VENICE){
-      for(const mark of course.decals)if(mark.water)painter.decal(mark);
+      for(const mark of course.decals)if(mark.water||(mark.marble&&!insideGallery))painter.decal(mark);
       for(const item of painter.queue)drawWorldDecal(item);
       painter.queue.length=0;
     }
     for(const batch of course.meshes)painter.mesh(batch);
-    if(course.decals)for(const mark of course.decals)if(!mark.water)painter.decal(mark);
+    if(course.decals)for(const mark of course.decals)if(!mark.water&&(!mark.marble||insideGallery))painter.decal(mark);
   }
   if(river)drawRiverMotion(course,painter,time);
   else if(backyard)drawBackyardMotion(painter,time,camera);
@@ -10989,7 +11003,7 @@ function renderWorldCourse(course) {
     painter.sprite({kind,size:1.35},coasterOffset(frame,x,.1+(course.surfaceHeight?.(index+.5,x)??0)));
   }
   for(const car of [...opponents,player]){
-    const frame=car===player?camera.car:sampleWorldCourse(course,car.z);
+    const frame=car===player?camera.car:course.wonder===LEVEL_VENICE?veniceDriverFrame(course,car.z,car):sampleWorldCourse(course,car.z);
     const lane=car.x*course.halfWidth;
     const index=car.z/SEGMENT_LENGTH;
     const half=carWidth*.5;
@@ -11018,7 +11032,7 @@ function renderWorldCourse(course) {
     depthRenderer.draw(course,camera,painter,sprites,time,backyard);
     return;
   }
-  painter.queue.sort((a,b)=>b.depth-a.depth);
+  painter.queue.sort(insideGallery?(a,b)=>a.layer-b.layer||b.depth-a.depth:(a,b)=>b.depth-a.depth);
   for(const item of painter.queue) {
     if(item.kind==='face')scenePoly(item.points,item.color);
     else if(item.kind==='decal')drawWorldDecal(item);
@@ -13264,10 +13278,13 @@ const wonderWorldCourses=new Map();
 const VENICE_STATIONS=[
   [-58,-48,1.7],[-40,-48,1.7],[-19,-48,1.7],[-1,-45,1.7],[12,-35,1.65],
   [24,-23,1.58],[39,-17,1.55],[59,-16,1.55],[81,-11,1.62],[97,2,2.1],
-  [101,18,4.35],[101,32,5.25],[101,45,3.8],[94,61,1.85],[76,72,1.85],
-  [47,76,1.85],[23,74,1.85],[0,66,1.85],[-23,58,1.85],[-45,49.2,1.85],[-61,44.9,1.85],
-  [-75,44.1,1.85],[-88,41.7,2.05],[-96,33.8,3.52],[-98,22,3.93],[-98,13,3.95],[-98,-2,3.78],
-  [-104,-18,1.76],[-119,-29,1.7],[-128,-43,1.7],[-122,-52,1.7],[-102,-51,1.7],[-80,-48,1.7]
+  [101,18,4.35],[101,32,5.25],[101,45,3.8],[98,60,1.98],[92,70.4,1.85],
+  [84,75,1.85],[78,76,2.7],[70,76,4.78],[66,76,5.68],[64,76,5.8],[60,76,5.8],
+  [49,76,5.8],[33,76,5.8],[16,76,5.8],[-5,76,5.8],[-10,76,5.8],[-22,70.8,5.8],
+  [-27,70,5.8],[-30,70,5.8],[-34,69.9,5.52],[-42,68,3.61],[-49,64,1.87],
+  [-62,56.2,1.85],[-75,51.7,1.85],[-87,50.9,1.85],[-94.6,48.9,1.85],[-98,44,1.98],
+  [-98,39,2.75],[-98,33,3.79],[-98,30.5,4],[-98,26,4],[-98,13,4],[-98,3.8,4],
+  [-98,.4,4],[-98,-2.3,3.78],[-98,-9.6,2.27],[-98,-14,1.77],[-104,-21,1.72],[-119,-29,1.7],[-128,-43,1.7],[-122,-52,1.7],[-102,-51,1.7],[-80,-48,1.7]
 ];
 
 const ANDES_STATIONS=[
@@ -13284,7 +13301,7 @@ function buildWonderWorldCourse(level){
   const course=makeWorldCourse(venice?VENICE_STATIONS:ANDES_STATIONS,{
     length:venice?VENICE_LENGTH:ANDES_LENGTH,halfWidth:venice?4.8:4.65,railInset:.25,
     viewDistance:venice?225:260,maxBank:venice?0:.37,cameraGap:5.2,cameraHeight:3.3,cameraDip:.16,
-    boosts:new Map(venice?[[84,-.42],[314,.42],[579,-.42],[803,.42],[1040,-.39]]:
+    boosts:new Map(venice?[[84,-.42],[302,.42],[783,.42],[1014,-.39]]:
       [[96,.42],[302,-.39],[521,.41],[734,-.43],[943,.42],[1157,-.39]])
   });
   course.wonder=level;
@@ -13325,7 +13342,7 @@ function wonderGround(course,x0,z0,x1,z1,y,color){
 // Venice Carnival. The road follows the edge of two islands before crossing
 // the Grand Canal twice. Buildings, steps and boats share these shorelines.
 const VENICE_SHORE=[
-  [-171,-7,42,-61],[-128,-6,39,-60],[-98,-6,38,-60],[-70,-7,38,-58],
+  [-171,-7,42,-61],[-128,-6,39,-60],[-98,-12.1,43,-60],[-70,-7,38,-58],
   [-37,-10,40,-58],[-4,-17,41,-59],[21,-16.2,39,-59],[40,-10.2,38,-58],
   [61,-9.6,39,-59],[81,-4.4,40,-59],[98,1.9,45,-60],[124,1.9,47,-64],[166,1.1,47,-68]
 ];
@@ -13349,7 +13366,7 @@ function venicePanel(course,image,corners,columns=1,rows=1,material='wall'){
   if(!group){group=new Map();course.panelGroups.set(image,group);}
   let mark=group.get(cell);
   if(!mark){
-    mark={image,vertices:[],panels:[],point:mid,radius:0,surface:material!=='paint',water:material==='water'};
+    mark={image,vertices:[],panels:[],point:mid,radius:0,surface:material!=='paint',water:material==='water',marble:material==='marble'};
     group.set(cell,mark);course.decals.push(mark);
   }
   const distance=(v,center)=>Math.hypot(v[0]-center[0],v[1]-center[1],v[2]-center[2]);
@@ -13370,38 +13387,210 @@ function venicePanel(course,image,corners,columns=1,rows=1,material='wall'){
   mark.vertices.push(...geometry);
   mark.panels.push({point:mid,radius:Math.max(...corners.map(p=>distance(p,mid))),
     near:tessellate(Math.min(4,columns),Math.min(3,rows)),far:tessellate(1,1)});
+  return mark;
 }
 
+// Named cross-sections tie the road surface, the ship and the palace openings
+// to the same samples. Each landing is a real junction between two materials.
+const VENICE_SPLIT=1.15;
+function layOutVeniceCrossings(course){
+  const at=(x,z)=>course.frames.indexOf(veniceCourseFrame(course,x,z));
+  course.crossings={
+    palaceUp:at(84,75),window:at(64,76),divide:at(49,76),join:at(-5,76),
+    palaceExit:at(-30,70),palaceDown:at(-49,64),
+    quay:at(-98,44),bow:at(-98,30.5),stern:at(-98,.4),pier:at(-98,-14)
+  };
+  course.loggiaGates=[38,26,14,2].map((x,n)=>({index:at(x,76),side:n%2?-1:1}));
+}
+function veniceLoggiaEdges(course,i){
+  let left=VENICE_SPLIT,right=course.halfWidth;
+  for(const gate of course.loggiaGates){
+    const t=(i-gate.index)/13;
+    if(Math.abs(t)>=1)continue;
+    const inset=.82*Math.cos(t*Math.PI/2)**2;
+    if(gate.side>0)left+=inset;
+    else right-=inset;
+  }
+  return {left,right};
+}
+function veniceSurface(course,i){
+  const c=course.crossings;
+  if(i>=c.palaceUp&&i<c.window)return 'windowRamp';
+  if(i>=c.window&&i<c.palaceExit)return 'gallery';
+  if(i>=c.palaceExit&&i<c.palaceDown)return 'exitRamp';
+  if(i>=c.quay&&i<c.bow)return 'boarding';
+  if(i>=c.bow&&i<c.stern)return 'deck';
+  if(i>=c.stern&&i<c.pier)return 'landing';
+  return 'stone';
+}
+function veniceInFork(course,i){
+  return i>=course.crossings.divide && i<course.crossings.join;
+}
+function veniceAisle(car,course){
+  return car.galleryAisle ?? (car.x*course.halfWidth>VENICE_SPLIT?'loggia':'salone');
+}
+function veniceForkPose(course,index,aisle,base){
+  const {divide,join}=course.crossings;
+  const span=join-divide,t=clamp((index-divide)/span,0,1);
+  // One strip runs along the loggia. The other sweeps around the exhibition
+  // island. Both share the same position AND tangent at the split and merge.
+  const loggia=aisle==='loggia',radius=loggia?.65:-19.1;
+  // The main aisle straightens alongside the south-wall paintings between its two turns.
+  const turn=loggia?.5:.414;
+  const phase=Math.min(t,1-t,turn)/turn;
+  const offset=radius*Math.sin(phase*Math.PI/2)**2;
+  const slope=(t<.5?1:-1)*radius*Math.sin(phase*Math.PI)*Math.PI/(2*turn*span*course.metresPerSegment);
+  const metric=Math.hypot(1,slope),right=[slope/metric,0,1/metric];
+  const center=(VENICE_SPLIT+(loggia?course.halfWidth:-course.halfWidth))*.5;
+  const [x,y,z]=base.point;
+  return {point:[x-right[0]*center,y,z+center+offset-right[2]*center],right,bank:0};
+}
+function veniceDriverFrame(course,z,car){
+  const frame=sampleWorldCourse(course,z),i=z/SEGMENT_LENGTH;
+  return veniceInFork(course,i)?veniceForkPose(course,i,veniceAisle(car,course),frame):frame;
+}
+function veniceTravel(car,dt){
+  const distance=car.speed*dt,course=activeWorldCourse(),i=(car.z+distance*.5)/SEGMENT_LENGTH;
+  if(!veniceInFork(course,i))return distance;
+  const aisle=veniceAisle(car,course);
+  const segment=Math.floor(i),metric=course.aisleLengths[aisle][segment-course.crossings.divide];
+  return distance/metric;
+}
+function veniceHullWidth(t){
+  // At both landings the gangway lies flush with an opening in the gunwale.
+  const flare=Math.sin(Math.PI*clamp(t,0,1));
+  return 3.65+3.68*Math.min(1,flare*1.52);
+}
+function venicePassageWidth(course,i){
+  const c=course.crossings,w=course.halfWidth;
+  const ramp=(start,end,reverse)=>{
+    let t=clamp((i-start)/(end-start),0,1);
+    if(reverse)t=1-t;
+    const flare=clamp(1-t/.36,0,1);
+    return 3.65+(w-3.65)*flare*flare*(3-2*flare);
+  };
+  if(i>=c.quay&&i<c.bow)return ramp(c.quay,c.bow,false);
+  if(i>=c.bow&&i<c.stern)return veniceHullWidth((i-c.bow)/(c.stern-c.bow));
+  if(i>=c.stern&&i<=c.pier)return ramp(c.stern,c.pier,true);
+  return w;
+}
+function veniceRoadLimits(z,car){
+  const course=activeWorldCourse(),i=z/SEGMENT_LENGTH,c=course.crossings;
+  const inset=course.railInset+WORLD_CAR_WIDTH*.5;
+  const outer=Math.min(course.railLimit,(venicePassageWidth(course,i)-inset)/course.halfWidth);
+  if(!veniceInFork(course,i))return {left:outer,right:outer};
+  const clearance=clamp(Math.min(i-c.divide,c.join-i)*course.metresPerSegment/3,0,1)*inset;
+  if(veniceAisle(car,course)==='loggia'){
+    const passage=veniceLoggiaEdges(course,i);
+    return {left:-(passage.left+clearance)/course.halfWidth,right:(passage.right-inset)/course.halfWidth};
+  }
+  return {left:outer,right:(VENICE_SPLIT-clearance)/course.halfWidth};
+}
 function buildVeniceDeck(course){
-  const {frames,halfWidth:w}=course;
-  for(let i=0;i<course.length;i+=4){
-    const a=frames[i],b=frames[i+4],[x,,z]=a.point;
-    const wood=x<-90&&x>-104&&z>-4&&z<35;
-    const rialto=x>94&&z>3&&z<49;
-    const stripe=(i/4)%2;
-    const ink=wood?['#684443','#704b47']:rialto?['#807381','#847985']:['#575369','#59556b'];
-    const m=coasterMesh(course,a.point,13);
-    const paint=buildWorldDeck(m,a,b,w,ink[stripe],wood?.45:.29,wood?'#483444':'#403a53');
+  const {frames,halfWidth:w}=course,c=course.crossings;
+  course.aisleLengths={salone:[],loggia:[]};
+  // Measure each real aisle down its centre in metres. Only longitudinal
+  // progress uses this ratio. Engine speed and race clocks are shared.
+  for(const aisle of ['salone','loggia']){
+    const center=(VENICE_SPLIT+(aisle==='loggia'?w:-w))*.5;
+    let previous;
+    for(let i=c.divide;i<=c.join;i++){
+      const point=coasterOffset(veniceForkPose(course,i,aisle,frames[i]),center);
+      if(previous)course.aisleLengths[aisle].push(Math.hypot(point[0]-previous[0],point[2]-previous[2])/course.metresPerSegment);
+      previous=point;
+    }
+  }
+  const cuts=new Set(Object.values(c));
+  for(let i=0;i<=course.length;i+=4)cuts.add(i);
+  const stops=[...cuts].sort((a,b)=>a-b);
+  for(let j=1;j<stops.length;j++){
+    const i=stops[j-1],end=stops[j],a=frames[i],b=frames[end],[x,,z]=a.point;
+    const material=veniceSurface(course,i),m=coasterMesh(course,a.point,15);
+    if(material==='gallery'){
+      buildVeniceCarpet(course,m,i,end);
+      continue;
+    }
+    if(material!=='stone'){
+      buildVeniceTimber(course,m,i,end,material);
+      continue;
+    }
+    const rialto=x>94&&z>3&&z<49, stripe=Math.floor(i/4)%2;
+    const ink=rialto?['#807381','#847985']:['#575369','#59556b'];
+    const paint=buildWorldDeck(m,a,b,w,ink[stripe],.29,'#403a53');
     for(const side of [-1,1]){
       const near=side*(w-.12),inside=side*(w-.28);
-      paint.strip(Math.min(near,inside),Math.max(near,inside),.018,wood?'#dca571':'#d6b99a');
+      paint.strip(Math.min(near,inside),Math.max(near,inside),.018,'#d6b99a');
       paint.strip(side*(w-.44)-.025,side*(w-.44)+.025,.018,'#b4968a');
-      if(wood||rialto)addWorldRail(m,a,b,side,w-.13,w,wood?.28:.34,-.16,
-        wood?['#dca66a','#90595b','#724559','#d4a36a']:['#d9bfa9','#968698','#665b7b','#c2a8a4']);
+      if(rialto)addWorldRail(m,a,b,side,w-.13,w,.34,-.16,['#d9bfa9','#968698','#665b7b','#c2a8a4']);
     }
-    if(!wood&&i!==0&&i!==course.length-4){
+    if(i===0||end===course.length){
+      paintWorldFinishRow(paint,w-.14,course.metresPerSegment*(end-i),i===0);
+    }else{
       venicePanel(course,venicePaving(),[coasterOffset(b,-w+.46,.014),coasterOffset(b,w-.46,.014),
         coasterOffset(a,w-.46,.014),coasterOffset(a,-w+.46,.014)],2,1,'paint');
-    }
-    if(i===0||i===course.length-4)paintWorldFinishRow(paint,w-.14,course.metresPerSegment*4,i===0);
-    else if(wood){
-      if(i%8===0)paint.strip(-w+.45,w-.45,.012,'#513c42',.22,.27);
-    }else{
       if(i%20===0)paint.strip(-w+.45,w-.45,.012,'#514e62',.13,.15);
       if(i%16===0)for(const edge of [-w+1.6,w-1.6])paint.strip(edge-.046,edge+.046,.019,'#b89e8c',.16,.77);
     }
   }
 }
+function buildVeniceTimber(course,m,i,end,material){
+  const a=course.frames[i],b=course.frames[end],ship=material==='deck';
+  const w=venicePassageWidth(course,i),v=venicePassageWidth(course,end);
+  const p=(u,y)=>coasterOffset(a,u,y),q=(u,y)=>coasterOffset(b,u,y);
+  const corners=[p(-w,0),q(-v,0),q(v,0),p(w,0)];
+  venicePanel(course,veniceTimberArt(ship),[corners[1],corners[2],corners[3],corners[0]],2,1);
+  for(const side of [-1,1]){
+    const u=side*w,n=side*v;
+    m.faces.push([[p(u,0),p(u,-.28),q(n,-.28),q(n,0)],ship?'#ad7653':'#885632']);
+    if(ship)continue;
+    m.faces.push([[p(u,.075),q(n,.075),q(n-side*.15,.075),p(u-side*.15,.075)],'#795036']);
+    const anchor=h=>p(side*(w-.06),h);
+    if(i%8===0){
+      m.beams.push([anchor(-.17),anchor(1.14),.15,'#87542e']);
+      m.beams.push([anchor(1.03),anchor(1.15),.19,'#ebc484']);
+    }
+    // A continuous sagging hemp handrope and a lower safety line.
+    const ropeHeight=k=>1.03-.17*Math.sin(Math.PI*(k%8)/8);
+    for(const h of [0,.38])m.beams.push([p(side*(w-.06),ropeHeight(i)-h),q(side*(v-.06),ropeHeight(end)-h),.065,'#e1bd83']);
+    if(i%12===0){
+      m.beams.push([p(side*(w-.28),-.2),p(side*(w-.28),-2.45),.23,'#785037']);
+    }
+  }
+}
+function buildVeniceCarpet(course,m,i,end){
+  const {window,divide,join}=course.crossings,w=course.halfWidth;
+  const split=i>=divide&&i<join;
+  // The teal runner opens in the entrance window before drivers choose an aisle.
+  const seam=n=>{
+    const f=clamp(Math.min((n-window)/16,(join+18-n)/18),0,1);
+    return w-(w-VENICE_SPLIT)*f*f*(3-2*f);
+  };
+  for(const aisle of ['salone','loggia']){
+    const short=aisle==='loggia';
+    const bounds=n=>{
+      if(!split)return short?[seam(n),w]:[-w,seam(n)];
+      if(!short)return [-w,VENICE_SPLIT];
+      const edge=veniceLoggiaEdges(course,n);
+      return [edge.left,edge.right];
+    };
+    const [left,right]=bounds(i),[nextLeft,nextRight]=bounds(end);
+    if(right-left<.001&&nextRight-nextLeft<.001)continue;
+    const a=split?veniceForkPose(course,i,aisle,course.frames[i]):course.frames[i];
+    const b=split?veniceForkPose(course,end,aisle,course.frames[end]):course.frames[end];
+    const p=(u,y)=>coasterOffset(a,u,y),q=(u,y)=>coasterOffset(b,u,y);
+    venicePanel(course,veniceVelvet(short),[q(nextLeft,.027),q(nextRight,.027),p(right,.027),p(left,.027)],2,1);
+    if(split && Math.min(i-divide,join-end)>5){
+      const curb=(edge,next,side)=>{
+        const u=edge+side*.10,v=next+side*.10;
+        m.faces.push([[p(edge,.03),q(next,.03),q(next,.25),p(edge,.25)],'#93695a'],
+          [[p(edge,.25),q(next,.25),q(v,.25),p(u,.25)],'#e5ba86']);
+      };
+      if(short){curb(left,nextLeft,-1);curb(right,nextRight,1);}
+      else curb(right,nextRight,1);
+    }
+  }
+}
+
 
 function buildVeniceBanks(course){
   wonderGround(course,-340,-230,350,253,-.08,'#153e55');
@@ -13494,8 +13683,11 @@ function buildVeniceCarnival(course){
     const frame=course.frames[Math.floor((show.at+(show.aimAhead??.014))*course.length)];
     return veniceStation(frame)(show.offset,0,show.lead);
   });
-  course.reflections=[];
-  buildVeniceBanks(course);buildVeniceDeck(course);
+  course.reflections=[];course.pictureMounts=new Map();
+  layOutVeniceCrossings(course);
+  course.boosts.set(course.crossings.window+5,.57);
+  buildVeniceBanks(course);buildVeniceDeck(course);buildVeniceGallery(course);
+  loadDucalCollection(course);
   for(const [x,side] of [[-80,1],[-68,1],[-20,1],[10,1],[33,1],[38,1],[58,1],[78,1],[86,1],
     [-83,2],[-61,2],[-24,2],[8,2],[37,2],[64,2],[78,2],[-115,3],[-81,3],[-41,3],[-15,3]]){
     const sign=side===1?1:-1,z=veniceShoreAt(x,side);
@@ -13510,11 +13702,11 @@ function buildVeniceCarnival(course){
     [0,-57,-2.90,15,7,10,'clay'],[13,-49,-2.50,13,6,9,'plum'],[27,-37,-2.38,12,7,11,'rose'],
     [43,-29,-2.95,15,8,11,'blue'],[63,-30,-3.08,19,10,12,'clay'],[84,-26,-2.89,17,9,11,'plum'],
 
-    [-21,42,-.03,20,10,14,'blue'],[2,42,.02,16,10,11,'clay'],
-    [22,40,.04,19,10,15,'rose'],[43,39,.01,19,10,12,'blue'],[63,42,-.09,17,10,14,'rose'],[81,44,-.13,13,8,11,'clay'],
+    [-21,42,-.03,20,6.1,14,'blue'],[2,42,.02,16,6.1,11,'clay'],
+    [22,40,.04,19,6.4,15,'rose'],[43,39,.01,19,7.3,12,'blue'],[63,42,-.09,17,10,14,'rose'],[81,44,-.13,13,8,11,'clay'],
     [118,68,-1.7,17,9,13,'plum'],[103,83,-.35,18,11,11,'blue'],[78,87,.03,23,11,14,'clay'],
-    [53,88,0,20,11,12,'rose'],[28,88,-.14,19,10,13,'plum'],[4,80,-.29,17,10,12,'rose'],
-    [-17,72,-.34,14,9,11,'blue'],[-39,69,-.12,18,9,11,'clay'],[-62,69,0,17,8,13,'plum'],
+    [53,88,0,20,11,12,'rose'],[28,88,-.14,19,10,13,'plum'],[4,97,-.15,17,8,12,'rose'],
+    [-17,98,-.10,14,9,11,'blue'],[-41,86,-.12,18,9,11,'clay'],[-65,73,0,17,8,13,'plum'],
     [-139,-8,1.5,18,9,11,'rose'],[-149,-32,1.5,16,10,10,'blue'],[-148,-54,1.29,14,10,13,'clay']
   ])venicePalazzo(course,x,z,angle,w,d,1.36,h,style);
   buildVeniceLandmarks(course);
@@ -13696,10 +13888,13 @@ function veniceHeraldry(sail){
 }
 
 function buildVeniceGalley(course){
-  const p=veniceLocal(-98,14,0),m=coasterMesh(course,[-98,7,14],32);
-  const sections=[[-23,.25,3.4],[-20,4.05,3.93],[-14,6.56,4.02],[-6,7.28,4.03],[6,7.30,4.02],[14,6.56,4.03],[20,4.73,3.9],[24,.36,3.55]];
-  for(let i=0;i<sections.length-1;i++){
-    const [z,w,h]=sections[i],[nz,nw,nh]=sections[i+1];
+  const bow=course.frames[course.crossings.bow].point[2],stern=course.frames[course.crossings.stern].point[2];
+  const p=(u,y,v)=>[-98+u,y,stern+(v+23)/47*(bow-stern)];
+  const m=coasterMesh(course,[-98,7,(bow+stern)*.5],32);
+  // The full-width timber surface above the hull is the actual racing deck.
+  for(let i=0;i<16;i++){
+    const z=-23+47*i/16,nz=-23+47*(i+1)/16;
+    const w=veniceHullWidth(i/16),nw=veniceHullWidth((i+1)/16),h=4,nh=4;
     for(const side of [-1,1]){
       const u=w*side,n=nw*side;
       m.faces.push([[p(u*.72,.12,z),p(n*.72,.12,nz),p(n,nh-.58,nz),p(u,h-.58,z)],i%2?'#71404b':'#80434b'],
@@ -13707,7 +13902,9 @@ function buildVeniceGalley(course){
         [[p(u,h-.17,z),p(n,nh-.17,nz),p(n,nh,nz),p(u,h,z)],'#f2ca81']);
       m.beams.push([p(u*.90,1.83,z),p(n*.90,1.83,nz),.15,'#d9a467'],[p(u*.93,2.22,z),p(n*.93,2.22,nz),.13,'#e6b568']);
     }
-    m.faces.push([[p(-w,3.32,z),p(-nw,3.32,nz),p(nw,3.32,nz),p(w,3.32,z)],'#865751']);
+  }
+  for(const z of [-23,24]){
+    m.faces.push([[p(-3.65,4,z),p(3.65,4,z),p(2.62,.12,z),p(-2.62,.12,z)],'#854c45']);
   }
   for(const side of [-1,1]){
     for(let z=-13;z<=13;z+=2.6){
@@ -13738,9 +13935,190 @@ function buildVeniceGalley(course){
   }
 }
 
+const DUCAL_EAST=64,DUCAL_WEST=-30,DUCAL_FLOOR=5.8,DUCAL_SOUTH=51.2,DUCAL_NORTH=87.8,DUCAL_CEILING=9.6;
+function insideDucalGallery([x,y,z],margin=0){
+  return x>=DUCAL_WEST-margin&&x<=DUCAL_EAST+margin&&z>=DUCAL_SOUTH-margin&&z<=DUCAL_NORTH+margin&&y>=DUCAL_FLOOR-.2-margin;
+}
+// u runs along the wall, v projects toward the viewer. Heights are relative
+// to the piano nobile so the upper windows and the carpet share a sill.
+function ducalWall(x,z,ux,uz){
+  return (u,h,v=0)=>[x+ux*u+uz*v,DUCAL_FLOOR+h,z+uz*u-ux*v];
+}
+function ducalPanel(course,art,p,left,right,bottom,top,depth=0,facing=1){
+  const mark=venicePanel(course,art,[p(left,top,depth),p(right,top,depth),p(right,bottom,depth),p(left,bottom,depth)],3,2);
+  const a=p(0,0,0),b=p(0,0,facing);
+  mark.panels.at(-1).normal=[b[0]-a[0],b[2]-a[2]];
+  return mark;
+}
+function ducalGiltFrame(m,p,left,right,bottom,top,depth,thickness){
+  const layers=[[-.12,.10,'#614233'],[-.05,.14,'#bf873f'],[.01,.22,'#f1cb80'],[.13,.14,'#986631'],[.20,.09,'#f5d894']];
+  for(const [inset,edge,ink] of layers){
+    const l=left+inset*thickness,r=right-inset*thickness,b=bottom+inset*thickness,t=top-inset*thickness;
+    const d=depth+edge*thickness;
+    m.beams.push([p(l,b,d),p(r,b,d),edge*thickness,ink],[p(r,b,d),p(r,t,d),edge*thickness,ink],
+      [p(r,t,d),p(l,t,d),edge*thickness,ink],[p(l,t,d),p(l,b,d),edge*thickness,ink]);
+  }
+}
+function ducalPainting(course,p,key,height,bottom=1.45){
+  const [, ,pixelsWide,pixelsHigh]=DUCALE_ART[key],half=height*pixelsWide/pixelsHigh*.5;
+  const m=coasterMesh(course,p(0,bottom+height/2,.12),half+height+1);
+  const placeholder=veniceArt('ground-'+key,32,32,g=>{
+    g.fillStyle=veniceGradient(g,0,32,[[0,'#614d4a'],[.45,'#a58155'],[1,'#694738']]);g.fillRect(0,0,32,32);
+  });
+  const image=ducalPanel(course,placeholder,p,-half,half,bottom,bottom+height,.16);
+  course.pictureMounts.set(image,key);
+  ducalGiltFrame(m,p,-half-.09,half+.09,bottom-.09,bottom+height+.09,.15,1.3);
+  for(const u of [-half,half]){
+    for(const y of [bottom,bottom+height]){
+      m.faces.push([[p(u-.16,y,.35),p(u,y+.19,.35),p(u+.16,y,.35),p(u,y-.19,.35)],'#ffe1a3']);
+    }
+  }
+}
+function ducalCandelabrum(course,x,z,base,span,suspended){
+  const m=coasterMesh(course,[x,DUCAL_FLOOR+base+1,z],span+4);
+  const p=(u,y,v)=>[x+u,DUCAL_FLOOR+base+y,z+v];
+  const count=suspended?8:4,gold='#d1a353',light='#f7d48e';
+  if(suspended){
+    m.beams.push([p(0,0,0),[x,DUCAL_FLOOR+DUCAL_CEILING,z],.085,gold]);
+  }else{
+    coasterBox(m,x-.44,DUCAL_FLOOR,z-.44,x+.44,DUCAL_FLOOR+.26,z+.44,'#a28767','#695047','#d6b88a');
+    m.beams.push([[x,DUCAL_FLOOR+.20,z],p(0,0,0),.18,gold]);
+  }
+  m.beams.push([p(0,-.55,0),p(0,1.4,0),.21,gold]);
+  const ring=(j,r,y)=>p(Math.cos(j*2*Math.PI/count)*r,y,Math.sin(j*2*Math.PI/count)*r);
+  for(let j=0;j<count;j++){
+    const foot=ring(j,span,.84),tip=ring(j,span,1.30);
+    m.beams.push([ring(j,.12,0),ring(j,span*.64,-.21),.12,gold],
+      [ring(j,span*.64,-.21),foot,.09,light],
+      [ring(j,span*.70,.06),ring(j+1,span*.70,.06),.078,gold],
+      [foot,tip,.11,'#ffdea2']);
+    const [u,y,v]=tip;
+    m.faces.push([[[u-.064,y,v],[u,y+.30,v],[u+.064,y,v],[u,y-.04,v]],'#fff1bf'],
+      [[[u,y,v-.065],[u,y+.30,v],[u,y,v+.065]],'#ffdd83']);
+    course.props.push({kind:'veniceLamp',point:[u,y+.09,v],size:suspended?.73:.56});
+    if(suspended){
+      const gem=ring(j,span*.77,-.23);
+      m.beams.push([ring(j,span*.77,.09),gem,.055,'#b5bcac']);
+      const [gx,gy,gz]=gem;
+      m.faces.push([[[gx-.12,gy,gz],[gx,gy-.28,gz],[gx+.12,gy,gz],[gx,gy+.13,gz]],j%2?'#e7d8ab':'#b7c4c0']);
+    }
+  }
+}
+function buildDucalPortal(course,x,windowZ,east){
+  const p=ducalWall(x,windowZ,0,1),lo=DUCAL_SOUTH-windowZ,hi=DUCAL_NORTH-windowZ;
+  const m=coasterMesh(course,p((lo+hi)*.5,4,0),Math.max(-lo,hi)+9);
+  const half=5.66, spring=4.46,rise=2.61,cap=DUCAL_CEILING+.55;
+  const stone=veniceFacade('doge'),damask=veniceHallSurface('damask');
+  const inside=east?-.35:.35,outside=-inside;
+  for(const [a,b] of [[lo,-half],[half,hi]]){
+    ducalPanel(course,stone,p,a,b,-4.45,cap,outside,outside);
+    ducalPanel(course,damask,p,a,b,.02,cap,inside,inside);
+  }
+  ducalPanel(course,stone,p,-half,half,-4.45,-.08,outside,outside);
+  for(let k=0;k<20;k++){
+    const arch=(i,r,v)=>p(-Math.cos(i*Math.PI/20)*(half+r),spring+Math.sin(i*Math.PI/20)*(rise+r),v);
+    for(const v of [inside,outside]){
+      const a=arch(k,0,v),b=arch(k+1,0,v);
+      m.faces.push([[a,b,[b[0],DUCAL_FLOOR+cap,b[2]],[a[0],DUCAL_FLOOR+cap,a[2]]],v===outside?'#ccaa9b':'#a66c63'],
+        [[a,b,arch(k+1,.32,v*1.12),arch(k,.32,v*1.12)],k%2?'#f0d7af':'#e0c29f']);
+    }
+    m.faces.push([[arch(k,0,inside),arch(k+1,0,inside),arch(k+1,0,outside),arch(k,0,outside)],'#bf9f8c']);
+  }
+  // Tracery fills the fanlight. Raised shutters and the sill leave the full
+  // width of the window clear for the gangway and the passing cars.
+  for(const side of [-1,1]){
+    const u=side*(half+.18);
+    venicePrism(m,p,u-.16,u+.16,-.16,spring,inside-.15,outside+.18,['#ead4ad','#bf9986','#f2dcb6']);
+    for(let i=0;i<6;i++){
+      const left=side*(half+.45+i*.24),right=left+side*.20;
+      m.faces.push([[p(left,.32,outside),p(right,.32,outside+side*i*.06),p(right,4.35,outside+side*i*.06),p(left,4.35,outside)],i%2?'#3a6360':'#486e65']);
+    }
+    m.beams.push([p(side*(half-.15),spring,outside),p(side*1.85,spring+.90,outside),.085,'#efd5ae'],
+      [p(side*1.85,spring+.90,outside),p(0,spring+rise,outside),.085,'#efd5ae']);
+  }
+  m.beams.push([p(-half,-.05,outside+.30),p(half,-.05,outside+.30),.20,'#f4d8b0']);
+  if(east)ducalPanel(course,veniceInscription('PALAZZO DUCALE',true),p,-4.65,4.65,7.44,9.12,.46);
+  for(const side of [-1,1]){
+    const u=side*(half+.86);
+    ducalPanel(course,veniceHeraldry(false),p,u-.69,u+.69,1.44,4.07,outside*1.32,outside);
+    course.props.push({kind:'veniceLamp',point:p(u,4.69,.55),size:1.04});
+  }
+  // The colonnade under the upper window makes the climb visible from the street.
+  for(let u=lo+.65;u<hi;u+=3.8){
+    venicePrism(m,p,u-.19,u+.19,-4.43,-.34,-.53,.61,['#d3b39c','#a0807b','#ebcdaa']);
+    m.beams.push([p(u-.38,-.39,.60),p(u+.38,-.39,.60),.23,'#ddbc9d']);
+  }
+  m.beams.push([p(lo,-.24,.57),p(hi,-.24,.57),.32,'#e1c0a1'],
+    [p(lo,cap,.28),p(hi,cap,.28),.38,'#f3d09f']);
+}
+function buildVeniceGallery(course){
+  const east=DUCAL_EAST,west=DUCAL_WEST,roof=DUCAL_FLOOR+DUCAL_CEILING;
+  const floor=veniceHallSurface('marble'),ceiling=veniceHallSurface('coffer'),wall=veniceHallSurface('damask');
+  const exterior=veniceFacade('doge');
+  buildDucalPortal(course,east,76,true);buildDucalPortal(course,west,70,false);
+  for(let i=0;i<10;i++){
+    const a=west+(east-west)*i/10,b=west+(east-west)*(i+1)/10,x=(a+b)*.5;
+    for(let j=0;j<4;j++){
+      const z=DUCAL_SOUTH+(DUCAL_NORTH-DUCAL_SOUTH)*j/4,v=z+(DUCAL_NORTH-DUCAL_SOUTH)/4;
+      for(const [art,y] of [[floor,DUCAL_FLOOR-.095],[ceiling,roof]]){
+        venicePanel(course,art,[[a,y,z],[b,y,z],[b,y,v],[a,y,v]],3,2,art===floor?'marble':'wall');
+      }
+    }
+    for(const side of [-1,1]){
+      const z=side<0?DUCAL_SOUTH:DUCAL_NORTH,p=ducalWall(x,z,side,0),half=(b-a)*.5;
+      const m=coasterMesh(course,p(0,4,0),13);
+      ducalPanel(course,exterior,p,-half,half,-4.45,DUCAL_CEILING+.55,-.26,-1);
+      ducalPanel(course,wall,p,-half,half,-.12,DUCAL_CEILING,.06);
+      venicePrism(m,p,-half-.17,-half+.17,.06,9.42,.09,.43,['#d3ac83','#97735f','#e7c89b']);
+      for(const y of [.34,2.22,8.84])m.beams.push([p(-half,y,.45),p(half,y,.45),y>8?.31:.11,'#d7ad72']);
+      for(const y of [8.98,9.40])m.beams.push([p(-half,y,-.33),p(half,y,-.33),.2,'#dabb9c']);
+    }
+  }
+
+  // A freestanding gilded screen faces the entry. The wide carpet swings
+  // round it, bringing the portraits on the south wall into the driver's view.
+  const screen=ducalWall(22,67.1,.10,.995),m=coasterMesh(course,screen(0,4,0),9.6);
+  venicePrism(m,screen,-4.13,4.13,-.09,.49,-.91,.54,['#a3816c','#755951','#d5b188']);
+  venicePrism(m,screen,-3.50,3.50,.49,7.05,-.56,.04,['#335955','#394a4c','#d6ad70']);
+  ducalPainting(course,screen,'gritti',5.38,.99);
+  for(const u of [-3.35,3.35])venicePrism(m,screen,u-.13,u+.13,.45,6.99,.04,.30,['#d4ac67','#9e7447','#ebca84']);
+  m.faces.push([[screen(-3.82,7.02,.16),screen(3.82,7.02,.16),screen(0,8.46,.16)],'#be9459']);
+  m.beams.push([screen(-3.88,7.01,.23),screen(0,8.51,.23),.19,'#f2cd88'],[screen(0,8.51,.23),screen(3.88,7.01,.23),.19,'#f2cd88']);
+  ducalPainting(course,ducalWall(west+.50,81.10,0,1),'mocenigo',5.6,1.55);
+  ducalPainting(course,ducalWall(west+.50,58.8,0,1),'feast',6.9,1.0);
+  ducalPainting(course,ducalWall(21,DUCAL_SOUTH+.28,-1,0),'moses',6.7,1.22);
+  ducalPainting(course,ducalWall(-6,DUCAL_SOUTH+.28,-1,0),'portrait',5.6,1.64);
+  ducalPainting(course,ducalWall(34,DUCAL_NORTH-.28,1,0),'feast',6.10,1.15);
+  ducalPainting(course,ducalWall(7,DUCAL_NORTH-.28,1,0),'portrait',5.95,1.4);
+
+  for(const [x,z,r] of [[55,74,1.53],[34,65,1.89],[16,57.7,1.78],[-6,70,1.83],[-23,72.1,1.48]])
+    ducalCandelabrum(course,x,z,5.25,r,true);
+  for(const [x,z] of [[62,69.2],[62,82.8],[22,63.26],[22,71.34],[-28.8,64.1],[-28.8,75.9]])
+    ducalCandelabrum(course,x,z,1.68,.64,false);
+
+  // The smaller succession of arches belongs to the right-hand loggia.
+  for(const gate of course.loggiaGates){
+    const i=gate.index;
+    const f=veniceForkPose(course,i,'loggia',course.frames[i]),p=veniceStation(f);
+    const edges=veniceLoggiaEdges(course,i);
+    const lo=edges.left-.22,hi=edges.right+.23,mid=(lo+hi)*.5,r=(hi-lo)*.5;
+    const m=coasterMesh(course,p(mid,2.7,0),6.2);
+    for(const u of [lo,hi]){
+      venicePrism(m,p,u-.14,u+.14,-.04,3.41,-.24,.24,['#cead8d','#9d8179','#ecd0a0']);
+      venicePrism(m,p,u-.26,u+.26,3.28,3.56,-.30,.30,['#e7c689','#bd995f','#f3d6a0']);
+    }
+    for(let n=0;n<12;n++){
+      const q=(j,out)=>p(mid+Math.cos(j*Math.PI/12)*(r+out),3.42+Math.sin(j*Math.PI/12)*(1.55+out),-.18);
+      m.faces.push([[q(n,0),q(n+1,0),q(n+1,.21),q(n,.21)],n%2?'#e1bd8f':'#eccba0']);
+    }
+    if(gate===course.loggiaGates[0])ducalPanel(course,veniceInscription('LOGGIA SEGRETA'),p,lo-.39,hi+.39,5.09,5.88,-.25,-1);
+  }
+}
+
+
 function buildVeniceLandmarks(course){
   veniceDomes(course);buildVeniceRialto(course);buildVeniceGalley(course);
-  const f=veniceCourseFrame(course,-40,51),p=veniceStation(f),m=coasterMesh(course,f.point,19);
+  const f=veniceCourseFrame(course,-64,55),p=veniceStation(f),m=coasterMesh(course,f.point,19);
   for(const side of [-1,1]){
     const u=side*8.15;
     venicePrism(m,p,u-2.05,u+2.05,-.66,8.20,-2.12,2.12,['#a46970','#845d73','#be8b84']);
@@ -14007,6 +14385,114 @@ function venicePaving(){
   });
 }
 
+function veniceTimberArt(ship){
+  return veniceArt(ship?'galley-boards':'landing-slats',256,128,g=>{
+    g.fillStyle=ship?'#9b6348':'#c69a62';g.fillRect(0,0,256,128);
+    // The short boards run across a gangway. Long fore-and-aft timbers carry
+    // the eye along the full deck, past the oars rather than between road rails.
+    let seed=ship?401:901;
+    const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+    for(let i=0;i<580;i++){
+      const x=random()*256,y=random()*128,len=3+random()*34;
+      g.fillStyle=i%2?'rgba(246,204,136,.17)':'rgba(72,40,36,.19)';
+      g.fillRect(x,y,ship?.65:len,ship?len:.72);
+    }
+    for(let i=0;i<(ship?10:4);i++){
+      g.fillStyle=ship?'#654433':'#7b573d';
+      if(ship){const x=i*25.6;g.fillRect(x,0,1.9,128);g.fillStyle='#be9065';g.fillRect(x+2,0,1,128);}
+      else{const y=i*32;g.fillRect(0,y,256,2);g.fillStyle='#f0c98e';g.fillRect(0,y+2,256,1.6);}
+    }
+    if(!ship)for(const x of [10,246])for(let y=15;y<128;y+=32){
+      veniceEllipse(g,x,y,2.1,2.0,'#70513e');veniceEllipse(g,x-.45,y-.58,1.0,1.0,'#e3bf87');
+    }
+    if(ship){g.fillStyle='#6c4739';for(const [x,y] of [[0,33],[76.8,91],[179.2,56]])g.fillRect(x,y,25.6,1.9);}
+  });
+}
+function veniceVelvet(loggia){
+  return veniceArt(loggia?'loggia-runner':'salone-runner',256,64,g=>{
+    const ground=loggia?'#265962':'#922e43',dark=loggia?'#173d48':'#652538',mid=loggia?'#427577':'#af4050';
+    const nap=g.createLinearGradient(0,0,256,0);
+    for(const [x,c] of [[0,dark],[.11,ground],[.38,mid],[.65,ground],[.89,mid],[1,dark]])nap.addColorStop(x,c);
+    g.fillStyle=nap;g.fillRect(0,0,256,64);
+    for(let i=0;i<256;i+=3){g.fillStyle=i%2?'rgba(224,149,106,.07)':'rgba(51,26,37,.08)';g.fillRect(i,0,.8,64);}
+    for(const sign of [-1,1]){
+      g.save();if(sign===1){g.translate(256,0);g.scale(-1,1);}
+      g.fillStyle='#d5a454';g.fillRect(2,0,2.2,64);g.fillRect(14,0,1.2,64);
+      for(let y=-8;y<72;y+=16){
+        veniceShape(g,'M9 '+y+' l4.4 8 -4.4 8 -4.4 -8 Z',null,'#e0ad5d',1.25);
+        veniceEllipse(g,9,y+8,1.25,2.1,'#f1cc82');
+      }
+      g.restore();
+    }
+  });
+}
+function veniceHallSurface(type){
+  return veniceArt('ducal-'+type,256,256,g=>{
+    if(type==='marble'){
+      g.fillStyle='#967e73';g.fillRect(0,0,256,256);
+      for(let y=-1;y<5;y++)for(let x=-1;x<5;x++){
+        const u=x*64+32,v=y*64+32;
+        veniceShape(g,'M'+u+' '+(v-32)+'l32 32 -32 32 -32 -32Z',(x+y)%2?'#b39a81':'#bfa78a','#756468',1.5);
+        veniceShape(g,'M'+(u-18)+' '+(v-6)+'q10 6 13 5l19 11',null,'rgba(250,220,176,.25)',.75);
+      } return;
+    }
+    if(type==='coffer'){
+      const trim=['#51342e','#ae7846','#e7bd72','#745034','#c59b5e','#6e4633','#40323a'];
+      trim.forEach((c,i)=>{g.fillStyle=c;g.fillRect(i*4,i*4,256-i*8,256-i*8);});
+      const field=veniceGradient(g,28,198,[[0,'#214c54'],[.47,'#416c66'],[1,'#364c50']]);
+      g.fillStyle=field;g.fillRect(28,28,200,200);
+      for(const x of [32,224])for(const y of [32,224])veniceEllipse(g,x,y,5,5,'#e4b66e');
+      g.translate(128,128);
+      for(let i=0;i<8;i++){g.rotate(Math.PI/4);veniceShape(g,'M0 -63 Q-22 -33 0 -12 Q20 -34 0 -63Z','#a67b48','#edc881',2.4);}
+      veniceEllipse(g,0,0,16,16,'#d7ad68');veniceEllipse(g,-2,-2,7,7,'#f6d996');return;
+    }
+    const tone=veniceGradient(g,0,256,[[0,'#50363c'],[.23,'#914854'],[.55,'#87505a'],[1,'#624048']]);
+    g.fillStyle=tone;g.fillRect(0,0,256,256);
+    for(let y=11;y<192;y+=22)for(let x=(y%44===11?0:12);x<266;x+=24){
+      g.save();g.translate(x,y);
+      veniceShape(g,'M0 -9 Q7 -3 2 1 Q10 -4 9 2 Q7 7 2 5 L0 10 -2 5 Q-8 7 -9 2 Q-10 -4 -2 1 Q-7 -3 0 -9Z',
+        'rgba(238,176,120,.18)');g.restore();
+    }
+    for(const [y,h,c] of [[0,10,'#614438'],[1,3,'#e6bb77'],[13,3,'#cca065'],[173,8,'#deb379'],[182,74,'#573e39'],[185,3,'#b88d62'],[246,4,'#bd9772']]){
+      g.fillStyle=c;g.fillRect(0,y,256,h);
+    }
+    for(let x=6;x<248;x+=64){g.strokeStyle='#9f7658';g.lineWidth=2;g.strokeRect(x,193,51,43);g.strokeStyle='#72523f';g.strokeRect(x+3,196,45,37);}
+  });
+}
+const DUCALE_ART={
+  gritti:[2,2,222,286],mocenigo:[228,2,432,229],portrait:[668,2,225,279],
+  moses:[2,294,161,214],feast:[234,237,296,271]
+};
+function loadDucalCollection(course){
+  const atlas=new Image();
+  atlas.onload=()=>{
+    for(const [mark,key] of course.pictureMounts){
+      const [x,y,w,h]=DUCALE_ART[key];
+      mark.image=veniceArt('painting-'+key,w>h?512:256,w>h?256:512,g=>{
+        g.drawImage(atlas,x,y,w,h,0,0,g.canvas.width,g.canvas.height);
+      });
+    }
+  };
+  atlas.src=document.getElementById('veniceGalleryArt').content.querySelector('img').src;
+}
+function veniceInscription(line,directions=false){
+  return veniceArt('plaque-'+line,512,128,g=>{
+    g.scale(1,128/96);
+    g.fillStyle='#40302f';g.fillRect(0,0,512,96);
+    for(const [inset,c] of [[3,'#d9b477'],[8,'#84623f']]){g.strokeStyle=c;g.lineWidth=2;g.strokeRect(inset,inset,512-2*inset,96-2*inset);}
+    g.textAlign='center';g.fillStyle='#ffe0a6';g.font='bold '+(directions?40:48)+'px Georgia, serif';
+    g.fillText(line,256,directions?43:65,475);
+    if(directions){
+      g.font='bold 22px Georgia, serif';
+      for(const [x,ink,title] of [[11,'#732b3b','← SALA GRANDE'],[257,'#28595b','LOGGIA SEGRETA →']]){
+        g.fillStyle=ink;g.fillRect(x,50,244,34);
+        g.fillStyle='#ffe5a7';g.fillText(title,x+122,75,231);
+      }
+    }
+  });
+}
+
+
 function veniceRialtoShop(masks){
   return veniceArt('rialto-stall-'+masks,128,128,g=>{
     g.fillStyle=veniceGradient(g,0,128,[[0,'#e1bdae'],[.6,'#d7b4a2'],[1,'#b29494']]);g.fillRect(0,0,128,128);
@@ -14189,10 +14675,10 @@ function populateVeniceCarnival(course){
   coasterBox(dais,-44.7,1.32,-55.04,-43.1,1.72,-53.46,'#86445b','#593d55','#cfaa80');
   for(const [x,y,z,r] of [[-45,1.34,-41,.80],[-33,1.34,-40.9,.86],[-21,1.34,-41.3,.80],
     [-16,1.34,-54,.75],[53,1.4,-25.1,.71],[42,1.47,42,.72],[-35,1.46,63.9,.82],
-    [-98+5.88,3.55,9,.29],[-98-5.86,3.55,21,.29],[-80,1.34,-54.3,.73]]){
+    [-98+5.88,4.06,9,.29],[-98-5.86,4.06,21,.29],[-80,1.34,-54.3,.73]]){
     course.danceFloors.push({x,y,z,r,phase:(x+z)*.27});
   }
-  for(const [x,z,main] of [[-54,-48,true],[-32,-48,false],[-14,-47,false],[18,-28,false],[66,76,false],[-57,46,false],[-113,-51,true]])veniceFestivalArch(course,x,z,main);
+  for(const [x,z,main] of [[-54,-48,true],[-32,-48,false],[-14,-47,false],[18,-28,false],[-77,52,false],[-113,-51,true]])veniceFestivalArch(course,x,z,main);
   // Velvet, musicians and lit lanterns give the square a second row behind the dancers.
   for(const [x,z] of [[-55,-38.9],[-30,-38.9],[-8,-53.7],[-119,-54.6],[-65,64]]){
     const m=coasterMesh(course,[x,4,z],7);
@@ -14284,7 +14770,7 @@ function drawVenicePanorama(camera,horizon){
 // A salvo belongs to a place and is armed by the player's actual lap progress.
 // Race time drives the flight, so pausing or dropping a render frame cannot replay it.
 const VENICE_SHOW=[
-  {at:2/3,lead:53,offset:-10,height:18,colors:['#ffd685','#ff9b7c']},
+  {at:2/3,aimAhead:.046,lead:49,offset:-12,height:18,colors:['#ffd685','#ff9b7c']},
   {at:.735,lead:48,offset:8,height:19,colors:['#ec6682','#ffbba4']},
   {at:.797,lead:47,offset:5,height:19,colors:['#ee936e','#ffe19d']},
   {at:.867,aimAhead:.031,lead:60,offset:0,height:20,colors:['#ffce87','#ed728f']},
@@ -22044,7 +22530,7 @@ function startRace() {
     resetPolishCar(player);opponents.forEach(resetPolishCar);
     backyardCatJumpAt=null;backyardCatDeparted=false;
     if(currentLevel===LEVEL_RIVER)resetRiverRace();
-    if(currentLevel===LEVEL_VENICE)activeWorldCourse().salvos.fill(null);
+    if(currentLevel===LEVEL_VENICE){player.galleryAisle=null;activeWorldCourse().salvos.fill(null);}
     bgOffset = 0; lastTime = 0; state = 'countdown'; cntVal = 3; cntTimer = 0; paused = false;
     document.getElementById('pauseOverlay').classList.add('hide');
     const ov = document.getElementById('overlay');
@@ -22091,7 +22577,7 @@ const sessionScores=new Map();
 const finishPoints=[600,400,250,150,100,50];
 let raceScore=null;
 function scoreKeyPrefix(level,laps=raceLapCount(level)){
-    // Use a separate key space for the two formerly single-lap courses.
+    // Keep records for each race distance, including older formats.
     const courseKey=isWorldCourse(level)&&laps>1?`${level}-${laps}laps`:level;
     return `turboDash.scores.v1.${courseKey}.`;
 }
@@ -22124,7 +22610,7 @@ function rankCourseEntries(level,entries){
     const laps=lapCount===1?race.map(e=>({...e,lapTime:e.time})):
         entries.flatMap(e=>(Array.isArray(e.laps)?e.laps:[]).filter(t=>Number.isFinite(t)&&t>0)
           .map(lapTime=>({...e,lapTime})));
-    if(lapCount>1&&isWorldCourse(level)){
+    if(lapCount>1&&isWorldCourse(level)&&level!==LEVEL_VENICE){
         for(const entry of readCourseEntries(level,1)){
             if(entry.time>0)laps.push({...entry,id:`one-lap:${entry.id}`,lapTime:entry.time});
         }
@@ -22356,7 +22842,8 @@ function sweepContact(x0, z0, x1, z1, halfWidth, minZ, maxZ) {
   return { time: enter, axis, side };
 }
 
-function getRoadLimits(z) {
+function getRoadLimits(z,car=player) {
+  if(currentLevel===LEVEL_VENICE)return veniceRoadLimits(z,car);
   if(isWorldCourse()){
     const limit=currentLevel===LEVEL_RIVER?riverRoadLimit(z/SEGMENT_LENGTH):activeWorldCourse().railLimit;
     return {left:limit,right:limit};
@@ -22395,7 +22882,7 @@ function loseCleanSpeed(severity, car=player) {
 }
 
 function applyRoadContact(dt, lateralSpeed = 0, car = player) {
-  const limits = getRoadLimits(car.z);
+  const limits = getRoadLimits(car.z,car);
   let boundedX = clamp(car.x, -limits.left, limits.right);
   const coastEdges=currentLevel===LEVEL_COAST?coastFixedEdges(getSeg(racePosition(car)).index):null;
   if(coastEdges){
@@ -22513,7 +23000,7 @@ function checkOpponentCollision(previousPlayer, previousOpponents, dt) {
     const separation = Math.max(0, contactWidth - side * (opp.x - getPlayerCollisionX()));
     player.x -= side * separation * 0.5;
     opp.x += side * separation * 0.5;
-    const pLimits = getRoadLimits(player.z), oLimits = getRoadLimits(opp.z);
+    const pLimits = getRoadLimits(player.z,player), oLimits = getRoadLimits(opp.z,opp);
     player.x = clamp(player.x, -pLimits.left, pLimits.right);
     opp.x = clamp(opp.x, -oLimits.left, oLimits.right);
     // A car pinned against a wall cannot take its half of the separation.
@@ -22537,7 +23024,13 @@ function advanceRaceStep(dt){
     const previousPlayer = { x: player.x, collisionX:getPlayerCollisionX(), z: getRaceDistance(player) + getPlayerContactDistance() };
     const previousOpponents = opponents.map(opp => ({ x: opp.x, z: getRaceDistance(opp) }));
     const trafficSnapshot=raceSnapshot();
-    if(currentLevel===LEVEL_VENICE)cueVeniceFireworks(activeWorldCourse());
+    if(currentLevel===LEVEL_VENICE){
+      const course=activeWorldCourse();
+      for(const car of [player,...opponents]){
+        car.galleryAisle=veniceInFork(course,car.z/SEGMENT_LENGTH)?veniceAisle(car,course):null;
+      }
+      cueVeniceFireworks(course);
+    }
     updateRacePickups(dt);
     updateChapterTraffic(dt);
     if(currentLevel===LEVEL_PARADISE){updateParadisePlane(dt);updateParadiseTraffic(dt);}
@@ -22629,7 +23122,7 @@ function advanceRaceStep(dt){
       player.lastChevronPanelIdx=chevronContact.index;player.lastChevronPanelLap=chevronContact.lap;
     }
 
-    let playerTravel = currentLevel===LEVEL_RIVER?riverRaceTravel(player,previousPlayer,dt):player.speed*dt;
+    let playerTravel = currentLevel===LEVEL_VENICE?veniceTravel(player,dt):currentLevel===LEVEL_RIVER?riverRaceTravel(player,previousPlayer,dt):player.speed*dt;
     const trackContacts = player.finished ? [] : getTrackContacts(previousPlayer, nextContact, ['lightning', 'pylon', 'barrier'],player);
     for (const contact of trackContacts) {
       const object = contact.object;
@@ -22717,7 +23210,7 @@ function advanceRaceStep(dt){
       const nextOpponent = { x: opp.x, z: getRaceDistance(opp) + opp.speed * dt };
       if(currentLevel===LEVEL_ORBITAL)launchOrbitalCar(opp,previousOpponents[oppIndex].z,nextOpponent.z);
       if(currentLevel===LEVEL_BACKYARD)triggerBackyardChevron(opp,previousOpponents[oppIndex],nextOpponent);
-      let opponentTravel = currentLevel===LEVEL_RIVER?riverRaceTravel(opp,previousOpponents[oppIndex],dt):opp.speed*dt;
+      let opponentTravel = currentLevel===LEVEL_VENICE?veniceTravel(opp,dt):currentLevel===LEVEL_RIVER?riverRaceTravel(opp,previousOpponents[oppIndex],dt):opp.speed*dt;
       for (const contact of getTrackContacts(previousOpponents[oppIndex], nextOpponent, currentLevel===LEVEL_SPACE?['barrier']:['pylon','barrier'],opp)) {
         const object = contact.object;
         if (contact.type === 'pylon') {
