@@ -23388,19 +23388,23 @@ const menuMusic=document.getElementById('menuMusic');
 let menuMusicContext=null,menuMusicGain=null,menuMusicStarted=false,menuMusicStopped=false;
 
 function startMenuMusic(){
-  if(menuMusicStarted)return;
-  menuMusicStarted=true;
-  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-  if(AudioContextClass){
-    // Use Web Audio gain so the fades work on iOS, too.
-    menuMusicContext=new AudioContextClass();
-    menuMusicGain=menuMusicContext.createGain();
-    menuMusicGain.gain.value=MENU_MUSIC_GAIN;
-    menuMusicContext.createMediaElementSource(menuMusic).connect(menuMusicGain);
-    menuMusicGain.connect(menuMusicContext.destination);
-    menuMusicContext.resume().catch(()=>{});
-  }else menuMusic.volume=MENU_MUSIC_GAIN;
-  menuMusic.play().catch(()=>{});
+  if(menuMusicStopped||menuMusic.ended)return;
+  if(!menuMusicStarted){
+    menuMusicStarted=true;
+    const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+    if(AudioContextClass){
+      // Use Web Audio gain so the fades work on iOS, too.
+      menuMusicContext=new AudioContextClass();
+      menuMusicGain=menuMusicContext.createGain();
+      menuMusicGain.gain.value=MENU_MUSIC_GAIN;
+      menuMusicContext.createMediaElementSource(menuMusic).connect(menuMusicGain);
+      menuMusicGain.connect(menuMusicContext.destination);
+    }else menuMusic.volume=MENU_MUSIC_GAIN;
+  }
+  // An autoplay rejection must leave both playback and the audio clock
+  // eligible for a retry during the first tap on the title screen.
+  if(menuMusicContext?.state==='suspended')menuMusicContext.resume().catch(()=>{});
+  if(menuMusic.paused)menuMusic.play().catch(()=>{});
 }
 
 function fadeMenuMusic(volume){
@@ -23473,11 +23477,10 @@ document.getElementById('exitRaceBtn').onclick = exitRace;
 document.getElementById('pauseOptionsBtn').onclick=showPauseOptions;
 
 document.getElementById('introScreen').onclick = () => {
-  if (document.getElementById('introBox').classList.contains('show')) {
-    startMenuMusic();
-    showMainMenu();
-  }
+  startMenuMusic();
+  if (document.getElementById('introBox').classList.contains('show'))showMainMenu();
 };
+startMenuMusic();
 
 requestAnimationFrame(loop);
 </script>
