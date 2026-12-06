@@ -145,6 +145,12 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
 .driver-char:focus{outline:none}
 .driver-char::selection{background:transparent;color:#f4e7ff}
 .profile-help{font-size:9px;line-height:2;color:#b7a5cb;margin-bottom:24px}
+.music-options{margin:18px 0;padding:12px;border:1px solid #774c88;background:#10091d;display:grid;gap:8px;color:#edddf9;font-size:10px}
+.music-option-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.music-switch{min-width:61px;min-height:44px;padding:4px 8px;border:1px solid #b68bca;border-radius:4px;background:#231230;color:#edddf9;font:inherit;cursor:pointer;touch-action:manipulation}
+.music-switch[aria-checked="true"]{border-color:#7ce6f8;background:#163246;color:#a6f1ff}
+.music-volume{display:block;width:100%;height:28px;margin:0;accent-color:#81e7fb;cursor:pointer}
+.music-options :focus-visible{outline:2px solid #a6f1ff;outline-offset:3px}
 .profile-actions{display:flex;flex-direction:column;gap:12px}
 .profile-actions .obtn,.result-panel .obtn{width:100%;touch-action:manipulation;font-size:11px}
 .profile-actions .obtn:disabled{opacity:.35;cursor:default;box-shadow:none}
@@ -22261,6 +22267,38 @@ function closeDriverName(){
         document.getElementById('pauseOptionsBtn').focus();
     }else showMainMenu();
 }
+function renderMusicOptions(){
+    return `<section class="music-options" aria-label="Music settings">
+      <div class="music-option-row"><span id="musicLabel">MUSIC</span>
+      <button class="music-switch" id="musicToggle" type="button" role="switch" aria-labelledby="musicLabel"
+        aria-checked="${musicPreferences.enabled}">${musicPreferences.enabled?'ON':'OFF'}</button></div>
+      <div class="music-option-row"><label for="musicVolume">VOLUME</label><output id="musicVolumeValue" for="musicVolume">${musicPreferences.volume}%</output></div>
+      <input class="music-volume" id="musicVolume" type="range" min="0" max="100" step="1" value="${musicPreferences.volume}"
+        aria-valuetext="${musicPreferences.volume}%">
+    </section>`;
+}
+function bindMusicOptions(panel){
+    const toggle=panel.querySelector('#musicToggle');
+    const slider=panel.querySelector('#musicVolume');
+    const output=panel.querySelector('#musicVolumeValue');
+    toggle.onclick=()=>{
+        musicPreferences.enabled=!musicPreferences.enabled;
+        toggle.setAttribute('aria-checked',musicPreferences.enabled);
+        toggle.textContent=musicPreferences.enabled?'ON':'OFF';
+        saveMusicPreferences();
+        fadeMenuMusic(menuMusicTargetGain);
+        if(musicPreferences.enabled)startMenuMusic();
+        else menuMusic.pause();
+    };
+    slider.oninput=()=>{
+        musicPreferences.volume=slider.valueAsNumber;
+        const percent=musicPreferences.volume+'%';
+        slider.setAttribute('aria-valuetext',percent);
+        output.value=percent;
+        fadeMenuMusic(menuMusicTargetGain);
+    };
+    slider.onchange=saveMusicPreferences;
+}
 function showPauseOptions(){
     if(!paused)return;
     resetInputs();driverNameContext='pause';
@@ -22268,9 +22306,11 @@ function showPauseOptions(){
     const ov=document.getElementById('overlay');ov.style.background='';
     ov.innerHTML=`<section class="profile-panel" aria-labelledby="pauseOptionsHeading">
       <div class="otitle" id="pauseOptionsHeading">OPTIONS</div>
-      <div class="profile-actions" style="margin-top:48px"><button class="profile-back" id="pauseOptionsBackBtn" type="button">BACK</button></div>
+      ${renderMusicOptions()}
+      <div class="profile-actions"><button class="profile-back" id="pauseOptionsBackBtn" type="button">BACK</button></div>
     </section>`;
     ov.classList.remove('hide');ov.scrollTop=0;
+    bindMusicOptions(ov);
     document.getElementById('pauseOptionsBackBtn').onclick=closeDriverName;
     document.getElementById('pauseOptionsBackBtn').focus();
 }
@@ -22287,6 +22327,7 @@ function showDriverName(context='options'){
         ${[0,1,2].map(i=>`<span class="driver-slot"><input class="driver-char" id="driverChar${i}" type="text" inputmode="text" maxlength="1" pattern="[A-Za-z0-9]" autocomplete="off" autocapitalize="characters" spellcheck="false" required aria-label="Zeichen ${i+1} von 3" aria-describedby="driverHelp" value="${driverTag[i]||''}"></span>`).join('')}
       </div>
       <div class="profile-help" id="driverHelp">3 CHARACTERS<br>A–Z / 0–9</div>
+      ${first?'':renderMusicOptions()}
       <div class="profile-actions"><button class="obtn menu-start" id="saveDriverBtn" type="submit">${first?'CONTINUE':'SAVE'}</button>
       ${first?'':'<button class="profile-back" id="driverBackBtn" type="button">BACK</button>'}</div>
     </form>`;
@@ -22313,7 +22354,10 @@ function showDriverName(context='options'){
         driverTag=tag;try{localStorage.setItem(DRIVER_TAG_KEY,tag);}catch{}
         assignDriverNames();closeDriverName();
     };
-    const back=document.getElementById('driverBackBtn');if(back)back.onclick=closeDriverName;
+    if(!first){
+        bindMusicOptions(ov);
+        document.getElementById('driverBackBtn').onclick=closeDriverName;
+    }
     update();focus(0);
 }
 
@@ -23383,6 +23427,22 @@ function loop(ts) {
   render(ts); requestAnimationFrame(loop);
 }
 
+const MUSIC_PREFERENCES_KEY='turboDash.music';
+function loadMusicPreferences(){
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem(MUSIC_PREFERENCES_KEY));}catch{}
+  return {
+    enabled:saved?.enabled!==false,
+    volume:Number.isFinite(saved?.volume)?clamp(Math.round(saved.volume),0,100):100
+  };
+}
+const musicPreferences=loadMusicPreferences();
+function saveMusicPreferences(){
+  try{localStorage.setItem(MUSIC_PREFERENCES_KEY,JSON.stringify(musicPreferences));}catch{}
+}
+function musicOutputGain(){
+  return musicPreferences.enabled?menuMusicTargetGain*musicPreferences.volume/100:0;
+}
 const MENU_MUSIC_GAIN=.45;
 const MENU_MUSIC_DETAIL_GAIN=.18;
 const MENU_MUSIC_FADE=.24;
@@ -23394,7 +23454,7 @@ let menuMusicActive=true,menuMusicPauseTimer=null;
 let resultsMusicTimer=null,menuMusicTargetGain=MENU_MUSIC_GAIN;
 
 function startMenuMusic(){
-  if(!menuMusicActive||menuMusic.ended)return;
+  if(!menuMusicActive||!musicPreferences.enabled||menuMusic.ended)return;
   if(!menuMusicInitialized){
     menuMusicInitialized=true;
     const AudioContextClass=window.AudioContext||window.webkitAudioContext;
@@ -23403,10 +23463,10 @@ function startMenuMusic(){
       // browsers can reuse the playback permission granted on the title screen.
       menuMusicContext=new AudioContextClass();
       menuMusicGain=menuMusicContext.createGain();
-      menuMusicGain.gain.value=MENU_MUSIC_GAIN;
+      menuMusicGain.gain.value=musicOutputGain();
       menuMusicContext.createMediaElementSource(menuMusic).connect(menuMusicGain);
       menuMusicGain.connect(menuMusicContext.destination);
-    }else menuMusic.volume=MENU_MUSIC_GAIN;
+    }else menuMusic.volume=musicOutputGain();
   }
   if(menuMusicContext?.state==='suspended')menuMusicContext.resume().catch(()=>{});
   if(menuMusic.paused)menuMusic.play().catch(()=>{});
@@ -23416,14 +23476,14 @@ function fadeMenuMusic(volume){
   menuMusicTargetGain=volume;
   if(!menuMusicActive||!menuMusicInitialized)return;
   if(!menuMusicGain){
-    menuMusic.volume=volume;
+    menuMusic.volume=musicOutputGain();
     return;
   }
   const now=menuMusicContext.currentTime;
   const gain=menuMusicGain.gain;
   // Retarget from the current level when the player backs out mid-fade.
   gain.cancelScheduledValues(now);
-  gain.setTargetAtTime(volume,now,MENU_MUSIC_FADE/5);
+  gain.setTargetAtTime(musicOutputGain(),now,MENU_MUSIC_FADE/5);
 }
 
 function prepareResultsMusic(){
