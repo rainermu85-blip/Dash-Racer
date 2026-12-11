@@ -33,11 +33,11 @@ module.exports = async function assessVeniceCarnival(browser, baseUrl) {
         const record = (name, pass, actual) => checks.push({ name, pass, actual });
         const course = activeWorldCourse(), dt = MAX_PHYSICS_STEP;
         const {divide, join, window: windowSill, palaceExit, quay, bow, stern, pier} = course.crossings;
-        const loggiaLane = index => {
-          const edges = veniceLoggiaEdges(course, index + 2);
-          return (edges.left + edges.right) / (2 * course.halfWidth);
-        };
+        const {gate, palaceUp, balcony, palaceDown}=course.crossings;
+        const routes=new Set(), gateTimes=new Set();
+        const roseLane=.48;
         const webgl = !!getWorldDepthRenderer();
+        const views = [gate-4,gate+4,divide-16,balcony,windowSill+6,palaceExit-7,quay-5,bow+8,stern-8];
         record('enter-from-picker', state === 'countdown' && currentLevel === LEVEL_VENICE && raceLapCount() === 3, state);
         if (fallback) record('canvas-fallback', !webgl, { webgl });
         render(0);
@@ -49,13 +49,17 @@ module.exports = async function assessVeniceCarnival(browser, baseUrl) {
           const index = player.z / SEGMENT_LENGTH;
           const pickup = bolts.find(segment => segment.lightning.active && segment.index >= index - 2 && segment.index < index + 16);
           let target = fallback ? -.42 : pickup?.lightning.x ?? .18;
-          if (index >= divide - 25 && index <= join + 2) target = fallback ? loggiaLane(index) : -.33;
+          if (index >= divide - 26 && index <= join + 2) target = fallback ? roseLane : 0;
+          if (index >= quay - 24 && index <= pier + 5) target = fallback ? -.33 : .31;
           keys.left = player.x > target + .025;
           keys.right = player.x < target - .025;
           keys.boost = !fallback && player.boosts > 0 && !player.isBoosting;
           const lap = player.lap, progress = player.z / TRACK_LENGTH;
           advanceRaceStep(dt);
           boosted ||= player.isBoosting;
+          if(course.gateBurst!==null)gateTimes.add(course.gateBurst);
+          if(player.ducalRoute)routes.add(player.ducalRoute);
+          if (steps%8===0 && lap===1 && views.some(s=>Math.abs(s-index)<1.9)) render(raceElapsed);
           if (!player.finished && player.wallContactSide) wallFrames++;
           for (let i = cues.length; i < course.salvos.length && course.salvos[i] !== null; i++) {
             cues.push({ lap, progress, time: course.salvos[i] });
@@ -97,36 +101,90 @@ module.exports = async function assessVeniceCarnival(browser, baseUrl) {
           (i === 0 || cue.time > cues[i - 1].time)), cues);
         record('bursts-in-front-of-driver', visibleSeconds.every(seconds => seconds > .6) &&
           visibleSeconds.at(-1) > 1, visibleSeconds);
-        const materials = [windowSill-1,windowSill,palaceExit,quay-1,quay,bow,stern,pier].map(i => veniceSurface(course,i));
-        record('palace-and-ship-landings', materials.join(',') === 'windowRamp,gallery,exitRamp,stone,boarding,deck,landing,stone' &&
-          venicePassageWidth(course, bow) < course.halfWidth && venicePassageWidth(course,(bow+stern)/2) > course.halfWidth, materials);
+        record('one-gate-burst-in-three-laps',gateTimes.size===1&&course.gateBurst>0,[...gateTimes]);
+        record('driver-chooses-route-in-traffic',routes.has(fallback?'roses':'gallery'),[...routes]);
+        const materials = [gate-1,gate,divide,palaceUp,balcony,windowSill,palaceExit,palaceDown,quay-1,quay,bow,stern,pier].map(i=>veniceSurface(course,i));
+        record('palace-and-ship-landings', materials.join(',') === 'court,gravel,gravel,windowRamp,balcony,gallery,exitRamp,gravel,stone,boarding,deck,landing,stone' &&
+          venicePassageWidth(course, bow) < course.halfWidth && venicePassageWidth(course,(bow+stern)/2) === course.halfWidth, materials);
+        const widths=course.gangways.map(([a,b,w])=>[a,b,2*w]);
+        record('four-straight-wooden-spans',widths.length===4 && widths.every(([a,b,width],n)=>{
+          const first=course.frames[a],last=course.frames[b];
+          return (n>=2 || width===2*WORLD_CAR_WIDTH)&&course.frames.slice(a,b+1).every((f,j)=>
+            2*venicePassageWidth(course,a+j)===width&&f.point.every((v,k)=>
+              Math.abs(v-first.point[k]-(last.point[k]-first.point[k])*j/(b-a))<1e-5));
+        }), widths);
+        record('mipmapped-textures-have-power-of-two-dimensions',course.decals.every(({image})=>
+          !(image.width&(image.width-1)) && !(image.height&(image.height-1))),course.decals.length);
         record('separate-three-lap-records', scoreKeyPrefix(LEVEL_VENICE,2) !== scoreKeyPrefix(LEVEL_VENICE,3), scoreKeyPrefix(LEVEL_VENICE));
         record('finish-saved-with-three-lap-times', readCourseEntries(LEVEL_VENICE).some(e =>
           e.time === player.finishTime && e.laps?.length === 3), player.finishTime);
-        const drives = ['salone','loggia'].map(aisle => {
+        const drives = ['gallery','roses'].map(route => {
           startRace(); state='playing'; opponents.length=0;
-          player.z=(divide-12)*SEGMENT_LENGTH; player.x=aisle==='salone'?-.34:.64;
+          player.z=(divide-12)*SEGMENT_LENGTH; player.x=route==='gallery'?0:roseLane;
           player.cleanSpeedBonus=.2; player.normalSpeed=player.speed=player.maxSpeed*1.2;
           let enter, exit, walls=0, selected;
           while(player.z < (join+1)*SEGMENT_LENGTH && raceElapsed < 12000){
             const from=player.z, start=raceElapsed;
-            const target = aisle==='loggia' ? loggiaLane(from/SEGMENT_LENGTH) : -.34;
+            const target = route==='gallery'?0:roseLane;
             keys.left=player.x>target+.018; keys.right=player.x<target-.018;
             keys.boost=false;
             advanceRaceStep(dt);
             const crossing=i=>start+(raceElapsed-start)*(i*SEGMENT_LENGTH-from)/(player.z-from);
             if(from<divide*SEGMENT_LENGTH && player.z>=divide*SEGMENT_LENGTH)enter=crossing(divide);
             if(from<join*SEGMENT_LENGTH && player.z>=join*SEGMENT_LENGTH)exit=crossing(join);
-            if(player.galleryAisle)selected=player.galleryAisle;
+            if(player.ducalRoute)selected=player.ducalRoute;
             walls+=Boolean(player.wallContactSide);
           }
           return {selected, walls, seconds:(exit-enter)/1000};
         });
-        const gain=drives[0].seconds-drives[1].seconds;
-        record('narrow-loggia-saves-about-a-second', drives[0].selected==='salone' && drives[1].selected==='loggia' &&
-          drives.every(d=>d.walls===0) && gain>.60 && gain<1.36, {drives,gain});
+        const gain=drives[1].seconds-drives[0].seconds;
+        record('gallery-saves-about-a-second',drives[0].selected==='gallery' && drives[1].selected==='roses' &&
+          drives.every(d=>d.walls===0) && gain>.90 && gain<1.10, {drives,gain});
         startRace();
-        record('restart-clears-finale', player.lap === 1 && activeWorldCourse().salvos.every(t => t === null), player.lap);
+        record('restart-clears-gate-and-finale', player.lap === 1 && course.gateBurst===null &&
+          player.ducalRoute===null && course.salvos.every(t => t === null), player.lap);
+        state='playing';opponents.length=0;
+        player.z=(gate-18)*SEGMENT_LENGTH;player.x=0;player.normalSpeed=player.speed=player.maxSpeed;
+        keys.left=keys.right=keys.boost=false;
+        while(player.z<(gate+6)*SEGMENT_LENGTH && raceElapsed<1800)advanceRaceStep(dt);
+        record('gate-does-not-brake-car',course.gateBurst>0 && player.speed>=player.maxSpeed && !player.wallContactSide,player.speed);
+        // Drive in from opposite edges, then press turbo as the direction
+        // signs appear. Use the actual camera yaw to catch single-frame
+        // jumps that a test of the player's screen position would miss.
+        for(const target of [0,roseLane]){
+          startRace();state='playing';opponents.length=0;
+          player.z=(divide-42)*SEGMENT_LENGTH;
+          player.x=target===0?.61:-.61;
+          player.normalSpeed=player.speed=player.maxSpeed;
+          let lastYaw=getWorldRaceCamera(course).yaw, peakTurn=0, selected, contacts=0, boostedAtFork=false;
+          while(player.z<(pier+12)*SEGMENT_LENGTH && raceElapsed<21000){
+            const i=player.z/SEGMENT_LENGTH;
+            const aim=i<join?target:target===0?-.32:.32;
+            keys.left=player.x>aim+.024;keys.right=player.x<aim-.024;
+            if((i<divide-37 || (i>quay-6 && i<quay))&&!player.isBoosting){
+              player.boosts=1;keys.boost=true;
+            }
+            advanceRaceStep(dt);
+            if(player.ducalRoute)selected=player.ducalRoute;
+            if(i>=divide && i<palaceUp)boostedAtFork ||= player.isBoosting;
+            const yaw=getWorldRaceCamera(course).yaw,delta=yaw-lastYaw;
+            peakTurn=Math.max(peakTurn,Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))/dt);
+            lastYaw=yaw;
+            if(player.wallContactSide)contacts++;
+          }
+          record('turbo-approach-'+(target?'roses':'gallery'),selected===(target?'roses':'gallery') &&
+            boostedAtFork && contacts===0 && player.z>pier*SEGMENT_LENGTH && peakTurn<1.6,
+            {selected,boostedAtFork,contacts,peakDegreesPerSecond:peakTurn*180/Math.PI});
+        }
+        // Identical local x and race progress must not cause contact through a wall.
+        startRace();state='playing';opponents.length=1;
+        const rival=opponents[0];
+        player.ducalRoute='gallery';rival.ducalRoute='roses';
+        player.x=rival.x=0;player.z=(windowSill+38)*SEGMENT_LENGTH;
+        rival.z=player.z+20;rival.lap=player.lap;
+        const prior=player.z;
+        checkOpponentCollision({x:0,z:prior},[{x:0,z:rival.z}],dt);
+        record('no-contact-between-garden-and-gallery',player.z===prior && !rival.contactAxis,rival.contactAxis);
         return checks;
       }, fallback);
       checks.push({ name: 'three-laps-in-course-details', pass: format === '3 LAPS', actual: format });
