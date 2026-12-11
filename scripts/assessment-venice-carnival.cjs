@@ -6,6 +6,9 @@ module.exports = async function assessVeniceCarnival(browser, baseUrl) {
     const page = await browser.newPage({ viewport: { width: fallback ? 320 : 390, height: 780 }, isMobile: true, hasTouch: true });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => {
+      if (!fallback && message.text().includes('simple San Marco reflections')) errors.push(message.text());
+    });
     try {
       await page.addInitScript(fallback => {
         requestAnimationFrame = () => 0;
@@ -34,12 +37,13 @@ module.exports = async function assessVeniceCarnival(browser, baseUrl) {
         const course = activeWorldCourse(), dt = MAX_PHYSICS_STEP;
         const {divide, join, window: windowSill, palaceExit, quay, bow, stern, pier} = course.crossings;
         const {gate, palaceUp, balcony, palaceDown}=course.crossings;
-        const routes=new Set(), gateTimes=new Set();
+        const {arcade,flood,flock,campanile,columns,dry}=course.crossings;
+        const routes=new Set(), gateTimes=new Set(),takeoffs=new Set();
         const roseLane=.48;
         const webgl = !!getWorldDepthRenderer();
-        const views = [gate-4,gate+4,divide-16,balcony,windowSill+6,palaceExit-7,quay-5,bow+8,stern-8];
+        const views = [gate-4,gate+4,divide-16,balcony,windowSill+6,palaceExit-7,quay-5,bow+8,stern-8,arcade+21,flood+7,flock-18,campanile,columns-31,dry+6];
         record('enter-from-picker', state === 'countdown' && currentLevel === LEVEL_VENICE && raceLapCount() === 3, state);
-        if (fallback) record('canvas-fallback', !webgl, { webgl });
+        record('selected-renderer', fallback !== webgl, { webgl, fallback });
         render(0);
         state = 'playing';
         const bolts = segments.filter(segment => segment.lightning);
@@ -59,6 +63,7 @@ module.exports = async function assessVeniceCarnival(browser, baseUrl) {
           boosted ||= player.isBoosting;
           if(course.gateBurst!==null)gateTimes.add(course.gateBurst);
           if(player.ducalRoute)routes.add(player.ducalRoute);
+          if(course.takeoff!==null)takeoffs.add(course.takeoff);
           if (steps%8===0 && lap===1 && views.some(s=>Math.abs(s-index)<1.9)) render(raceElapsed);
           if (!player.finished && player.wallContactSide) wallFrames++;
           for (let i = cues.length; i < course.salvos.length && course.salvos[i] !== null; i++) {
@@ -94,7 +99,12 @@ module.exports = async function assessVeniceCarnival(browser, baseUrl) {
         record('three-laps-and-full-field', laps.length === 3 && laps.every(t => t > 0) && times.length === 6 && times.every(t => t > 0), { laps, times });
         if (!fallback) record('turbo-drive', boosted, boosted);
         record('camera-matches-common-race-framing', cameraError < .04, { maxPixelError: cameraError });
-        record('three-lap-pace-and-wall-clearance', player.finishTime > 94000 && player.finishTime < 109000 && wallFrames === 0, { seconds: player.finishTime / 1000, wallFrames });
+        record('three-lap-pace-and-wall-clearance', player.finishTime > 123000 && player.finishTime < 138000 && wallFrames === 0, { seconds: player.finishTime / 1000, wallFrames });
+        record('flock-takes-off-on-each-lap',takeoffs.size===3,[...takeoffs]);
+        record('flooded-piazza-after-arcade',pier<arcade&&arcade<flood&&flood<flock&&flock<campanile&&campanile<columns&&
+          columns<dry&&veniceSurface(course,flood-1)==='stone'&&veniceSurface(course,flood)==='acqua'&&
+          veniceSurface(course,dry-1)==='acqua'&&veniceSurface(course,dry)==='stone'&&
+          venicePassageWidth(course,campanile)>course.halfWidth+.5,{flood,flock,campanile,columns,dry});
         record('gondola-readable-on-approach', bestStreak > 1.6, { seconds: bestStreak });
         record('six-cues-only-in-last-third-of-lap-three', cues.length === 6 && cues.every((cue, i) =>
           cue.lap === 3 && cue.progress >= Math.max(2 / 3, VENICE_SHOW[i].at) && cue.progress < VENICE_SHOW[i].at + .002 &&
@@ -115,7 +125,8 @@ module.exports = async function assessVeniceCarnival(browser, baseUrl) {
         }), widths);
         record('mipmapped-textures-have-power-of-two-dimensions',course.decals.every(({image})=>
           !(image.width&(image.width-1)) && !(image.height&(image.height-1))),course.decals.length);
-        record('separate-three-lap-records', scoreKeyPrefix(LEVEL_VENICE,2) !== scoreKeyPrefix(LEVEL_VENICE,3), scoreKeyPrefix(LEVEL_VENICE));
+        record('separate-three-lap-records', scoreKeyPrefix(LEVEL_VENICE,2) !== scoreKeyPrefix(LEVEL_VENICE,3) &&
+          scoreKeyPrefix(LEVEL_VENICE,3)!=='turboDash.scores.v1.14-3laps.',scoreKeyPrefix(LEVEL_VENICE));
         record('finish-saved-with-three-lap-times', readCourseEntries(LEVEL_VENICE).some(e =>
           e.time === player.finishTime && e.laps?.length === 3), player.finishTime);
         const drives = ['gallery','roses'].map(route => {
@@ -141,7 +152,7 @@ module.exports = async function assessVeniceCarnival(browser, baseUrl) {
         record('gallery-saves-about-a-second',drives[0].selected==='gallery' && drives[1].selected==='roses' &&
           drives.every(d=>d.walls===0) && gain>.90 && gain<1.10, {drives,gain});
         startRace();
-        record('restart-clears-gate-and-finale', player.lap === 1 && course.gateBurst===null &&
+        record('restart-clears-gate-and-finale', player.lap === 1 && course.gateBurst===null && course.takeoff===null &&
           player.ducalRoute===null && course.salvos.every(t => t === null), player.lap);
         state='playing';opponents.length=0;
         player.z=(gate-18)*SEGMENT_LENGTH;player.x=0;player.normalSpeed=player.speed=player.maxSpeed;
@@ -175,6 +186,66 @@ module.exports = async function assessVeniceCarnival(browser, baseUrl) {
           record('turbo-approach-'+(target?'roses':'gallery'),selected===(target?'roses':'gallery') &&
             boostedAtFork && contacts===0 && player.z>pier*SEGMENT_LENGTH && peakTurn<1.6,
             {selected,boostedAtFork,contacts,peakDegreesPerSecond:peakTurn*180/Math.PI});
+        }
+        // Both directions stay open until the *visible* nose. Start steering
+        // inside the former lockout zone and cross it at full clean speed.
+        const split = VENICE_SPLIT / course.halfWidth;
+        const tip=veniceDivider(course,divide);
+        const point=coasterOffset(tip.road,tip.galleryEdge),other=coasterOffset(tip.garden,tip.roseEdge);
+        const before=getRoadLimits((divide-.001)*SEGMENT_LENGTH,player);
+        record('unbroken-gravel-until-the-hedge',point.every((x,j)=>Math.abs(x-other[j])<.001) &&
+          Math.abs(tip.galleryEdge-VENICE_SPLIT)<.001 && before.left>.74 && before.right>.74,{point,other,before});
+        for (const target of [0,roseLane]) {
+          startRace(); state='playing'; opponents.length=0;
+          player.z=(divide-5.5)*SEGMENT_LENGTH;
+          player.x=split+(target?-.17:.17);
+          player.cleanSpeedBonus=.2;
+          const speed=player.speed=player.normalSpeed=player.maxSpeed*1.2;
+          let selected, early=false, minSpeed=speed, hits=0;
+          while(player.z<(palaceUp+5)*SEGMENT_LENGTH && raceElapsed<1800){
+            keys.left=player.x>target+.025; keys.right=player.x<target-.025; keys.boost=false;
+            advanceRaceStep(dt);
+            if(player.ducalRoute){
+              selected=player.ducalRoute;
+              if(player.z<divide*SEGMENT_LENGTH)early=true;
+            }
+            minSpeed=Math.min(minSpeed,player.speed);
+            if(player.wallContactSide)hits++;
+          }
+          record('late-choice-'+(target?'roses':'gallery'),selected===(target?'roses':'gallery')&&
+            !early&&!hits&&minSpeed>=speed-.01,{selected,early,hits,minSpeed,speed});
+          player.z=(divide+6)*SEGMENT_LENGTH;
+          player.x=split;
+          const bonus=player.cleanSpeedBonus,prior=player.speed;
+          applyRoadContact(dt,target?-3:3);
+          record('soft-hedge-'+selected,!player.wallContactSide&&player.speed===prior&&player.cleanSpeedBonus===bonus&&
+            (target?player.x>split:player.x<split),{x:player.x,bonus,speed:player.speed});
+        }
+        // Check the whole canvas of the landscape, including space for the gilt frame.
+        const pictures=[...course.pictureMounts].filter(([,key])=>key==='mocenigo')
+          .flatMap(([mark])=>mark.panels).filter(panel=>Math.abs(panel.point[0]-DUCAL_WEST)<1);
+        const ends=pictures.flatMap(panel=>panel.far.map(vertex=>vertex[2]));
+        record('right-hand-exit-painting-clears-portal',ends.length>0&&Math.min(...ends)>98+DUCAL_PORTAL_HALF+.4&&
+          Math.max(...ends)<DUCAL_NORTH-.4,[Math.min(...ends),Math.max(...ends)]);
+        for(const turbo of [false,true]){
+          startRace(); state='playing'; opponents.length=0;
+          player.z=(flood-18)*SEGMENT_LENGTH;
+          player.x=0; player.cleanSpeedBonus=.2; player.boosts=1;
+          const speed=player.normalSpeed=player.speed=player.maxSpeed*1.2;
+          let yaw=getWorldRaceCamera(course).yaw, peak=0, minSpeed=speed, wet=false, boosted=false, hits=0;
+          while(player.z<(dry+8)*SEGMENT_LENGTH && raceElapsed<15000){
+            keys.left=player.x>.025; keys.right=player.x<-.025; keys.boost=turbo;
+            advanceRaceStep(dt);
+            const next=getWorldRaceCamera(course).yaw, delta=next-yaw;
+            peak=Math.max(peak,Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))/dt);
+            yaw=next;
+            if(acquaSpray(player)>0){wet=true;boosted ||= player.isBoosting;}
+            minSpeed=Math.min(minSpeed,player.speed);
+            hits+=!!player.wallContactSide;
+          }
+          record('piazza-speed-and-camera-'+(turbo?'turbo':'normal'),player.z>dry*SEGMENT_LENGTH&&wet&&
+            boosted===turbo&&minSpeed>=speed-.01&&!hits&&peak<1.6&&!acquaSpray(player),
+            {wet,boosted,hits,minSpeed,speed,peakDegreesPerSecond:peak*180/Math.PI});
         }
         // Identical local x and race progress must not cause contact through a wall.
         startRace();state='playing';opponents.length=1;

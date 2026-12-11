@@ -4737,7 +4737,7 @@ const LANES = 3; const ROAD_WIDTH = 2250; const CAMERA_HEIGHT = 700; const CAMER
 const LEVEL_HILLS = 3, LEVEL_HIGHWAY = 4, LEVEL_DREAM = 5, LEVEL_SPACE = 6, LEVEL_PARADISE = 7, LEVEL_ORBITAL = 8, LEVEL_COAST = 9, LEVEL_BLACKOUT = 10, LEVEL_COASTER = 11, LEVEL_BACKYARD = 12, LEVEL_RIVER = 13;
 const COASTER_LENGTH = 2240, BACKYARD_LENGTH = 1800, RIVER_LENGTH = 2575;
 const LEVEL_VENICE=14,LEVEL_KYOTO=15,LEVEL_ANDES=16,LEVEL_HIMALAYA=17;
-const VENICE_LENGTH=1208,KYOTO_LENGTH=1280,ANDES_LENGTH=1336,HIMALAYA_LENGTH=3600;
+const VENICE_LENGTH=1608,KYOTO_LENGTH=1280,ANDES_LENGTH=1336,HIMALAYA_LENGTH=3600;
 const LEVELS = [
   { id: 1, name: 'NEON CITY', tag: 'DOWNTOWN / 1989', color: '#ffe066', segments: 1150,
     description: "The last light hangs between the towers. Electric palms flash past on the way to the river. Across the suspension bridge, the whole skyline fits between the cables." },
@@ -4766,7 +4766,7 @@ const LEVELS = [
   { id: LEVEL_RIVER, name: 'CONCRETE RIVER', tag: 'L.A. FLOOD CHANNEL', color: '#65f3e1', segments: RIVER_LENGTH,
     description: "Cross the industrial junction and break through the flood district gate. Ride the painted banks beneath the viaducts, then take the ramp out on the right. The feeder leads straight toward the Los Angeles skyline." },
   { id: LEVEL_VENICE, name:'VENICE CARNIVAL', tag:'MASQUERADE / GRAND CANAL', color:'#ffc681', segments:VENICE_LENGTH,
-    description:"Burst through the palace gates beyond the Rialto. Line up for the narrow planks and race through the gallery, or take the wide path through the roses on the right. Cross the floating masked ball before the final-lap fireworks over the piazza." },
+    description:"Burst through the palace gates beyond the Rialto. Line up for the narrow planks and race through the gallery, or take the wide path through the roses on the right. Cross the floating masked ball, then race through the arcades and send water flying across Piazza San Marco under the final-lap fireworks." },
   { id: LEVEL_KYOTO, name:'KYOTO', tag:'CASTLE TOWN / SAMURAI ERA', color:'#ff9d9a', segments:KYOTO_LENGTH,
     description:"Lanterns glow under the cherry blossoms. The red torii lead to a castle of layered gabled roofs and banners. Through the outer gate, the descent opens into a run of bends." },
   { id: LEVEL_ANDES, name:'ANDES', tag:'STONE TERRACES / CLOUD FOREST', color:'#b6d887', segments:ANDES_LENGTH,
@@ -10284,6 +10284,15 @@ function worldDepthQueue(camera,viewDistance,insideGallery=false) {
       if(!inView(p,panel.radius))continue;
       if(panel.normal && (camera.eye[0]-panel.point[0])*panel.normal[0]+(camera.eye[2]-panel.point[2])*panel.normal[1]<=0)continue;
       if(!mark.surface && p.z-panel.radius>32)continue;
+      if(mark.image.farInk && p.z-panel.radius>38){
+        // Garden textures can be hundreds of tiny Canvas clips behind the
+        // palace. Keep their silhouette up to the far side of the garden.
+        if(p.z-panel.radius<106){
+          const q=panel.far;
+          face([q[0],q[1],q[2],q[5]],mark.image.farInk);
+        }
+        continue;
+      }
       const vertices=p.z<Math.max(14,panel.radius*1.65)?panel.near:panel.far;
       layer=insideGallery&&mark.marble?1:layerAt(panel.point);
       decalTriangles(vertices,mark.image);
@@ -10320,7 +10329,8 @@ function projectWorldSprite(object, point, camera, viewDistance) {
   let halfWidth, above, below;
   if (actor.kind==='car') {
     const width = Math.min(270, actor.carWidth*actor.scaleX);
-    const spraying=currentLevel===LEVEL_RIVER&&raceElapsed-actor.car.riverSplashAt<650;
+    const spraying=(currentLevel===LEVEL_RIVER&&raceElapsed-actor.car.riverSplashAt<650)||
+      (currentLevel===LEVEL_VENICE&&acquaSpray(actor.car)>0);
     halfWidth = width*(spraying?1.82:.84)+23;
     above = below = width*.82+22;
   } else if (actor.kind==='sign') {
@@ -10463,7 +10473,7 @@ function createWorldDepthRenderer() {
     void main() { gl_FragColor=texture2D(uAtlas,vUV); }
   `,['aPosition','aUV'],['uAtlas']);
   const staticBuffers=new WeakMap(),paintBuffers=new WeakMap(),paintTextures=new WeakMap(),movingBuffer=gl.createBuffer(),spriteBuffer=gl.createBuffer();
-  let decalProgram;
+  let decalProgram,sanMarcoMirror;
   const anisotropic=gl.getExtension('EXT_texture_filter_anisotropic');
   const paintAnisotropy=anisotropic?Math.min(8,gl.getParameter(anisotropic.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1;
   const atlas=document.createElement('canvas'), atlasContext=atlas.getContext('2d');
@@ -10662,6 +10672,15 @@ function createWorldDepthRenderer() {
       drawBuffer(solid,movingBuffer,[3,3,2],moving.vertices.length/8);
     }
     drawDecals(course,camera);
+    if(course.acquaMap){
+      // Warm the water shader during the countdown. On older WebGL drivers
+      // the wet tiles and lamp glints also work without this extra pass.
+      if(sanMarcoMirror===undefined){
+        try{sanMarcoMirror=makeSanMarcoMirror(gl,course,setWorldView,drawBuffer);}
+        catch(error){sanMarcoMirror=null;console.warn('Using simple San Marco reflections.',error);}
+      }
+      if(camera.eye[2]<-50&&camera.eye[0]<-80)sanMarcoMirror?.(camera,time);
+    }
     drawBillboards(sprites,time,backyard);
   }
   // Let the browser composite the transparent world over the 2D sky.
@@ -10873,6 +10892,7 @@ function drawCoasterActor(actor,time) {
     else drawCarSprite(cx,cy,sc,car.color||'#ffe066',isPlayer,angle,clamp(car.speed/player.maxSpeed,0,1),car.hitFlash,
       car.isBoosting,car.finished||state==='countdown');
     if(currentLevel===LEVEL_RIVER)drawRiverSpray(actor);
+    if(currentLevel===LEVEL_VENICE)drawAcquaSpray(actor,time);
     if(isPlayer&&car.wallContactSide&&car.speed>80) {
       const side=car.wallContactSide||Math.sign(car.x);
       const strike=x+side*actor.carWidth*scaleX*.57;
@@ -10934,6 +10954,13 @@ function drawCoasterActor(actor,time) {
 
 function drawWorldActor(actor,time,backyard) {
   if(actor.kind==='masquerader')drawMasquerader(actor,time);
+  else if(actor.kind==='veniceFork'){
+    ctx.save();ctx.translate(actor.x,actor.y);ctx.scale(actor.scaleX,actor.scaleY);
+    ctx.globalAlpha=actor.alpha;
+    ctx.fillStyle='#ffda82';ctx.fillRect(-.078,-.23,.156,.79);
+    ctx.drawImage(actor.image,-.56,-1.16,1.12,1.12);
+    ctx.restore();
+  }
   else if(actor.kind==='veniceLamp')drawVeniceLampGlow(actor);
   else if(actor.kind==='veniceMooring')drawVeniceMooring(actor);
   else if(actor.kind==='riverNotice')drawRiverNotice(actor);
@@ -13301,8 +13328,12 @@ const VENICE_STATIONS=[
   [-141,98,1.85],[-154.78,95.26,1.85],[-166.46,87.46,1.85],[-174.26,75.78,1.85],
   [-177,62,1.85],[-177,52,1.85],[-177,44,1.85],[-177,37,2.96],[-177,30.5,4],
   [-177,22,4],[-177,10,4],[-177,.4,4],[-177,-7,2.85],[-177,-14,1.77],
-  [-174.41,-27.01,1.7],[-167.04,-38.04,1.7],[-156.01,-45.41,1.7],[-143,-48,1.7],
-  [-128,-48,1.7],[-110,-48,1.7],[-92,-48,1.7],[-75,-48,1.7]
+  [-177,-26,1.7],[-177,-39,1.7],[-177,-56,1.7],[-177,-74,1.7],[-177,-92,1.7],
+  [-177,-108,1.7],[-177,-125,1.7],[-177,-142,1.7],[-177,-155,1.7],
+  [-174.64,-166.86,1.7],[-167.92,-176.92,1.7],[-157.86,-183.64,1.7],[-146,-186,1.7],
+  [-134.14,-183.64,1.7],[-124.08,-176.92,1.7],[-117.36,-166.86,1.7],[-115,-155,1.7],
+  [-115,-142,1.7],[-115,-126,1.7],[-115,-110,1.7],[-115,-94,1.7],[-115,-80,1.7],
+  [-112.56,-67.75,1.7],[-105.63,-57.37,1.7],[-95.25,-50.44,1.7],[-83,-48,1.7],[-71,-48,1.7]
 ];
 
 const ANDES_STATIONS=[
@@ -13410,15 +13441,19 @@ function venicePanel(course,image,corners,columns=1,rows=1,material='wall'){
 
 // Named cross-sections tie the road surface, the ship and the palace openings
 // to the same samples. Each landing is a real junction between two materials.
+const DUCAL_PORTAL_HALF=5.66;
 const DUCAL_EAST=-32,DUCAL_WEST=-94,DUCAL_FLOOR=5.8,DUCAL_SOUTH=83,DUCAL_NORTH=110,DUCAL_CEILING=9.6;
-const VENICE_SPLIT=1.32, VENICE_GARDEN_Y=1.85, VENICE_SHIP_HALF=3.35;
+const VENICE_SPLIT=1.21, VENICE_GARDEN_Y=1.85, VENICE_SHIP_HALF=3.35;
+const VENICE_HEDGE_LENGTH=40; // Segments until the rose path reaches its full width.
 const veniceEase=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 function layOutVeniceCrossings(course){
   const at=(x,z)=>course.frames.indexOf(veniceCourseFrame(course,x,z));
   const c=course.crossings={
-    gate:at(61,92),divide:at(16,98),palaceUp:at(-5,98),balcony:at(-26,98),
+    gate:at(61,92),divide:at(7.5,98),palaceUp:at(-5,98),balcony:at(-26,98),
     window:at(DUCAL_EAST,98),palaceExit:at(DUCAL_WEST,98),palaceDown:at(-115,98),join:at(-138,98),
-    quay:at(-177,44),bow:at(-177,30.5),stern:at(-177,.4),pier:at(-177,-14)
+    quay:at(-177,44),bow:at(-177,30.5),stern:at(-177,.4),pier:at(-177,-14),
+    arcade:at(-177,-31),flood:at(-177,-91),flock:at(-177,-126),turn:at(-177,-155),
+    campanile:at(-146,-186),columns:at(-115,-109),dry:at(-115,-96)
   };
   const {frames,track,metresPerSegment:step}=course;
   // Flat sills and straight structural spans. Keep the tyres on one smooth
@@ -13471,6 +13506,7 @@ function layOutVeniceCrossings(course){
   // centrelines including both ramps, without altering clocks or engines.
   course.routeMetrics={gallery:[],roses:[]};
   course.roseCurves=[];
+  course.forkEdges=Array.from({length:VENICE_HEDGE_LENGTH+1},(_,n)=>veniceDivider(course,c.divide+n));
   const length=(p,q)=>Math.hypot(...q.point.map((v,k)=>v-p.point[k]));
   for(let i=c.divide;i<c.join;i++){
     const a=veniceGardenFrame(course,frames[i]),b=veniceGardenFrame(course,frames[i+1]);
@@ -13492,6 +13528,7 @@ function veniceSurface(course,i){
   if(i>=c.quay&&i<c.bow)return 'boarding';
   if(i>=c.bow&&i<c.stern)return 'deck';
   if(i>=c.stern&&i<c.pier)return 'landing';
+  if(i>=c.flood&&i<c.dry)return 'acqua';
   return 'stone';
 }
 function veniceInFork(course,i){
@@ -13505,7 +13542,7 @@ function veniceGardenFrame(course,base){
   // right-hand garden, with its own horizontal tangent and no ramp pitch.
   const {divide,join}=course.crossings,x=base.point[0],start=course.frames[divide].point[0];
   const span=start-course.frames[join].point[0],phase=Math.PI*(start-x)/span;
-  const radius=42.1,offset=radius*Math.sin(phase)**2;
+  const radius=40.9,offset=radius*Math.sin(phase)**2;
   const slope=Math.sin(phase*2)*radius*Math.PI/span,len=Math.hypot(1,slope);
   return {point:[x,VENICE_GARDEN_Y,98+offset],right:[slope/len,0,1/len],bank:0};
 }
@@ -13520,44 +13557,72 @@ function veniceTravel(car,dt){
 }
 function veniceSeparateRoutes(a,b){
   if(!a.ducalRoute||!b.ducalRoute||a.ducalRoute===b.ducalRoute)return false;
-  // On the shared gravel at either end the two lanes still overlap. Use
-  // normal contacts and let traffic plan its merge before the routes meet.
+  // Contacts resume where the two paths rejoin on open gravel.
   const {divide,join}=activeWorldCourse().crossings;
   const i=(a.ducalRoute==='roses'?a:b).z/SEGMENT_LENGTH;
-  return i>divide+8&&i<join-8;
+  return i>=divide&&i<join-8;
 }
 function venicePassageWidth(course,i){
-  const w=course.halfWidth;
+  const w=course.halfWidth,{flood,dry}=course.crossings;
+  if(i>=flood&&i<dry)return w+.58*veniceEase(Math.min(i-flood,dry-i)/21);
   for(const [start,end,half] of course.gangways){
     const gap=Math.max(0,start-i,i-end)*course.metresPerSegment;
-    const taper=half===WORLD_CAR_WIDTH?14:10;
+    const taper=start===course.crossings.palaceUp&&i<start
+      ?(start-course.crossings.divide)*course.metresPerSegment:half===WORLD_CAR_WIDTH?14:10;
     if(gap<taper)return half+(w-half)*veniceEase(gap/taper);
   }
   return w;
 }
+// The point of the planted island is the decision line. Before that line
+// there is one uninterrupted gravel drive, including for the AI planner.
+function veniceDivider(course,i){
+  const c=course.crossings,d=(i-c.divide)*course.metresPerSegment;
+  const t=clamp((i-c.divide)/(c.palaceUp-c.divide),0,1);
+  const road=course.frames[i],garden=veniceGardenFrame(course,road);
+  const galleryEdge=VENICE_SPLIT+(WORLD_CAR_WIDTH-VENICE_SPLIT)*veniceEase(t);
+  const north=98+VENICE_SPLIT+.15*d+.65*veniceEase((d-5)/10);
+  const roseEdge=Math.max(-course.halfWidth,(north-garden.point[2])/garden.right[2]);
+  return {galleryEdge,roseEdge,road,garden};
+}
+function veniceAtDivider(car,side){
+  const {divide,palaceUp}=activeWorldCourse().crossings,i=car.z/SEGMENT_LENGTH;
+  if(i<divide)return false;
+  return car.ducalRoute==='roses'?side<0&&i<divide+VENICE_HEDGE_LENGTH:i<palaceUp;
+}
 function veniceRoadLimits(z,car){
   const course=activeWorldCourse(),i=z/SEGMENT_LENGTH,c=course.crossings;
-  const inset=course.railInset+WORLD_CAR_WIDTH*.5;
-  const outer=Math.min(course.railLimit,(venicePassageWidth(course,i)-inset)/course.halfWidth);
+  const w=course.halfWidth,inset=course.railInset+WORLD_CAR_WIDTH*.5;
+  const outer=(venicePassageWidth(course,i)-inset)/w;
   if(!veniceInFork(course,i))return {left:outer,right:outer};
-  const d=(i-c.divide)*course.metresPerSegment;
-  const split=VENICE_SPLIT/course.halfWidth;
-  if(veniceRoute(car,course)==='roses'){
-    const left=veniceEase((d-4)/22)*(course.railLimit+split)-split;
-    return {left,right:course.railLimit};
+  const roses=veniceRoute(car,course)==='roses';
+  if(i<c.divide+VENICE_HEDGE_LENGTH && (roses||i<c.palaceUp)){
+    const n=Math.floor(i),a=course.forkEdges[n-c.divide],b=course.forkEdges[n+1-c.divide];
+    const edge=roses?'roseEdge':'galleryEdge';
+    const boundary=a[edge]+(b[edge]-a[edge])*(i-n);
+    const clearance=inset*veniceEase((i-c.divide)/8);
+    if(roses)return {left:Math.min(course.railLimit,(-boundary-clearance)/w),right:course.railLimit};
+    return {left:outer,right:Math.min(outer,(boundary-clearance)/w)};
   }
-  return {left:outer,right:Math.min(outer,split+veniceEase((d-10)/14))};
+  if(roses)return {left:course.railLimit,right:course.railLimit};
+  return {left:outer,right:outer};
 }
+
 function buildVeniceDeck(course){
   const {frames,halfWidth:w}=course,c=course.crossings;
   for(const [start,end,half] of course.gangways)buildVeniceGangway(course,start,end,half);
   const cuts=new Set([...Object.values(c),c.gate-26]);
+  // Use the very same samples for the drivable edges and the hedge faces.
+  for(let i=c.divide;i<=c.divide+VENICE_HEDGE_LENGTH+4;i++)cuts.add(i);
   for(let i=0;i<=course.length;i+=4)cuts.add(i);
   const stops=[...cuts].sort((a,b)=>a-b);
   for(let j=1;j<stops.length;j++){
     const i=stops[j-1],end=stops[j],a=frames[i],b=frames[end],[x,,z]=a.point;
     const material=veniceSurface(course,i);
     if(veniceInFork(course,i))buildVeniceRosePath(course,i,end);
+    if(i>=c.divide && i<c.palaceUp){
+      buildVeniceDivider(course,i,end);
+      continue;
+    }
     if(material==='gallery'){
       const width=n=>venicePassageWidth(course,n);
       venicePanel(course,veniceVelvet(),[coasterOffset(b,-width(end),.027),coasterOffset(b,width(end),.027),
@@ -13574,8 +13639,12 @@ function buildVeniceDeck(course){
       continue;
     }
     if(material==='gravel'){
-      const plaza=i>=c.divide-8;
+      const plaza=i>=c.palaceDown;
       veniceGravelPanel(course,a,b,plaza?10:w,plaza?10:w);
+      continue;
+    }
+    if(material==='acqua'){
+      buildAcquaLane(course,i,end);
       continue;
     }
     if(material!=='stone')continue;
@@ -13682,16 +13751,61 @@ function veniceGravel(){
     for(let j=0;j<20;j++){
       g.fillStyle='rgba(99,70,64,.04)';g.fillRect(random()*512,0,3+random()*8,128);
     }
-  });
+  },'#b99a7c');
 }
 function veniceGravelPanel(course,a,b,w,v){
   venicePanel(course,veniceGravel(),[coasterOffset(b,-v),coasterOffset(b,v),coasterOffset(a,w),coasterOffset(a,-w)],3,1);
 }
 function buildVeniceRosePath(course,i,end){
-  const a=veniceGardenFrame(course,course.frames[i]),b=veniceGardenFrame(course,course.frames[end]);
-  a.point[1]+=.012;b.point[1]+=.012;
-  veniceGravelPanel(course,a,b,course.halfWidth,course.halfWidth);
+  const edge=n=>{
+    const f=veniceGardenFrame(course,course.frames[n]);
+    const inner=course.forkEdges[n-course.crossings.divide]?.roseEdge??-course.halfWidth;
+    return [coasterOffset(f,inner),coasterOffset(f,course.halfWidth)];
+  };
+  const [l,r]=edge(i),[u,v]=edge(end);
+  venicePanel(course,veniceGravel(),[u,v,r,l],2,1);
+  // Continue the inner border alongside the rising ramp to the first parterre.
+  if(i>=course.crossings.palaceUp&&i<course.crossings.divide+VENICE_HEDGE_LENGTH+4){
+    const inner=p=>[p[0],p[1],p[2]-.78],top=p=>[p[0],p[1]+1.11,p[2]];
+    venicePanel(course,veniceHedgeArt(false,false),[top(u),top(l),l,u]);
+    venicePanel(course,veniceHedgeArt(true,true),[top(inner(u)),top(u),top(l),top(inner(l))]);
+  }
 }
+function buildVeniceDivider(course,i,end){
+  const {divide,palaceUp}=course.crossings;
+  const edge=n=>{
+    const {road,garden,galleryEdge,roseEdge}=course.forkEdges[n-divide];
+    const left=-venicePassageWidth(course,n);
+    return {left:coasterOffset(road,left),border:coasterOffset(road,left-1.24),
+      straight:coasterOffset(road,galleryEdge),right:coasterOffset(garden,roseEdge)};
+  };
+  const a=edge(i),b=edge(end);
+  venicePanel(course,veniceGravel(),[b.left,b.straight,a.straight,a.left],2,1);
+  const m=coasterMesh(course,a.left,9);
+  const lift=([x,y,z],h)=>[x,y+h,z];
+  const hedge=(p,q,r,s,up,next)=>{
+    const l=lift(p,up),u=lift(q,next),v=lift(r,next),h=lift(s,up);
+    for(const [near,far,top,back] of [[p,q,u,l],[s,r,v,h]]){
+      venicePanel(course,veniceHedgeArt(false,false),[back,top,far,near]);
+      m.beams.push([lift(near,.1),lift(far,.1),.14,'#f2cd96']);
+    }
+    venicePanel(course,veniceHedgeArt(true,true),[l,u,v,h]);
+    if(end===palaceUp)venicePanel(course,veniceHedgeArt(false,false),[u,v,r,q]);
+  };
+  const height=n=>.83+.28*veniceEase((n-divide)/9);
+  hedge(a.straight,b.straight,b.right,a.right,height(i),height(end));
+  hedge(a.left,b.left,b.border,a.border,.70,.70);
+  if(i===divide){
+    const p=veniceStation(course.frames[divide]),u=VENICE_SPLIT;
+    const sign=veniceArt('garden-fork',128,128,g=>{
+      veniceShape(g,'M64 3 L125 64 L64 125 L3 64 Z','#8f2943','#ffdf8a',7);
+      veniceShape(g,'M64 95 V71 L40 49 M64 71 L88 49 M40 70 V49 H61 M67 49 H88 V70',null,'#ffecab',8);
+    });
+    course.forkMarker={kind:'veniceFork',image:sign,point:p(u,1.35,-.09),size:1.41};
+    m.beams.push([a.straight,lift(a.straight,.89),.16,'#ecc078']);
+  }
+}
+
 function veniceHedgeArt(roses,top){
   return veniceArt('bosso-'+roses+'-'+top,256,128,g=>{
     g.scale(1,128/96);
@@ -13717,7 +13831,7 @@ function veniceHedgeArt(roses,top){
       veniceEllipse(g,x,y,r*.76,r*.72,high);veniceEllipse(g,x+.6,y+.5,r*.53,r*.56,mid);
       veniceEllipse(g,x-.6,y+1,r*.24,r*.27,dark);
     }
-  });
+  },top?'#436248':'#224537');
 }
 function veniceHedge(course,a,b,height,depth,roses=false){
   const [x,,z]=a,dx=b[0]-x,dz=b[2]-z,len=Math.hypot(dx,dz);
@@ -13870,6 +13984,12 @@ function buildDucalFountain(course){
 }
 function drawDucalParkMotion(course,painter,time,camera){
   drawDucalGate(course,painter,camera);
+  // Fade the marker as soon as the car passes the nose, before it crosses
+  // the chase camera on a last-moment change of direction.
+  const remaining=course.crossings.divide-player.z/SEGMENT_LENGTH;
+  if(remaining>=-1.6&&remaining<129){
+    painter.sprite({...course.forkMarker,alpha:veniceEase((remaining+1.6)/1.6)});
+  }
   const f=camera.view([39,4.2,85.2]);
   if(worldReducedMotion.matches||f.z< -4||f.z>54||Math.abs(f.x)>f.z+8)return;
   course.waterJets.forEach((jet,i)=>{
@@ -13915,7 +14035,7 @@ function buildDucalPark(course){
   }
   // Formal parterres flank the drive. The gilded chains only span side paths.
   for(const side of [-1,1]){
-    for(const [from,to] of [[5,13],[22,31],[45,53],[63,72]]){
+    for(const [from,to] of [[5,13],[22,31],[45,53],[63,80]]){
       const a=course.frames[c.gate+from],b=course.frames[c.gate+to];
       veniceHedge(course,coasterOffset(a,side*5.86),coasterOffset(b,side*5.86),1.52,1.34);
     }
@@ -13941,8 +14061,8 @@ function buildDucalPark(course){
     }
     // Roses and low clipped box run alongside the gravel, out of the racing line.
     const rose=i=>veniceGardenFrame(course,course.frames[i]);
-    for(let i=c.divide+12;i<c.join-12;i+=8){
-      if(side<0&&(i<c.divide+34||i+8>c.join-34))continue;
+    for(let i=c.divide+(side<0?VENICE_HEDGE_LENGTH+4:0);i<c.join-12;i+=8){
+      if(side<0&&i+8>c.join-34)continue;
       const a=rose(i),b=rose(Math.min(i+8,c.join-12));
       const u=side*(w+1.09);
       veniceHedge(course,coasterOffset(a,u),coasterOffset(b,u),1.46,1.86,true);
@@ -13957,7 +14077,7 @@ function buildDucalPark(course){
       veniceLamp(course,x,z,1.85);
     }
   }
-  const sign=veniceStation(course.frames[c.divide-13]);
+  const sign=veniceStation(course.frames[c.divide-27]);
   const m=coasterMesh(course,sign(0,3,0),12);
   for(const u of [-5.62,5.62]){
     m.beams.push([sign(u,-.28,0),sign(u,7.63,0),.16,'#453243'],[sign(u,6.97,0),sign(u,7.32,0),.27,'#f3c265']);
@@ -13968,7 +14088,7 @@ function buildDucalPark(course){
     venicePanel(course,veniceInscription(name),[sign(a,7.13,0),sign(b,7.13,0),sign(b,5.75,0),sign(a,5.75,0)],2,1);
   }
   // The mosaic starts before the decision point and follows the right fork.
-  for(let n=-16;n<=18;n+=5){
+  for(let n=-30;n<=16;n+=5){
     const f=course.frames[c.divide+n],rose=n>0?veniceGardenFrame(course,f):f;
     const p=veniceStation(rose);
     for(const s of [-1,1]){
@@ -13990,6 +14110,419 @@ function buildDucalPark(course){
   }
   const arch=t=>q((t-.5)*10.16,3.83+1.37*Math.sin(t*Math.PI),0);
   for(let i=0;i<20;i++)iron.beams.push([arch(i/20),arch((i+1)/20),.13,'#211d28']);
+}
+
+// The Procuratie frame the view of the five domes. The last arch opens
+// onto one continuous flooded marble floor, including the driving line.
+function buildProcuratie(course){
+  const c=course.crossings,p=veniceStation(course.frames[c.arcade]);
+  const span=(c.flood-c.arcade)*course.metresPerSegment/8;
+  const ivory=['#f5d6ab','#b88980','#ffedb9'],rose=['#c08479','#905975','#f1b58b'];
+  const arch=veniceArt('procuratie',512,256,g=>{
+    g.scale(2,2);
+    veniceShape(g,'M0 128 V0 H256 V128 H238 V95 C238 -5 18 -5 18 95 V128 Z','#aa6872');
+    for(let i=0;i<17;i++){
+      const a=i*Math.PI/17,b=(i+1)*Math.PI/17;
+      g.beginPath();g.ellipse(128,95,120,87,0,a+Math.PI,b+Math.PI);
+      g.ellipse(128,95,109,75,0,b+Math.PI,a+Math.PI,true);g.closePath();
+      g.fillStyle=i%2?'#fbd99d':'#edb68d';g.fill();
+    }
+    for(const x of [0,238]){
+      g.fillStyle='#ffdda5';g.fillRect(x,88,18,40);
+      g.fillStyle='#ffefa6';g.fillRect(x-4,90,25,4);
+      g.fillStyle='#c58863';g.fillRect(x+4,95,4,33);
+    }
+    for(const x of [32,224]){veniceEllipse(g,x,22,12,12,'#ffc471');veniceEllipse(g,x,22,10,10,'#86344b');}
+    veniceShape(g,'M118 5 H138 L134 24 L128 30 L122 24 Z','#fff0ad');
+    g.fillStyle='#e99a61';g.fillRect(0,0,256,5);
+  });
+  for(let n=0;n<=8;n++){
+    const v=n*span,m=coasterMesh(course,p(0,4,v),13);
+    for(const side of [-1,1]){
+      const u=side*6.28;
+      for(const [a,b,r] of [[-.42,.48,.86],[.48,4.83,.56],[4.83,5.16,.71],[5.16,5.5,.87]]){
+        venicePrism(m,p,u-r,u+r,a,b,v-r,v+r,a===.48?rose:ivory);
+      }
+      const l=p(u-side*.64,3.54,v);
+      m.beams.push([p(u-side*.64,2.77,v),l,.28,'#ffde84']);
+      course.props.push({kind:'veniceLamp',point:l,size:1.75});
+      if(n===8)continue;
+      venicePanel(course,arch,[p(u,8.35,v),p(u,8.35,v+span),p(u,3.44,v+span),p(u,3.44,v)],3,2);
+      venicePanel(course,veniceFacade(n%3?'rose':'clay'),[p(side*10.4,9.1,v),p(side*10.4,9.1,v+span),
+        p(side*10.4,-.37,v+span),p(side*10.4,-.37,v)],2,2);
+      m.beams.push([p(u-side*.65,5.2,v),p(u-side*.65,5.2,v+span),.18,'#ffbf6a']);
+    }
+    venicePanel(course,arch,[p(-6.78,8.47,v),p(6.78,8.47,v),p(6.78,3.25,v),p(-6.78,3.25,v)],4,2);
+    if(n===8)break;
+    venicePanel(course,veniceHallSurface('coffer'),[p(-6.4,8.38,v),p(6.4,8.38,v),p(6.4,8.38,v+span),p(-6.4,8.38,v+span)],4,3);
+    const t=v+.5*span;
+    m.beams.push([p(0,8.4,t),p(0,6.32,t),.065,'#e4ad55']);
+    venicePrism(m,p,-.35,.35,6.32,7.19,t-.35,t+.35,['#fff4bf','#ffa961','#ffd480']);
+    for(const h of [6.32,7.16])m.beams.push([p(-.48,h,t),p(.48,h,t),.13,'#b77141']);
+    course.props.push({kind:'veniceLamp',point:p(0,6.76,t-.36),size:2.35});
+  }
+  venicePanel(course,veniceInscription('PIAZZA SAN MARCO'),[p(-5.4,9.2,-.12),p(5.4,9.2,-.12),p(5.4,7.45,-.12),p(-5.4,7.45,-.12)],3,1);
+}
+
+function sanMarcoFigure(lion){
+  return veniceArt(lion?'leone-marciano':'san-todaro',256,256,g=>{
+    const gold=veniceGradient(g,18,225,[[0,'#ffef9e'],[.56,'#e39e46'],[1,'#945543']]);
+    const line=(d,fill=gold)=>veniceShape(g,d,fill,'#613a3d',3);
+    if(lion){
+      // Winged lion with a paw resting on the open gospel.
+      line('M93 135 Q98 29 238 22 Q216 49 195 59 L230 54 Q211 80 177 89 L208 84 Q182 110 133 127 L114 147Z');
+      for(let j=0;j<4;j++)veniceShape(g,'M110 128 Q128 '+(76+j*10)+' '+(220-11*j)+' '+(34+j*19),null,'#ad6036',4);
+      line('M77 115 Q120 131 166 123 Q220 108 224 155 Q222 180 230 212 L204 214 L177 179 L170 214 L145 214 L158 169 L108 169 L98 210 L69 210 L73 180 L39 185 L35 165 L63 154 Z');
+      line('M67 149 Q31 142 44 117 L22 104 L33 90 Q28 66 64 66 Q96 60 105 93 L119 136 L99 127 L97 152 L82 144 L77 164 Z');
+      veniceEllipse(g,52,93,4,4,'#35263b');
+      line('M10 178 L36 183 L60 177 L65 213 H14 Z','#fff6bd');
+      veniceShape(g,'M38 182 V212 M202 130 Q246 94 242 153 Q248 178 234 182',null,'#ffcb71',5);
+    }else{
+      line('M117 154 L138 154 L144 216 L158 225 H127 Z M98 142 L115 154 L89 224 L62 221 L77 211 Z','#f7dab1');
+      line('M91 68 Q114 53 141 69 L175 97 L160 116 L143 93 L157 173 Q121 145 79 168 L89 94 L56 113 L50 99 Z','#b3c9b9');
+      veniceEllipse(g,116,43,20,25,'#ffe7b5');
+      line('M87 52 Q86 5 129 16 Q147 20 142 55 L131 36 Z');
+      line('M48 218 L47 36 L39 35 L49 8 L59 35 H52 L54 218 Z');
+      veniceEllipse(g,168,122,31,43,'#ffd57b');veniceEllipse(g,168,122,26,38,'#4e8581');
+      veniceShape(g,'M168 97 V146 M153 121 H183',null,'#ffe291',6);
+      line('M17 225 L65 211 L88 224 L171 213 L218 220 L243 209 L226 234 H16 Z','#66938e');
+    }
+  });
+}
+
+function buildSanMarcoBasilica(course){
+  const p=veniceLocal(-175,-202,Math.PI),m=coasterMesh(course,p(0,18,7),43);
+  const bay=veniceArt('san-marco-mosaic',256,512,g=>{
+    g.fillStyle='#d5a086';g.fillRect(0,0,256,512);
+    for(const y of [0,250]){
+      g.save();g.translate(0,y);
+      const gold=veniceGradient(g,28,192,[[0,'#fff3ac'],[.44,'#ffbb58'],[1,'#aa4b35']]);
+      for(const [r,fill] of [[124,'#ffdf95'],[115,'#a26554'],[109,'#ffe6af'],[98,'#9b6158'],[90,gold]]){
+        g.beginPath();g.arc(128,133,r,Math.PI,0);g.lineTo(128+r,248);g.lineTo(128-r,248);g.fillStyle=fill;g.fill();
+      }
+      for(let i=0;i<14;i++){
+        const a=.1+i*.225;
+        veniceEllipse(g,128+103*Math.cos(a),133-103*Math.sin(a),3,3,'#893c34');
+      }
+      for(let i=-2;i<=2;i++){
+        const x=128+i*30,h=78+i*i*6;
+        veniceEllipse(g,x,h,12,12,'#ffeb91');veniceEllipse(g,x,h+3,7,9,'#a25449');
+        veniceShape(g,'M'+(x-12)+' 133 L'+(x-9)+' '+(h+11)+' Q'+x+' '+h+' '+(x+9)+' '+(h+11)+' L'+(x+12)+' 133 Z',i%2?'#4c7284':'#963f47','#f7c15d',2);
+      }
+      g.fillStyle=y?'#4b2942':'#75474a';g.fillRect(42,136,172,111);
+      for(let i=0;i<6;i++)for(let j=0;j<3;j++){
+        g.fillStyle=y?'#935046':'#ffd678';g.fillRect(50+27*i,142+33*j,21,28);
+      }
+      for(const x of [7,24,222,239]){
+        g.fillStyle='#ffedbf';g.fillRect(x,130,10,116);
+        g.fillStyle='#ce8752';g.fillRect(x+6,130,4,116);
+        g.fillStyle='#fff9be';g.fillRect(x-3,130,15,7);
+      }
+      g.fillStyle='#ffdf95';g.fillRect(0,246,256,7);g.restore();
+    }
+  });
+  course.acquaMap=sanMarcoAtlas(bay);
+  // The mosaics themselves form the facade. A second face across all five
+  // bays would sort in front of them in oblique Canvas views.
+  for(const u of [-28.5,28.5]){
+    m.faces.push([[p(u,1.3,0),p(u,17.92,0),p(u,17.92,16),p(u,1.3,16)],'#895e6e']);
+  }
+  for(let i=-2;i<=2;i++){
+    const u=i*11.4,r=i?5.65:6.25,h=i?20:24,v=i?0:-1;
+    venicePanel(course,bay,[p(u-r,h,v),p(u+r,h,v),p(u+r,1.52,v),p(u-r,1.52,v)],3,3);
+    for(const k of [-1,1]){
+      const a=u+r*k;
+      m.beams.push([p(a,1.7,v),p(a,h+.14,v),.38,'#ffdc95']);
+      const [x,y,z]=p(a,h,v);
+      veniceSpire(m,x,y,z,.77,3.46,['#ffde88','#cb8652']);
+      course.props.push({kind:'veniceLamp',point:p(a,h*.5,v-.15),size:2.14});
+      course.acquaLights.push(p(a,h*.5,v));
+    }
+  }
+  venicePanel(course,sanMarcoFigure(true),[p(-4.3,26,-1.3),p(4.3,26,-1.3),p(4.3,17.6,-1.3),p(-4.3,17.6,-1.3)],2,2);
+  // Ribs follow the dome profile. Far Canvas views use a coarser silhouette.
+  m.canvasFar={distance:77,faces:[],beams:[]};
+  for(const [u,v,r,base,h] of [[-21,6,5.9,19,7],[21,6,5.9,19,7],[-12,14,7,22,9],[12,14,7,22,9],[0,7,8.8,24,12.7]]){
+    const ring=(i,f)=>{
+      const a=i*Math.PI/7,b=f*Math.PI*.5,w=r*Math.cos(b)**.8;
+      return p(u+w*Math.sin(a),base+h*Math.sin(b),v+w*Math.cos(a));
+    };
+    for(let i=0;i<14;i++){
+      const a=ring(i,0),b=ring(i+1,0),foot=e=>[e[0],17.8,e[2]];
+      const drum=[[a,b,foot(b),foot(a)],i%2?'#e1a674':'#cd8662'];
+      m.faces.push(drum);m.canvasFar.faces.push(drum);
+      for(let k=0;k<4;k++){
+        const ink=['#31767d','#559b9b','#86bbac','#c3cb99'][k];
+        m.faces.push([[ring(i,k/4),ring(i+1,k/4),ring(i+1,(k+1)/4),ring(i,(k+1)/4)],ink]);
+        if(i>2&&i<12)m.beams.push([ring(i,k/4),ring(i,(k+1)/4),.15,'#f3c578']);
+      }
+      if(i%2===0)m.canvasFar.faces.push([[a,ring(i+2,0),ring(i+2,.5),ring(i,.5)],'#54988c'],
+        [[ring(i,.5),ring(i+2,.5),p(u,base+h,v)],'#adc697']);
+    }
+    for(const mesh of [m,m.canvasFar])mesh.beams.push([p(u,base+h-.2,v),p(u,base+h+3.45,v),.29,'#ffe088'],
+      [p(u-1,base+h+2.35,v),p(u+1,base+h+2.35,v),.23,'#ffde8a']);
+  }
+}
+
+function buildPiazzettaColumns(course){
+  const p=veniceStation(course.frames[course.crossings.columns]);
+  for(const s of [-1,1]){
+    const u=s*7.5,m=coasterMesh(course,p(u,8,0),12);
+    for(const [a,b,r] of [[-.27,.34,1.86],[.34,.71,1.59],[.71,1.76,1.23],[1.76,2,1.42],[11,11.44,1],[11.44,11.98,1.32],[11.98,12.25,1.58]])
+      venicePrism(m,p,u-r,u+r,a,b,-r,r,['#ffe3bd','#b38b8a','#f6cb95']);
+    const shaft=(i,y,r)=>p(u+r*Math.sin(i*Math.PI/6),y,r*Math.cos(i*Math.PI/6));
+    for(let i=0;i<12;i++){
+      m.faces.push([[shaft(i,2,.97),shaft(i+1,2,.97),shaft(i+1,11,.81),shaft(i,11,.81)],
+        ['#af8892','#d7aea2','#ffe1b5','#ffecca','#ffebb9','#e1b696'][i%6]]);
+    }
+    const w=s===1?2.99:2.08;
+    venicePanel(course,sanMarcoFigure(s===1),[p(u-w,17.74,0),p(u+w,17.74,0),p(u+w,11.82,0),p(u-w,11.82,0)],2,2);
+    for(const h of [2.05,11.92]){
+      course.props.push({kind:'veniceLamp',point:p(u,h,-1.34),size:2.45});
+      course.acquaLights.push(p(u,h,-1.34));
+    }
+  }
+}
+
+function acquaMarble(){
+  return veniceArt('acqua-alta',512,512,g=>{
+    g.fillStyle='#2d526c';g.fillRect(0,0,512,512);
+    for(let i=-1;i<5;i++)for(let j=-1;j<5;j++){
+      const x=i*128+64,y=j*128+64;
+      for(let k=0;k<2;k++){
+        const a=x-64*k,b=y-64*k;
+        veniceShape(g,'M'+a+' '+(b-64)+' l64 64 -64 64 -64 -64Z',k?'#294766':'#315674','#43617b',2);
+        if(k)veniceShape(g,'M'+a+' '+(b-15)+' l15 15 -15 15 -15 -15Z','#567589');
+      }
+    }
+    for(let i=0;i<950;i++){
+      const x=i*191%512,y=i*337%512;
+      g.fillStyle=['#a2e3ed47','#80d7ec2f','#161b423b','#7da7d83a'][i%4];
+      g.fillRect(x,y,5+Math.sin(i*31.4)**2*23,1+(i%3)*.51);
+    }
+  });
+}
+
+function buildAcquaLane(course,i,end){
+  const a=course.frames[i],b=course.frames[end],m=coasterMesh(course,a.point,11);
+  const c=course.crossings;
+  for(const s of [-1,1]){
+    const edge=(f,n,u,h=.015)=>coasterOffset(f,s*(venicePassageWidth(course,n)+u),h);
+    for(const [u,v,ink] of [[-.25,.02,'#ffe7ae'],[-.48,-.41,'#e1bd95'],[.02,.37,'#a06b72']]){
+      m.faces.push([[edge(a,i,u),edge(b,end,u),edge(b,end,v),edge(a,i,v)],ink]);
+    }
+    if(i%12===0){
+      const base=edge(a,i,.69),[x,,z]=base;
+      if(Math.abs(i-c.columns)<7)continue;
+      if(i%36===0){
+        veniceLamp(course,x,z,1.7);
+        course.acquaLights.push([x,5.25,z]);
+      }else{
+        const post=h=>[x,1.7+h,z];
+        for(let k=0;k<5;k++)m.beams.push([post(k*.23),post((k+1)*.23),.24,k%2?'#ee5161':'#fff3c6']);
+        veniceSpire(m,...post(1.15),.19,.25,['#ffd67d','#ffecae']);
+        course.props.push({kind:'veniceLamp',point:post(1.27),size:.72});
+      }
+    }
+  }
+}
+
+function buildSanMarco(course){
+  const {flood,dry,columns}=course.crossings;
+  // A low island under the loggia and the square keeps the lagoon below it.
+  wonderGround(course,-214,-217,-86,-48,1.44,'#716379');
+  const north=course.frames[flood].point[2],south=-202;
+  for(let i=0;i<10;i++)for(let j=0;j<10;j++){
+    const corners=(u,v)=>[-202+(i+u)*11,1.69,north+(south-north)*(j+v)/10];
+    venicePanel(course,acquaMarble(),[corners(0,1),corners(1,1),corners(1,0),corners(0,0)],4,3,'water');
+  }
+  buildProcuratie(course);buildSanMarcoBasilica(course);buildCampanile(course);buildPiazzettaColumns(course);
+  for(const side of [-1,1])for(let i=0;i<5;i++){
+    const z=-101-i*22,x=side<0?-198:-96;
+    venicePalazzo(course,x,z,side*Math.PI/2,22,10,1.52,14+(i%2)*2,'doge');
+    course.acquaLights.push([x,9,z]);
+  }
+  for(const [x,z,r,w,h,style] of [[-129,-201,Math.PI,29,14,'rose'],[-104,-201,Math.PI,21,17,'doge'],
+    [-144,-91,0,35,15,'doge'],[-101,-91,0,14,13,'clay'],[-97,-75,0,17,11,'blue'],[-133,-72,Math.PI,17,11,'clay']])
+    venicePalazzo(course,x,z,r,w,8,1.42,h,style);
+  course.piazzaStages=[flood+15,flood+71,columns-102,columns-50];
+  for(const i of course.piazzaStages){
+    const f=course.frames[i],p=veniceStation(f),m=coasterMesh(course,f.point,17);
+    for(const side of [-1,1]){
+      const u=side*10;
+      venicePrism(m,p,u-1.6,u+1.6,-.3,.55,-5.7,5.7,['#e2af91','#ae7173','#ffcc92']);
+      for(const v of [-5,5]){
+        const [x,y,z]=p(u,.55,v);
+        veniceLamp(course,x,z,y,true);
+      }
+    }
+  }
+  course.boosts.set(dry-25,.38);
+}
+
+// One reflection pass over the square. Cast the reflected sightline against
+// the four facades, reusing the artwork instead of redrawing the city.
+function sanMarcoAtlas(bay){
+  return veniceArt('san-marco-reflection',2048,256,g=>{
+    g.scale(512/110,256/55);
+    g.fillStyle=veniceGradient(g,0,55,[[0,'#1c2749'],[1,'#695675']]);g.fillRect(0,0,440,55);
+    for(let i=0;i<20;i++)g.drawImage(veniceFacade('doge'),22*i,39,22,16);
+    for(const [x,r,h] of [[6,6,7],[48,6,7],[15,7,10],[39,7,10],[27,9,14]]){
+      veniceEllipse(g,x,36,r,h,'#58aaa1');
+      g.fillStyle='#ffda79';g.fillRect(x-.28,33-h,.56,6+h);
+    }
+    for(let i=-2;i<=2;i++){
+      const h=i?18.4:22.4;
+      g.drawImage(bay,21.3+11.4*i,55-h,11.4,h);
+    }
+  });
+}
+function makeSanMarcoMirror(gl,course,setWorldView,drawBuffer){
+  const shader=compileWorldProgram(gl,`
+    attribute vec3 aPosition;
+    uniform mat3 uView;
+    uniform vec4 uLens;
+    uniform vec3 uEye;
+    varying mediump vec2 vEye;
+    varying mediump vec3 vRay;
+    void main(){
+      vEye=uEye.xz;
+      vRay=aPosition-uEye;
+      vec3 p=vRay*uView;
+      gl_Position=vec4(p.xy*uLens.xy+p.z*uLens.zw,p.z-2.0*${WORLD_NEAR},p.z);
+    }
+  `,`
+    precision mediump float;
+    varying mediump vec2 vEye;
+    uniform float uTime;
+    uniform sampler2D uMap;
+    varying mediump vec3 vRay;
+    void main(){
+      vec2 ray=vRay.xz;
+      vec2 edges=mix(vec2(-202.,-202.),vec2(-92.,-92.),step(vec2(0.),ray));
+      vec2 hit=abs(edges-vEye)/max(abs(ray),vec2(.01));
+      bool side=hit.x<hit.y;
+      float d=max(1.,min(hit.x,hit.y));
+      vec2 wall=(vEye+d*ray+202.)/110.;
+      float row=side?(ray.x>0.?1.:3.):(ray.y>0.?2.:0.);
+      float range=length(ray);
+      vec2 pos=vEye+ray+150.;
+      float wave=sin(pos.y*5.+pos.x*2.+uTime*2.2)+sin(pos.x*6.-pos.y*3.-uTime*2.6);
+      float u=(row+clamp((side?wall.y:wall.x)+wave*.004,.002,.998))*.25;
+      float v=clamp(1.+vRay.y*(d-1.)/55.+wave*.014,0.,1.);
+      vec3 ink=texture2D(uMap,vec2(u,v)).rgb;
+      float alpha=.46*smoothstep(2.,11.,range);
+      gl_FragColor=vec4(ink*vec3(.94,.90,.96)*alpha,alpha);
+    }
+  `,['aPosition'],['uEye','uView','uLens','uTime','uMap']);
+  const texture=gl.createTexture(),buffer=gl.createBuffer();
+  gl.bindTexture(gl.TEXTURE_2D,texture);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,course.acquaMap);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  const a=[-198,1.699,-202],b=[-96,1.699,-202],c=[-96,1.699,-96],d=[-198,1.699,-96];
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([...a,...b,...c,...a,...c,...d]),gl.STATIC_DRAW);
+  return (camera,time)=>{
+    gl.useProgram(shader.program);setWorldView(shader,camera);
+    gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.uniform1i(shader.uniforms.uMap,0);
+    gl.uniform1f(shader.uniforms.uTime,worldReducedMotion.matches?0:time);
+    gl.depthMask(false);gl.enable(gl.BLEND);
+    drawBuffer(shader,buffer,[3],6);
+    gl.depthMask(true);gl.disable(gl.BLEND);
+  };
+}
+
+function acquaSpray(car){
+  const {flood,dry}=activeWorldCourse().crossings,i=car.z/SEGMENT_LENGTH;
+  return veniceEase(Math.min(i-flood,dry-i)/5)*clamp(car.speed/player.maxSpeed,0,1.22);
+}
+function drawAcquaSpray(actor,time){
+  const power=acquaSpray(actor.car),w=actor.carWidth*actor.scaleX;
+  if(!power||w<5)return;
+  ctx.save();ctx.translate(actor.x,actor.y);
+  const still=worldReducedMotion.matches;
+  for(const s of [-1,1]){
+    ctx.save();ctx.scale(s*w,w);ctx.translate(-.025,-.042);
+    const seed=(actor.car.oppIdx??5)*.8+s,reach=power*(.35+.03*Math.sin(still?0:time*14+seed));
+    for(let j=0;j<3;j++){
+      ctx.fillStyle=['#7bcee166','#aae4f2aa','#e3fcffdd'][j];
+      const rise=(.52-j*.19)*reach,tip=.37+reach*(1-j*.12);
+      ctx.beginPath();ctx.moveTo(.36,.037);ctx.quadraticCurveTo(.47,-rise,tip,-rise*.68);
+      ctx.lineTo(tip-.052,-rise*.56);ctx.quadraticCurveTo(.5,-rise*.42,.41,.068);ctx.fill();
+    }
+    ctx.fillStyle='#ccf6ff';
+    if(!still)for(let j=0;j<(actor.car===player?29:8);j++){
+      const t=(time*(2.88+j%3*.39)+j*.467+seed+8)%1;
+      const x=.38+reach*t*(.83+(j%5)*.14),y=.04+reach*t*(.74*t-1.11+(j%7)*.14);
+      ctx.globalAlpha=1-t*t;
+      ctx.fillRect(x,y,.012+.012*(j%2),.013);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// Each bird follows a deterministic flight path from the same resting spot.
+// The physics clock triggers the flock once on each pass, even on a slow frame.
+function drawSanMarcoFlock(course,painter,camera){
+  const f=course.frames[course.crossings.flock],dist=camera.view(f.point);
+  if(dist.z< -16||dist.z>71||Math.abs(dist.x)>26)return;
+  const age=course.takeoff===null?0:(raceElapsed-course.takeoff)*.001;
+  if(age>3.5)return;
+  const still=worldReducedMotion.matches,p=veniceStation(f);
+  const stride=still?5:painter.queue?3:1;
+  for(let n=0;n<210;n+=stride){
+    const s=n%2?1:-1,r=n*23%211/211,q=n*67%211/211,k=n*103%211/211;
+    const t=Math.max(0,age-.57*q-.14*r),w=.27+.14*r;
+    const across=s*(1.15+6.84*r+t*(4.7+k*7.3));
+    const h=.19+t*(3.92+q*7.36),v=(q-.5)*17+t*(3.55+k*8.34);
+    const point=p(across,h,v),view=camera.view(point);
+    if(view.z<1||Math.abs(view.x)>view.z*.85+1||view.y>view.z+2)continue;
+    const [x,y,z]=point,wing=t?(still?.5:Math.sin(25*t+7*r)):-.11;
+    const span=t?w*(1.2-.54*wing*wing):.17;
+    const back=[x,y+.05,z+.34],head=[x-s*.09,y+.09,z-.27],breast=[x,y-.14,z-.11];
+    for(const side of [-1,1]){
+      const elbow=[x+side*span*.8,y+.14+wing*w*.44,z-.12];
+      const tip=[x+side*span*1.52,y+w*1.2*wing,z+.15];
+      painter.face([head,elbow,tip,back],n%5?'#b4b1c8':'#fff0d6');
+      painter.face([head,breast,back,elbow],n%3?'#5e657e':'#8c8098');
+    }
+    painter.face([[x-.11,y+.08,z-.21],[x-.06,y+.29,z-.23],[x+.09,y+.23,z-.23],[x+.1,y+.04,z-.21]],'#464963');
+  }
+}
+function drawSanMarcoMotion(course,painter,time,camera){
+  const {flood,dry}=course.crossings,index=player.z/SEGMENT_LENGTH;
+  if(index<flood-105||index>dry+22)return;
+  drawSanMarcoFlock(course,painter,camera);
+  const [ex,ey,ez]=camera.eye,[rx,,rz]=camera.basis;
+  // Broken glints project towards the viewer from each lamp and burst.
+  function glint([x,y,z],seed,ink,strength){
+    const v=camera.view([x,y,z]);
+    if(v.z<3||v.z>165||Math.abs(v.x)>v.z*.74+4)return;
+    const t=(ey-1.7)/(ey+y-3.4),phase=worldReducedMotion.matches?0:time*2;
+    for(let j=0;j<13;j++){
+      const r=t*(.83+.058*j),wave=Math.sin(seed+phase+j*7.67);
+      const u=ex+(x-ex)*r+wave*.16*rx,b=ez+(z-ez)*r+wave*.16*rz;
+      if(u< -198||u> -96||b< -201||b> -96)continue;
+      const fade=veniceEase((v.z*r-4)/5);
+      if(fade<=0)continue;
+      const w=(.09+.23*wave*wave)*strength*fade;
+      const point=(k,d)=>[u+rx*k-rz*d,1.706,b+rz*k+rx*d];
+      painter.face([point(-w,0),point(w,0),point(.62*w,.055),point(-.46*w,.048)],ink[j%ink.length]);
+    }
+  }
+  const amber=['#937675','#f3be80','#bb8f79','#756e7a'];
+  course.acquaLights.forEach((point,i)=>glint(point,i,amber,1));
+  course.salvos.forEach((at,i)=>{
+    if(at===null)return;
+    const age=raceElapsed*.001-at;
+    if(age<.76||age>3.08)return;
+    const [x,,z]=course.launchSites[i],show=VENICE_SHOW[i];
+    glint([x,show.height,z],i,show.colors,2.7*Math.sin((age-.76)*Math.PI/2.32));
+  });
 }
 
 function buildVeniceBanks(course){
@@ -14086,10 +14619,11 @@ function buildVeniceCarnival(course){
   course.reflections=[];course.pictureMounts=new Map();course.danceFloors=[];course.gateBurst=null;
   layOutVeniceCrossings(course);
   course.boosts.set(course.crossings.gate+23,-.27);
+  course.acquaLights=[];
   buildVeniceBanks(course);buildVeniceDeck(course);buildVeniceGallery(course);buildDucalPark(course);
   loadDucalCollection(course);
   for(const [x,side] of [[-80,1],[-68,1],[-20,1],[10,1],[33,1],[38,1],[58,1],[78,1],[83,1],
-    [-83,2],[-61,2],[-24,2],[8,2],[37,2],[64,2],[78,2],[-115,3],[-81,3],[-41,3],[-15,3]]){
+    [-83,2],[-61,2],[-24,2],[8,2],[37,2],[64,2],[78,2],[-134,3],[-81,3],[-41,3],[-15,3]]){
     const sign=side===1?1:-1,z=veniceShoreAt(x,side);
     veniceMooring(course,x,z+sign*1.35,Math.abs(x));
     if((x+1)%3!==0){
@@ -14112,7 +14646,7 @@ function buildVeniceCarnival(course){
     [-191,-15,-1.5,26,9,12,'clay'],[-164,-13,Math.PI,12,8,10,'rose'],[-145,-8,Math.PI,18,10,14,'blue'],
     [-142,-34,.02,21,9,12,'plum'],[-114,-34,.04,24,8,10,'rose'],[-139,-57,Math.PI,16,6,9,'clay']
   ])venicePalazzo(course,x,z,angle,w,d,1.36,h,style);
-  buildVeniceLandmarks(course);
+  buildVeniceLandmarks(course);buildSanMarco(course);
   populateVeniceCarnival(course);
   course.decals.sort((a,b)=>Number(b.surface)-Number(a.surface));
   course.panelGroups.clear();
@@ -14166,8 +14700,19 @@ function veniceDomes(course){
     m.beams.push([[cx,y+h-.05,cz],[cx,y+h+1.6,cz],.095,'#f3c779'],
       [[cx-.32,y+h+1.22,cz],[cx+.32,y+h+1.22,cz],.082,'#f6d295']);
   }
-  const tower=coasterMesh(course,[-6,14,-33],18);
-  const t=veniceLocal(-6,-33,0),base=1.36,w=2.65;
+}
+
+function buildCampanile(course){
+  const tower=coasterMesh(course,[-156,26,-161],32);
+  const t=(u,h,v)=>[-156+u*1.52,1.7+(h-1.36)*1.47,-161+v*1.52],base=1.36,w=2.65;
+  for(let n=0;n<3;n++){
+    const r=5.3-.66*n;
+    venicePrism(tower,t,-r,r,1.12+n*.26,1.38+n*.26,-r,r,['#ccab90','#846d7c','#edd6b8']);
+  }
+  for(const u of [-5.7,5.7])for(const v of [-5.7,5.7]){
+    const [x,y,z]=t(u,base,v);
+    veniceLamp(course,x,z,y,true);
+  }
   venicePrism(tower,t,-3.18,3.18,base,base+.69,-3.15,3.15,['#beaaa4','#90859a','#dbc3ab']);
   const brick=veniceArt('campanile-brick',128,256,g=>{
     g.fillStyle=veniceGradient(g,0,256,[[0,'#a16a69'],[.62,'#ae7167'],[1,'#885a65']]);g.fillRect(0,0,128,256);
@@ -14567,7 +15112,7 @@ function buildDucalGrounds(course){
 function buildDucalPortal(course,x,windowZ,east){
   const p=ducalWall(x,windowZ,0,1),lo=DUCAL_SOUTH-windowZ,hi=DUCAL_NORTH-windowZ;
   const m=coasterMesh(course,p((lo+hi)*.5,4,0),Math.max(-lo,hi)+9);
-  const half=5.66, spring=4.46,rise=2.61,cap=DUCAL_CEILING+.55;
+  const half=DUCAL_PORTAL_HALF, spring=4.46,rise=2.61,cap=DUCAL_CEILING+.55;
   const stone=venicePalaceWindows(),damask=veniceHallSurface('damask');
   const inside=east?-.35:.35,outside=-inside;
   for(const [a,b] of [[lo,-half],[half,hi]]){
@@ -14645,7 +15190,11 @@ function buildVeniceGallery(course){
     [-41,1,'mocenigo',5.9],[-55,1,'moses',6.4],[-72,1,'feast',6.2],[-87,1,'gritti',6.2]
   ])ducalPainting(course,ducalWall(x,side<0?DUCAL_SOUTH+.28:DUCAL_NORTH-.28,side,0),key,height,1.3);
   ducalPainting(course,ducalWall(west+.5,88,0,1),'portrait',5.65,1.41);
-  ducalPainting(course,ducalWall(west+.5,106.8,0,1),'mocenigo',5.35,1.55);
+  // Fit the landscape and its gilded frame between the right jamb and
+  // the north wall. The aspect ratio comes from the real painting atlas.
+  const jamb=98+DUCAL_PORTAL_HALF,centre=(jamb+DUCAL_NORTH)/2;
+  const [,,width,height]=DUCALE_ART.mocenigo;
+  ducalPainting(course,ducalWall(west+.5,centre,0,1),'mocenigo',(DUCAL_NORTH-jamb-1.25)*height/width,2.77);
   for(const [x,z,r] of [[-39,98,1.58],[-51,96.7,1.78],[-63,95.3,1.94],[-75,96.7,1.78],[-87,98,1.58]])
     ducalCandelabrum(course,x,z,5.25,r,true);
   for(const [x,z] of [[-34,98],[-52,96.5],[-73,96.5],[-91,98]]){
@@ -14706,7 +15255,7 @@ function buildVeniceLandmarks(course){
     m.faces.push([[q(i,1,-1.8),q(i+1,1,-1.8),q(i+1,1.16,-1.8),q(i,1.16,-1.8)],i%2?'#efcba1':'#dfb599'],
       [[q(i,1,-1.8),q(i+1,1,-1.8),q(i+1,1,1.4),q(i,1,1.4)],'#a17b82']);
   }
-  for(const x of [-113,-105,-81,-73,-65,-57,-49,-41,-33,-25]){
+  for(const x of [-81,-73,-65,-57,-49,-41,-33,-25]){
     const z=veniceShoreAt(x,3)+.23;
     veniceLamp(course,x,z,1.32,x%3===0);
     course.reflections.push([x,-58.6,-1,(x+120)%5]);
@@ -14714,11 +15263,12 @@ function buildVeniceLandmarks(course){
 }
 
 const veniceArtCache=new Map();
-function veniceArt(key,width,height,paint){
+function veniceArt(key,width,height,paint,farInk){
   if(!veniceArtCache.has(key)){
     const canvas=document.createElement('canvas');
     canvas.width=width;canvas.height=height;
     paint(canvas.getContext('2d'));
+    if(farInk)canvas.farInk=farInk;
     veniceArtCache.set(key,canvas);
   }
   return veniceArtCache.get(key);
@@ -15144,6 +15694,7 @@ function drawVeniceMotion(course,painter,time,camera){
   lightVeniceMask(course,painter);
   animateVeniceFestival(course,painter,time,camera);
   drawDucalParkMotion(course,painter,time,camera);
+  drawSanMarcoMotion(course,painter,time,camera);
 }
 function drawVeniceSky(course,camera){
   const horizon=camera.horizon(W*.5);
@@ -15218,8 +15769,15 @@ function populateVeniceCarnival(course){
     course.spectators.push({kind:'masquerader',point:[x,y,z],role,palette,phase,size});
   };
   const dresses=['lady','courtier','harlequin','lady','lute','courtier'];
+  for(const i of course.piazzaStages){
+    const p=veniceStation(course.frames[i]);
+    for(const s of [-1,1])for(let j=0;j<5;j++){
+      const [x,y,z]=p(s*(9.4+j%2),.55,1.83*(j-2));
+      guest(x,y,z,dresses[(j+i)%6],(i+j)%4,i+j*1.6,2.38);
+    }
+  }
   for(const [x,z,n,step] of [[-84,-54.4,8,2.5],[-58,-40.3,13,2.6],[-37,-55.35,8,2.3],
-    [28,-12.5,4,2.13],[48,-23.9,5,1.8],[60,47,5,2.27],[-163,81,4,1.5],[-177,84,5,1.9],[-126,-55.6,4,2.4]]){
+    [28,-12.5,4,2.13],[48,-23.9,5,1.8],[60,47,5,2.27],[-163,81,4,1.5],[-177,84,5,1.9],[-129,-50.6,4,2.4]]){
     for(let i=0;i<n;i++)guest(x+i*step,1.33,z+.46*Math.cos(i*1.7),dresses[i%6],(i+n)%4,i*1.47,2.02+(i%3)*.10);
   }
   course.starter={kind:'masquerader',role:'starter',point:[-43.9,1.72,-54.25],size:2.86,palette:3,phase:0};
@@ -15230,9 +15788,9 @@ function populateVeniceCarnival(course){
     [-171,1.46,61,.81],[-183,1.46,53,.81],[-80,1.34,-54.3,.73]]){
     course.danceFloors.push({x,y,z,r,phase:(x+z)*.27});
   }
-  for(const [x,z,main] of [[-54,-48,true],[-32,-48,false],[-14,-47,false],[18,-28,false],[-177,61,false],[-113,-48,true]])veniceFestivalArch(course,x,z,main);
+  for(const [x,z,main] of [[-54,-48,true],[-32,-48,false],[-14,-47,false],[18,-28,false],[-177,61,false],[-87,-48,true]])veniceFestivalArch(course,x,z,main);
   // Velvet, musicians and lit lanterns give the square a second row behind the dancers.
-  for(const [x,z] of [[-55,-38.9],[-30,-38.9],[-8,-53.7],[-119,-54.6],[-159,83]]){
+  for(const [x,z] of [[-55,-38.9],[-30,-38.9],[-8,-53.7],[-126,-53.6],[-159,83]]){
     const m=coasterMesh(course,[x,4,z],7);
     for(const u of [-2.7,2.7])for(const v of [-1.25,1.25])
       m.beams.push([[x+u,1.33,z+v],[x+u,4.52,z+v],.10,'#c7a27b']);
@@ -15322,12 +15880,12 @@ function drawVenicePanorama(camera,horizon){
 // A salvo belongs to a place and is armed by the player's actual lap progress.
 // Race time drives the flight, so pausing or dropping a render frame cannot replay it.
 const VENICE_SHOW=[
-  {at:2/3,aimAhead:.046,lead:49,offset:-12,height:18,colors:['#ffd685','#ff9b7c']},
-  {at:.735,lead:48,offset:8,height:19,colors:['#ec6682','#ffbba4']},
-  {at:.797,aimAhead:.052,lead:49,offset:0,height:19,colors:['#ee936e','#ffe19d']},
-  {at:.867,aimAhead:.031,lead:60,offset:0,height:20,colors:['#ffce87','#ed728f']},
-  {at:.918,lead:58,offset:-7,height:21,colors:['#faa197','#fde2ae']},
-  {at:.939,lead:76,offset:-4,height:24,colors:['#ffda88','#fff0b8']}
+  {at:.683,aimAhead:.03,lead:62,offset:-7,height:37,colors:['#ffd685','#ff9b7c']},
+  {at:.735,aimAhead:.034,lead:60,offset:8,height:32,colors:['#ec6682','#ffbba4']},
+  {at:.787,aimAhead:.035,lead:60,offset:0,height:27,colors:['#ee936e','#ffe19d']},
+  {at:.839,aimAhead:.034,lead:60,offset:0,height:29,colors:['#ffce87','#ed728f']},
+  {at:.887,aimAhead:.031,lead:58,offset:-7,height:26,colors:['#faa197','#fde2ae']},
+  {at:.939,aimAhead:.032,lead:76,offset:-4,height:24,colors:['#ffda88','#fff0b8']}
 ];
 function cueVeniceFireworks(course){
   if(player.lap!==raceLapCount()||player.finished)return;
@@ -23123,7 +23681,7 @@ function startRace() {
     if(currentLevel===LEVEL_RIVER)resetRiverRace();
     if(currentLevel===LEVEL_VENICE){
       const course=activeWorldCourse();
-      player.ducalRoute=null;course.salvos.fill(null);course.gateBurst=null;
+      player.ducalRoute=null;course.salvos.fill(null);course.gateBurst=null;course.takeoff=null;
     }
     bgOffset = 0; lastTime = 0; state = 'countdown'; cntVal = 3; cntTimer = 0; paused = false;
     document.getElementById('pauseOverlay').classList.add('hide');
@@ -23171,9 +23729,10 @@ const sessionScores=new Map();
 const finishPoints=[600,400,250,150,100,50];
 let raceScore=null;
 function scoreKeyPrefix(level,laps=raceLapCount(level)){
-    // Keep records for each race distance, including older formats.
+    // The shorter three-lap Venice race keeps its original storage keys.
+    const version=level===LEVEL_VENICE && laps===3?'-san-marco':'';
     const courseKey=isWorldCourse(level)&&laps>1?`${level}-${laps}laps`:level;
-    return `turboDash.scores.v1.${courseKey}.`;
+    return `turboDash.scores.v1.${courseKey}${version}.`;
 }
 const recordTypes={points:'High Score',lap:'Fastest Lap',race:'Fastest Race'};
 function recordValue(entry,type){return type==='points'?entry.points+' PTS':formatRaceTime(type==='lap'?entry.lapTime:entry.time);}
@@ -23501,6 +24060,12 @@ function applyRoadContact(dt, lateralSpeed = 0, car = player) {
   }
   const side = car.x > boundedX ? 1 : -1;
   car.x = boundedX;
+  if(currentLevel===LEVEL_VENICE && veniceAtDivider(car,side)){
+    // Brushing the foliage guides the body to its side of the nose.
+    // A close decision never consumes turbo or the clean-speed bonus.
+    car.wallContactSide=0;
+    return;
+  }
   if (car.wallContactSide !== side && car.wallHitCooldown <= 0) {
     const severity = clamp(Math.abs(lateralSpeed) / 3, 0, 1);
     scaleCarSpeed(car,1-(0.03+severity*.12));
@@ -23629,6 +24194,9 @@ function advanceRaceStep(dt){
         const lead=Math.max(3,car.speed*.18/SEGMENT_LENGTH);
         if(course.gateBurst===null&&i>=course.crossings.gate-lead&&i<course.crossings.gate+1)course.gateBurst=raceElapsed;
       }
+      const flockDistance=course.crossings.flock-player.z/SEGMENT_LENGTH;
+      if(flockDistance>120)course.takeoff=null;
+      else if(flockDistance<=48&&flockDistance>0&&course.takeoff===null)course.takeoff=raceElapsed;
       cueVeniceFireworks(course);
     }
     updateRacePickups(dt);
