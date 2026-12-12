@@ -292,6 +292,7 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
   <img data-course="15" src="./assets/courses/kyoto.webp" alt="Red torii gates in a cherry blossom grove." width="768" height="576">
   <img data-course="16" src="./assets/courses/andes.webp" alt="A suspension bridge crosses a deep Andean valley." width="768" height="576">
   <img data-course="17" src="./assets/courses/himalaya-crossing.webp" alt="Prayer flags overlook a turquoise lake on the Tibetan plateau." width="768" height="576">
+  <img data-course="18" src="./assets/courses/egypt.webp" alt="The Sphinx watches over the sandstone raceway at sunset." width="768" height="576">
   <img data-course="13" src="./assets/courses/concrete-river.webp" alt="Neon-lit concrete banks climb on both sides of the flood channel toward a bridge with three passages." width="768" height="576">
 </template>
 <template id="veniceGalleryArt"><img src="./assets/art/venice-gallery.webp" alt=""></template>
@@ -4736,8 +4737,8 @@ let panelStarts = [180, 380, 540, 700, 840, 1020];
 const LANES = 3; const ROAD_WIDTH = 2250; const CAMERA_HEIGHT = 700; const CAMERA_DEPTH = 0.84; const DRAW_DISTANCE = 300; 
 const LEVEL_HILLS = 3, LEVEL_HIGHWAY = 4, LEVEL_DREAM = 5, LEVEL_SPACE = 6, LEVEL_PARADISE = 7, LEVEL_ORBITAL = 8, LEVEL_COAST = 9, LEVEL_BLACKOUT = 10, LEVEL_COASTER = 11, LEVEL_BACKYARD = 12, LEVEL_RIVER = 13;
 const COASTER_LENGTH = 2240, BACKYARD_LENGTH = 1800, RIVER_LENGTH = 2575;
-const LEVEL_VENICE=14,LEVEL_KYOTO=15,LEVEL_ANDES=16,LEVEL_HIMALAYA=17;
-const VENICE_LENGTH=1608,KYOTO_LENGTH=1280,ANDES_LENGTH=1336,HIMALAYA_LENGTH=3600;
+const LEVEL_VENICE=14,LEVEL_KYOTO=15,LEVEL_ANDES=16,LEVEL_HIMALAYA=17,LEVEL_EGYPT=18;
+const VENICE_LENGTH=1608,KYOTO_LENGTH=1280,ANDES_LENGTH=1336,HIMALAYA_LENGTH=3600,EGYPT_LENGTH=1600;
 const LEVELS = [
   { id: 1, name: 'NEON CITY', tag: 'DOWNTOWN / 1989', color: '#ffe066', segments: 1150,
     description: "The last light hangs between the towers. Electric palms flash past on the way to the river. Across the suspension bridge, the whole skyline fits between the cables." },
@@ -4772,7 +4773,9 @@ const LEVELS = [
   { id: LEVEL_ANDES, name:'ANDES', tag:'STONE TERRACES / CLOUD FOREST', color:'#b6d887', segments:ANDES_LENGTH,
     description:"Climb between stone walls and terraces to the ridge. Cross the gorge on a suspension bridge, then take the long descent beside a waterfall. The same bridge passes overhead at the bottom." },
   { id: LEVEL_HIMALAYA, name:'HIMALAYA CROSSING', tag:'NEPAL / TIBETAN PLATEAU', color:'#88e0de', segments:HIMALAYA_LENGTH,
-    description:"Leave the brick streets and white stupas of the Kathmandu Valley. Prayer flags mark the bridges and the pass, where the view opens to a turquoise lake. Follow the lakeshore to the monastery and cross the finish beneath its gate." }
+    description:"Leave the brick streets and white stupas of the Kathmandu Valley. Prayer flags mark the bridges and the pass, where the view opens to a turquoise lake. Follow the lakeshore to the monastery and cross the finish beneath its gate." },
+  { id: LEVEL_EGYPT, name:'EGYPT', tag:'VALLEY OF THE KINGS / NILE', color:'#ffbf65', segments:EGYPT_LENGTH,
+    description:"Race through Cleopatra’s palace and sweep past the paws of the Sphinx. Climb the outer face of the Great Pyramid, dive into Tutankhamun’s chamber and chase the setting sun along the Nile." }
 ];
 
 const TRACKS_PER_WORLD = 4;
@@ -4781,13 +4784,13 @@ const LEVEL_WORLDS = [
   { id: 'road-trip', name: 'ROAD TRIP', color: '#ffbd85', levels: [2, LEVEL_HILLS, LEVEL_PARADISE, LEVEL_COAST] },
   { id: 'dreamland', name: 'DREAMLAND', color: '#cbb4ff', levels: [LEVEL_BACKYARD, LEVEL_COASTER, LEVEL_DREAM, LEVEL_BLACKOUT] },
   { id: 'deep-space', name: 'DEEP SPACE', color: '#8ae7fb', levels: [LEVEL_SPACE, LEVEL_ORBITAL] },
-  { id: 'world-wonders', name: 'WORLD WONDERS', color: '#ffd397', levels: [LEVEL_VENICE, LEVEL_KYOTO, LEVEL_ANDES, LEVEL_HIMALAYA] }
+  { id: 'world-wonders', name: 'WORLD WONDERS', color: '#ffd397', levels: [LEVEL_VENICE, LEVEL_KYOTO, LEVEL_ANDES, LEVEL_HIMALAYA, LEVEL_EGYPT] }
 ];
 function isPointToPoint(level=currentLevel){return level===LEVEL_DREAM||level===LEVEL_ORBITAL||level===LEVEL_COAST||level===LEVEL_RIVER||level===LEVEL_HIMALAYA;}
 function isWorldCourse(level=currentLevel){return level===LEVEL_COASTER||level===LEVEL_BACKYARD||level===LEVEL_RIVER||isWonderWorldCourse(level);}
 function raceLapCount(level=currentLevel){
   if(isPointToPoint(level)||level===LEVEL_PARADISE)return 1;
-  if(level===LEVEL_VENICE)return 3;
+  if(level===LEVEL_VENICE||level===LEVEL_EGYPT)return 3;
   return isWorldCourse(level)||level===LEVEL_KYOTO?2:3;
 }
 const HIGHWAY_CROSSINGS = [
@@ -6053,9 +6056,10 @@ function updateCurveCamera(dt){
   let target;
   if(currentLevel===LEVEL_RIVER){
     target=getRiverCameraLook(lookAhead);
-  }else if(currentLevel===LEVEL_VENICE){
+  }else if(currentLevel===LEVEL_VENICE||currentLevel===LEVEL_EGYPT){
     const course=activeWorldCourse();
-    target=worldTangentLook(veniceDriverFrame(course,player.z,player),veniceDriverFrame(course,player.z+lookAhead*SEGMENT_LENGTH,player));
+    const frame=currentLevel===LEVEL_VENICE?veniceDriverFrame:sampleWorldCourse;
+    target=worldTangentLook(frame(course,player.z,player),frame(course,player.z+lookAhead*SEGMENT_LENGTH,player));
   }else{
     let center=0,heading=0;
     for(let i=0;i<Math.ceil(lookAhead);i++){
@@ -9268,11 +9272,11 @@ const COASTER_RAIL_INSET = .24;
 const WORLD_NEAR = 1.45;
 const COASTER_VIEW = 188;
 const COASTER_PACE=1.4224;
-const VENICE_PACE=1.30;
+const WONDER_CIRCUIT_PACE=1.30;
 
 function racePaceMultiplier(level){
   if(level===LEVEL_COASTER)return COASTER_PACE;
-  if(level===LEVEL_VENICE)return VENICE_PACE;
+  if(level===LEVEL_VENICE||level===LEVEL_EGYPT)return WONDER_CIRCUIT_PACE;
   return 1;
 }
 const COASTER_DROP_START=775,COASTER_DROP_END=970;
@@ -10003,8 +10007,8 @@ function drawGhostTrainMotion(course,painter,time){
 }
 
 function getWorldRaceCamera(course) {
-  if(course.wonder===LEVEL_VENICE){
-    const car=veniceDriverFrame(course,player.z,player);
+  if(course.wonder===LEVEL_VENICE||course.wonder===LEVEL_EGYPT){
+    const car=course.wonder===LEVEL_VENICE?veniceDriverFrame(course,player.z,player):sampleWorldCourse(course,player.z);
     const [rightX,,rightZ]=car.right;
     const length=Math.hypot(rightX,rightZ);
     car.right=[rightX/length,0,rightZ/length];
@@ -10883,7 +10887,7 @@ function drawCoasterActor(actor,time) {
     const pivot=sc*(isPlayer?92:76)*.45;
     const river=currentLevel===LEVEL_RIVER;
     const bank=river ? .43*Math.tanh(lean/.54) : lean;
-    const commonSteering=isPlayer&&(river||currentLevel===LEVEL_VENICE);
+    const commonSteering=isPlayer&&(river||currentLevel===LEVEL_VENICE||currentLevel===LEVEL_EGYPT);
     const angle=clamp(bank+(commonSteering?getPlayerRenderPose().lean:(car.steerLean||0)*.055),-.82,.82);
     const pivotAngle=river||commonSteering?bank:angle;
     const cx=x+pivot*Math.sin(pivotAngle),cy=y+pivot*(1-Math.cos(pivotAngle));
@@ -10953,7 +10957,9 @@ function drawCoasterActor(actor,time) {
 }
 
 function drawWorldActor(actor,time,backyard) {
-  if(actor.kind==='masquerader')drawMasquerader(actor,time);
+  if(actor.kind==='egyptFire')drawEgyptFire(actor,time);
+  else if(actor.kind==='egyptRay')drawEgyptRay(actor,time);
+  else if(actor.kind==='masquerader')drawMasquerader(actor,time);
   else if(actor.kind==='veniceFork'){
     ctx.save();ctx.translate(actor.x,actor.y);ctx.scale(actor.scaleX,actor.scaleY);
     ctx.globalAlpha=actor.alpha;
@@ -10995,6 +11001,10 @@ function renderWorldCourse(course) {
   const carWidth=course.carWidth??WORLD_CAR_WIDTH;
   if(river)drawRiverSky(course,camera,time);
   else if(course.wonder===LEVEL_VENICE)drawVeniceSky(course,camera);
+  else if(course.wonder===LEVEL_EGYPT){
+    prepareEgyptLight(course);
+    drawEgyptSky(course,camera);
+  }
   else if(course.wonder)drawAndesSky(camera);
   else if(backyard)drawBackyardSky(camera);
   else drawCoasterSky(camera.yaw,course.mountains);
@@ -11009,17 +11019,23 @@ function renderWorldCourse(course) {
     if(river)painter.queue.sort((a,b)=>b.depth-a.depth);
     for(const item of painter.queue)scenePoly(item.points,item.color);
     painter.queue.length=0;
-    if(course.wonder===LEVEL_VENICE){
+    if(course.wonder===LEVEL_VENICE||course.wonder===LEVEL_EGYPT){
       for(const mark of course.decals)if(mark.water||(mark.marble&&!insideGallery))painter.decal(mark);
       for(const item of painter.queue)drawWorldDecal(item);
       painter.queue.length=0;
     }
-    for(const batch of course.meshes)painter.mesh(batch);
-    if(course.decals)for(const mark of course.decals)if(!mark.water&&(!mark.marble||insideGallery))painter.decal(mark);
+    const insidePyramid=course.wonder===LEVEL_EGYPT&&player.z>(course.crossings.portal+9)*SEGMENT_LENGTH&&
+      player.z<(course.crossings.nile+5)*SEGMENT_LENGTH;
+    for(const batch of course.meshes)if(!insidePyramid||!batch.outerShell)painter.mesh(batch);
+    if(course.decals)for(const mark of course.decals){
+      if(insidePyramid&&mark.outerShell)continue;
+      if(!mark.water&&(!mark.marble||insideGallery))painter.decal(mark);
+    }
   }
   if(river)drawRiverMotion(course,painter,time);
   else if(backyard)drawBackyardMotion(painter,time,camera);
   else if(course.wonder===LEVEL_VENICE)drawVeniceMotion(course,painter,time,camera);
+  else if(course.wonder===LEVEL_EGYPT)drawEgyptMotion(course,painter,time,camera);
   else if(course.wonder)drawAndesWaterfall(painter,time,camera);
   else {
     drawCoasterRides(painter,time,camera);
@@ -13311,7 +13327,7 @@ function drawBackyardActor(actor,time){
   return true;
 }
 
-function isWonderWorldCourse(level=currentLevel){return level===LEVEL_VENICE||level===LEVEL_ANDES;}
+function isWonderWorldCourse(level=currentLevel){return level===LEVEL_VENICE||level===LEVEL_ANDES||level===LEVEL_EGYPT;}
 function isWonderProjectedCourse(level=currentLevel){return level===LEVEL_KYOTO||level===LEVEL_HIMALAYA;}
 
 const wonderWorldCourses=new Map();
@@ -13346,6 +13362,11 @@ const ANDES_STATIONS=[
 function buildWonderWorldCourse(level){
   const cached=wonderWorldCourses.get(level);
   if(cached)return cached;
+  if(level===LEVEL_EGYPT){
+    const course=buildEgypt();
+    wonderWorldCourses.set(level,course);
+    return course;
+  }
   const venice=level===LEVEL_VENICE;
   const course=makeWorldCourse(venice?VENICE_STATIONS:ANDES_STATIONS,{
     length:venice?VENICE_LENGTH:ANDES_LENGTH,halfWidth:venice?4.8:4.65,railInset:.25,
@@ -13358,6 +13379,20 @@ function buildWonderWorldCourse(level){
   else {buildAndesDeck(course);buildAndes(course);}
   wonderWorldCourses.set(level,course);
   return course;
+}
+
+// Measure the steering load over a longer arc than the banked coaster.
+function circuitBend(before,after,metres){
+  const [x,,z]=before.right,[u,,v]=after.right;
+  return .58*Math.tanh(Math.atan2(z*u-x*v,x*u+z*v)*22/metres);
+}
+function smoothCircuitSteering(course){
+  const {frames,track,metresPerSegment:step}=course;
+  for(let i=0;i<course.length;i++){
+    const a=frames[(i+course.length-8)%course.length],b=frames[(i+8)%course.length];
+    track[i].curve=circuitBend(a,b,16*step);
+    track[i].hill=(frames[i+1].point[1]-frames[i].point[1])*95;
+  }
 }
 
 function buildAndesDeck(course){
@@ -13455,7 +13490,7 @@ function layOutVeniceCrossings(course){
     arcade:at(-177,-31),flood:at(-177,-91),flock:at(-177,-126),turn:at(-177,-155),
     campanile:at(-146,-186),columns:at(-115,-109),dry:at(-115,-96)
   };
-  const {frames,track,metresPerSegment:step}=course;
+  const {frames,metresPerSegment:step}=course;
   // Flat sills and straight structural spans. Keep the tyres on one smooth
   // plane, independently of the visible gaps between individual boards.
   const level=(i,j,y)=>{for(let k=i;k<=j;k++)frames[k].point[1]=y;};
@@ -13491,17 +13526,7 @@ function layOutVeniceCrossings(course){
       frame.right=right.map(v=>v/len);
     }
   }
-  // Steering force comes from a longer section of the actual centre line.
-  // Avoid the hairpin response of the banked coaster on a broad city bend.
-  function bend(before,after,metres){
-    const [x,,z]=before.right,[u,,v]=after.right;
-    return .58*Math.tanh(Math.atan2(z*u-x*v,x*u+z*v)*22/metres);
-  }
-  for(let i=0;i<course.length;i++){
-    const a=frames[(i+course.length-8)%course.length],b=frames[(i+8)%course.length];
-    track[i].curve=bend(a,b,16*step);
-    track[i].hill=(frames[i+1].point[1]-frames[i].point[1])*95;
-  }
+  smoothCircuitSteering(course);
   // The paths meet at the same height and tangent. Measure the 3D
   // centrelines including both ramps, without altering clocks or engines.
   course.routeMetrics={gallery:[],roses:[]};
@@ -13513,7 +13538,7 @@ function layOutVeniceCrossings(course){
     const metres=length(a,b);
     course.routeMetrics.roses.push(metres/step);
     course.routeMetrics.gallery.push(length(frames[i],frames[i+1])/step);
-    course.roseCurves.push(bend(a,b,metres));
+    course.roseCurves.push(circuitBend(a,b,metres));
   }
 }
 function veniceSurface(course,i){
@@ -15963,6 +15988,1245 @@ function reflectVeniceFireworks(course,painter){
       const u=x+dx,v=waterZ+j*.65;
       painter.face([[u-w,.035,v],[u+w,.035,v+.06],[u+w*.36,.035,v+.22],[u-w*.66,.035,v+.20]],i%3===1?'#a06c80':'#bb977d');
     }
+  }
+}
+
+// Egypt. Distances follow the stone causeway in 3D, including both grades.
+// Stations use east, north, elevation. The Nile runs north towards the line.
+const EGYPT_STATIONS=[
+  [0,0,1.35],[0,15,1.35],[2,31,1.6],[8,48,2.38],[10,62,2.64],
+  [6,78,2.17],[4,91,1.66],[7,107,1.42],[16,121,1.36],[29,131,1.35],
+  [45,136,1.35],[62,137,1.35],[82,137,1.35],[104,137,1.35],[125,137,1.35],
+  [143,137,1.35],[157.54,134.11,1.35],[169.87,125.87,1.35],[178.11,113.54,1.35],
+  [181,99,1.35],[181,82,1.35],[178,64,1.42],[170,48,1.63],[160,32,1.86],
+  [156,14,1.63],[157,-4,1.37],[163,-26,1.35],[166,-45,1.35],[165,-66,1.4],
+  [162,-85,1.92],[159,-103,3.54],[156,-121,6.42],[153,-139,9.74],
+  [150,-157,13.07],[147,-175,16.42],[144,-193,19.7],
+  [140.2,-208.8,22.26],[131.1,-222.8,24.04],[117.4,-232.5,24.84],
+  [101,-236,25],[84,-236,25],[65,-236,24.7],[46,-236,23.18],
+  [26.87,-232.19,20.78],[10.64,-221.36,17.64],[-.19,-205.13,14.23],[-4,-186,10.43],
+  [-4,-169,7.19],[-4,-152,4.16],[-4,-135,2.02],[-3,-119,1.37],
+  [1,-104,1.35],[5,-88,1.35],[5,-72,1.35],[1,-56,1.35],[-2,-40,1.35],
+  [-1,-24,1.35],[0,-12,1.35]
+];
+
+function buildEgypt(){
+  const course=makeWorldCourse(EGYPT_STATIONS,{
+    wonder:LEVEL_EGYPT,length:EGYPT_LENGTH,halfWidth:4.9,railInset:.25,
+    viewDistance:305,maxBank:0,boosts:new Map()
+  });
+  smoothCircuitSteering(course);
+  course.decals=[];
+  course.panelGroups=new Map();
+  const at=(x,z)=>course.frames.indexOf(veniceCourseFrame(course,x,z));
+  const c=course.crossings={
+    valley:at(10,62),palace:at(47,136),hall:at(101,137),courtExit:at(143,137),
+    paws:at(170,126),plateau:at(181,82),ramp:at(165,-65),ascent:at(153,-139),
+    portal:at(133,-221),chamber:at(89,-236),turn:at(46,-236),passage:at(-4,-186),
+    nile:at(-4,-139),sandbar:at(5,NILE_BANK.z),finish:at(-1,-24)
+  };
+  for(const [index,lane] of [[74,-.39],[c.hall-30,.38],[c.plateau+18,-.46],
+    [c.ascent-29,.4],[c.chamber+9,-.35],[c.passage+36,.36]]){
+    course.boosts.set(index,lane);
+  }
+  course.flames=[];
+  course.banners=[];
+  buildEgyptRoad(course);
+  buildEgyptValley(course);
+  buildCleopatraPalace(course);
+  buildGreatSphinx(course);
+  buildEgyptPyramid(course);
+  buildEgyptTomb(course);
+  buildNile(course);
+  course.panelGroups.clear();
+  return course;
+}
+
+function egyptWidth(course,index){
+  const c=course.crossings;
+  const open=veniceEase((index-c.courtExit)/65)*veniceEase((c.ramp-index)/76);
+  return course.halfWidth+.81*open;
+}
+
+function egyptHorizon(){
+  return veniceArt('egypt-horizon',4096,256,g=>{
+    for(let i=1;i<=360;i++){
+      const x=(i*1447)%4096,y=(i*109)%178;
+      g.fillStyle=i%8?'#fff5d17c':'#fff4d8';
+      g.fillRect(x,y,1.3,1.3);
+      if(i%18===0){g.fillRect(x-2,y,5,1);g.fillRect(x,y-2,1,5);}
+    }
+    for(let i=0;i<80;i++){
+      const x=i*157%4096,y=90+(i*29%111),w=32+i*43%125;
+      g.fillStyle=i%3?'#ffbaa437':'#fc90a256';
+      g.fillRect(x,y,w,1.7);
+      g.fillRect(x+w*.12,y-2,w*.68,2);
+      g.fillRect(x+w*.36,y-4,w*.31,2.1);
+    }
+    for(let j=0;j<3;j++){
+      const height=x=>207+j*13+Math.sin(x*Math.PI/128+j*4)*(12-j*3)+
+        3*Math.sin(x*Math.PI/32)+4*Math.cos(x*Math.PI/64)+1.2*Math.sin(x*Math.PI/8);
+      g.fillStyle=['#b3598e','#86457b','#633967'][j];
+      g.beginPath();g.moveTo(0,256);
+      for(let x=0;x<=4096;x+=4)g.lineTo(x,height(x));
+      g.lineTo(4096,256);g.fill();
+    }
+  });
+}
+
+function drawEgyptSky(course,camera){
+  const horizon=camera.horizon(0);
+  ctx.fillStyle=veniceGradient(ctx,0,horizon,[[0,'#1c154a'],[.32,'#532582'],[.6,'#be3c91'],
+    [.79,'#ff616a'],[.96,'#ffb25d'],[1,'#ffcf78']]);
+  ctx.fillRect(0,0,W,H);
+  // Fixed north, so the disk leaves the screen in the valley and lines up
+  // with the obelisks again on the return from the pyramid.
+  if(Math.abs(camera.yaw)<1.12){
+    const x=camera.centerX-Math.tan(camera.yaw)*camera.focalX;
+    const r=Math.min(W*.225,H*.173),y=horizon-r*1.14;
+    const glow=ctx.createRadialGradient(x,y,r*.15,x,y,r*1.86);
+    glow.addColorStop(0,'#fff78cc9');glow.addColorStop(.58,'#ff995853');glow.addColorStop(1,'#ff843000');
+    ctx.fillStyle=glow;ctx.fillRect(0,0,W,horizon);
+    ctx.save();ctx.translate(x,y);ctx.scale(r,r);
+    ctx.beginPath();ctx.arc(0,0,1,0,Math.PI*2);ctx.clip();
+    const bands=veniceGradient(ctx,-1,2,[[0,'#fffbc6'],[.32,'#ffe978'],[.74,'#ffb647'],[1,'#ff5876']]);
+    ctx.fillStyle=veniceGradient(ctx,-.3,1.3,[[0,'#ff9b59'],[.56,'#ff4e78'],[1,'#ab417b']]);
+    ctx.fillRect(-1,-.3,2,1.3);
+    ctx.fillStyle=bands;
+    let top=-1;
+    for(const bottom of [-.24,-.11,.03,.18,.34,.51,.69,.88,1]){
+      ctx.fillRect(-1,top,2,bottom-top);
+      top=bottom+.014+(bottom+.24)*.066;
+    }
+    ctx.restore();
+  }
+  const span=camera.focalX*Math.PI*2,h=span/16;
+  const offset=camera.centerX-camera.yaw*camera.focalX;
+  for(let x=offset-Math.ceil(offset/span)*span;x<W;x+=span){
+    ctx.drawImage(course.horizon,x,horizon-h*.94,span+.5,h);
+  }
+}
+
+// Low, overlapping dunes and distant tombs break the flat desert horizon.
+function egyptDesert(course){
+  course.horizon=egyptHorizon();
+  wonderGround(course,-560,-610,630,550,.12,'#dc8e56');
+  for(const [x,z,r,h] of [[-176,-241,74,87],[295,-305,67,86],[404,-303,46,58],[352,33,58,68],[-117,229,71,81]]){
+    const m=coasterMesh(course,[x,h/2,z],r*1.7);
+    const top=[x,h,z],sides=[[x-r,0,z-r],[x+r,0,z-r],[x+r,0,z+r],[x-r,0,z+r]];
+    for(let i=0;i<4;i++)m.faces.push([[sides[i],sides[(i+1)%4],top],['#bc617c','#904d7d','#f69c67','#ae5272'][i]]);
+  }
+  for(const [x,z,w,d,h] of [[-64,55,43,59,15],[-19,195,58,60,8],[66,226,88,41,17],
+    [208,237,98,58,21],[246,30,38,51,10],[282,-15,55,61,23],[241,-94,60,48,13],
+    [245,-175,65,56,11],[292,-237,114,52,15],[-71,-60,47,51,7],[64,47,42,26,8],[106,63,38,31,11],
+    [-192,8,79,113,8],[-172,-90,86,67,13],[-191,94,83,60,17]]){
+    const m=coasterMesh(course,[x,4,z],Math.max(w,d)+h);
+    const edge=j=>[x+w*Math.sin(j*Math.PI/6),.07,z+d*Math.cos(j*Math.PI/6)];
+    for(let j=0;j<12;j++){
+      const tip=[x+w*.21,h,z-d*.06];
+      m.faces.push([[edge(j),edge(j+1),tip],['#ffb465','#ffae60','#f59e5f','#c26568','#bc5d69','#a8556f',
+        '#a4546e','#ab5068','#b36467','#df7d59','#f08c57','#ffa45c'][j]]);
+    }
+  }
+}
+
+// Low north light. Keep the silhouettes on the sand, below the paving and water.
+function egyptShadow(course,x,z,r,reach){
+  const m=coasterMesh(course,[x,.14,z-reach*.45],reach+r*2,course.ground);
+  const far=z-reach;
+  m.faces.push([[[x-r,.14,z],[x+r,.14,z],[x+r*1.12-.8,.14,far+1],
+    [x-.86,.14,far],[x-r*1.24-.8,.14,far+.7]],'#bc695c']);
+}
+
+// The same inlaid kerbs bound the rendered slabs and the usable width.
+function egyptPaving(kind,variant){
+  return veniceArt('egypt-floor-'+kind+variant,512,256,g=>{
+    const palettes={
+      sand:['#9f6256','#df9e6d','#f2b87d','#efb27b','#ffca87'],
+      sun:['#ae7157','#edb276','#ffd48b','#f4be82','#ffd89d'],
+      shade:['#67446b','#94688a','#b3778b','#9c6e86','#d89291'],
+      tomb:['#332746','#5a3953','#754653','#674156','#ae6958'],
+      step:['#985b52','#cf835d','#e79d67','#db9361','#ffc27e']
+    };
+    const colors=palettes[kind];
+    g.fillStyle=colors[0];g.fillRect(0,0,512,256);
+    for(let row=0;row<3;row++){
+      const y=Math.round(row*256/3),offset=(row+variant)%2*62;
+      for(let k=-1;k<5;k++){
+        const x=k*128+offset;
+        const id=(k+row*2+variant+6)%3;
+        g.fillStyle=colors[1+id];g.fillRect(x+1,y+1,126.6,84.6);
+        g.fillStyle=colors[4];g.fillRect(x+1,y+1,126,1.2);
+        if(id===1){
+          g.strokeStyle='#34143237';g.lineWidth=1.2;
+          g.beginPath();g.moveTo(x+45,y);g.lineTo(x+47,y+9);g.lineTo(x+40,y+21);
+          g.lineTo(x+55,y+34);g.stroke();
+        }
+      }
+    }
+    for(let j=0;j<2300;j++){
+      const x=(j*337+variant*17)%512,y=(j*13+Math.floor(j/13)*29)%256;
+      g.fillStyle=j%3?'#47234613':'#fff7c324';
+      g.fillRect(x,y,1+((j*13)%7),j%2+1);
+    }
+    for(const side of [-1,1]){
+      g.save();g.translate(side<0?0:512,0);g.scale(-side,1);
+      const gold=kind==='tomb'?'#d18b4e':'#ffce65';
+      g.fillStyle=kind==='tomb'?'#272044':'#124865';g.fillRect(0,0,26,256);
+      g.fillStyle=gold;g.fillRect(0,0,3,256);g.fillRect(22,0,3,256);
+      for(let j=0;j<8;j++){
+        g.save();g.translate(4,j*32);
+        veniceShape(g,'M0 0 L9 8 L18 0 V10 L9 18 L0 10 Z',j%2?gold:'#46c4b8');
+        veniceShape(g,'M0 13 L9 21 L18 13 V23 L9 31 L0 23 Z','#229498');
+        g.restore();
+      }
+      g.restore();
+    }
+  });
+}
+
+function buildEgyptRoad(course){
+  egyptDesert(course);
+  const c=course.crossings;
+  for(let i=0;i<course.length;i+=4){
+    const a=course.frames[i],b=course.frames[i+4],m=coasterMesh(course,a.point,13);
+    const w=egyptWidth(course,i),v=egyptWidth(course,i+4);
+    const ramp=i>=c.ramp&&i<c.portal, dark=i>=c.portal&&i<c.nile;
+    let kind='sand';
+    if(i>c.palace&&i<c.hall||i>=c.courtExit&&i<c.ramp||i>=c.nile)kind='sun';
+    if(i>=c.hall&&i<c.courtExit)kind='shade';
+    if(ramp)kind='step';
+    if(dark)kind='tomb';
+    if(i===0||i+4===course.length){
+      const paint=buildWorldDeck(m,a,b,w,'#efad75',.38,'#884e56');
+      paintWorldFinishRow(paint,w-course.railInset,course.metresPerSegment*4,i===0);
+    }else{
+      const corners=[coasterOffset(b,-v),coasterOffset(b,v),coasterOffset(a,w),coasterOffset(a,-w)];
+      venicePanel(course,egyptPaving(kind,(i/4)%2),corners,4,2);
+    }
+    const railHeight=ramp?.56:dark?.32:.18;
+    const colors=dark?['#ea9d54','#522745','#212043','#a15447']:['#ffd681','#a8654e','#573353','#c47855'];
+    for(const side of [-1,1]){
+      const inner=course.railInset;
+      const lip=(f,width,h)=>coasterOffset(f,side*(width-inner),h);
+      const edge=(f,width,h)=>coasterOffset(f,side*width,h);
+      const low=ramp?-a.point[1]:-1.6;
+      m.faces.push([[lip(a,w,0),lip(b,v,0),lip(b,v,railHeight),lip(a,w,railHeight)],colors[1]],
+        [[lip(a,w,railHeight),lip(b,v,railHeight),edge(b,v,railHeight),edge(a,w,railHeight)],colors[0]],
+        [[edge(a,w,low),edge(b,v,low),edge(b,v,railHeight),edge(a,w,railHeight)],colors[3]]);
+      if(ramp)m.faces.push([[lip(a,w,.31),lip(b,v,.31),lip(b,v,.44),lip(a,w,.44)],'#177887']);
+    }
+  }
+}
+
+// Shared carving vocabulary for the gate lintels, columns and chamber.
+function egyptDisc(g,x,y,r){
+  const gold=veniceGradient(g,y-r,2*r,[[0,'#ffe9a1'],[.5,'#ffbc42'],[1,'#df5f28']]);
+  veniceEllipse(g,x,y,r*1.08,r*1.08,'#592134');
+  veniceEllipse(g,x,y,r,r,gold);
+  veniceEllipse(g,x,y,r*.81,r*.81,'#e8492a');
+  veniceEllipse(g,x,y-r*.12,r*.68,r*.66,'#ff7024');
+}
+function egyptWings(g,x,y,scale){
+  g.save();g.translate(x,y);g.scale(scale,scale);
+  for(const s of [-1,1]){
+    g.save();g.scale(s,1);
+    veniceShape(g,'M14 -10 Q40 -36 84 -26 Q164 -15 233 -24 L174 18 L32 26 Z','#10314e','#59283b',3);
+    for(let row=0;row<3;row++)for(let i=0;i<13;i++){
+      const u=27+i*13-row*2,v=-21+row*13+Math.sin(i*.48)*-4;
+      g.save();g.translate(u,v);
+      veniceShape(g,'M0 0 L14 0 L29 13 L15 14 Z',['#3ab8bb','#142c65','#137891'][row],'#f4af45',1.8);
+      g.restore();
+    }
+    veniceShape(g,'M18 -11 Q48 -33 90 -26 Q170 -14 232 -25',null,'#ffe59c',4);
+    g.restore();
+  }
+  egyptDisc(g,0,0,29);g.restore();
+}
+function egyptLintel(){
+  return veniceArt('egypt-solar-lintel',512,128,g=>{
+    g.fillStyle=veniceGradient(g,0,128,[[0,'#542940'],[.14,'#dc8547'],[.2,'#fcc05c'],[.23,'#d78945'],[.88,'#f9b760'],[1,'#7b3735']]);
+    g.fillRect(0,0,512,128);
+    for(const y of [0,106]){
+      g.fillStyle='#153251';g.fillRect(0,y,512,16);
+      for(let i=0;i<32;i++){
+        g.fillStyle=i%2?'#29a8ad':'#f3c14d';g.fillRect(16*i+1,y+3,14,9);
+      }
+    }
+    egyptWings(g,256,63,1.04);
+  });
+}
+function egyptGlyph(g,id,x,y,size,ink){
+  const signs=[
+    'M0 -15 V16 M-10 -2 H10 M0 -2 C-20 -20 20 -20 0 -2',
+    'M-14 -5 Q-2 -18 15 -3 Q-2 6 -14 -5 Z M0 -9 V-3 M-11 0 Q1 4 14 2 M2 2 Q-6 18 -10 12',
+    'M-13 9 L-1 -13 L13 9 Z M-7 0 H7 M-14 14 H14',
+    'M-10 -14 V13 H9 V-14 M-12 -7 H12 M-12 0 H12 M-12 7 H12',
+    'M-14 6 Q-9 -6 -3 -5 Q4 -11 14 -5 L8 0 Q2 9 -9 5 L-15 12 M-4 6 L-8 13 H-2 M5 6 V13 H10 M6 -6 L12 -11',
+    'M-12 -10 L-6 -4 L0 -10 L6 -4 L12 -10 M-12 0 L-6 6 L0 0 L6 6 L12 0 M-12 10 L-6 16 L0 10 L6 16 L12 10',
+    'M-12 -8 Q0 -22 12 -8 Q0 12 -12 -8 Z M0 3 V14 M-10 15 H10',
+    'M0 16 V-3 M-15 -13 Q-6 -14 0 -4 Q5 -14 15 -13 Q13 -4 0 1 Q-12 -4 -15 -13 M-8 13 H8'
+  ];
+  g.save();g.translate(x,y);g.scale(size/32,size/32);g.lineCap='round';g.lineJoin='round';
+  veniceShape(g,signs[id%signs.length],null,ink,2.45);g.restore();
+}
+function egyptCartouche(night=false){
+  return veniceArt('egypt-cartouche-'+night,128,512,g=>{
+    g.fillStyle=night?'#302140':'#c47a48';g.fillRect(0,0,128,512);
+    for(const [a,w,col] of [[0,12,'#16345c'],[12,4,'#e8b35d'],[17,8,'#1e848c']]){
+      g.fillStyle=col;g.fillRect(a,0,w,512);g.fillRect(128-w-a,0,w,512);
+    }
+    g.beginPath();g.roundRect(32,12,64,480,32);g.strokeStyle='#ffc777';g.lineWidth=4;g.stroke();
+    for(let i=0;i<8;i++)egyptGlyph(g,i,64,i*54+62,42,i%3===0?'#64dcce':night?'#ffb753':'#512c41');
+    g.fillStyle='#ffd385';g.fillRect(24,496,80,6);
+  });
+}
+
+function egyptGateway(course,frame,half,height,night=false){
+  const p=veniceStation(frame),m=coasterMesh(course,p(0,height*.6,0),24);
+  const stone=night?['#844643','#4a2b47','#df8d4b']:['#e49c5d','#9f4b52','#ffda7c'];
+  for(const s of [-1,1]){
+    const x=s*(half+1.54);
+    venicePrism(m,p,x-1.54,x+1.54,-1.7,height,-1.55,1.6,stone);
+    venicePrism(m,p,x-1.82,x+1.82,-1.5,.85,-1.8,1.9,stone);
+    venicePanel(course,egyptCartouche(night),[p(x-1.03,height,-1.58),p(x+1.03,height,-1.58),
+      p(x+1.03,.82,-1.58),p(x-1.03,.82,-1.58)],2,3);
+  }
+  const w=half+3.6;
+  // The painted lintel itself closes the front of the opening.
+  m.faces.push([[p(-w,height,-1.85),p(w,height,-1.85),p(w,height,1.82),p(-w,height,1.82)],stone[1]]);
+  for(const s of [-1,1])m.faces.push([[p(s*w,height,-1.85),p(s*w,height+3.87,-1.85),
+    p(s*w,height+3.87,1.82),p(s*w,height,1.82)],stone[1]]);
+  venicePanel(course,egyptLintel(),[p(-w,height+3.91,-1.89),p(w,height+3.91,-1.89),
+    p(w,height,-1.89),p(-w,height,-1.89)],4,2);
+  venicePrism(m,p,-w-.24,w+.24,height+3.84,height+4.36,-2.16,2.16,['#ffcd70','#e9a546','#ffdf99']);
+}
+
+function egyptObelisk(course,x,z,h){
+  egyptShadow(course,x,z,1.57,25);
+  const m=coasterMesh(course,[x,h/2,z],h*.65+4);
+  const gold=['#fff5b4','#ffc95a','#ea882a','#ffe976'];
+  coasterBox(m,x-2.08,0,z-2.08,x+2.08,2.1,z+2.08,'#b25544','#733455','#ffc565');
+  coasterBox(m,x-1.77,2.1,z-1.77,x+1.77,2.73,z+1.77,'#ef9849','#c06a39','#ffdc80');
+  const corner=(j,y)=>{
+    const r=1.44-.65*y/h;
+    return [x+[-1,1,1,-1][j]*r,y,z+[-1,-1,1,1][j]*r];
+  };
+  for(let i=0;i<4;i++){
+    const j=(i+1)%4;
+    m.faces.push([[corner(i,2.73),corner(j,2.73),corner(j,h),corner(i,h)],
+      ['#f19a4e','#ffbd5e','#f4ac63','#98495b'][i]],[[[x,h+3.1,z],corner(i,h),corner(j,h)],gold[i]]);
+  }
+  for(const zSign of [-1,1]){
+    const edge=(s,y)=>[x+s*(.82-.33*y/h),y,z+zSign*(1.49-.65*y/h)];
+    venicePanel(course,egyptCartouche(),[edge(-1,h-1),edge(1,h-1),edge(1,3.3),edge(-1,3.3)],1,4);
+  }
+}
+
+function egyptRockTomb(course,i,s){
+  const station=veniceStation(course.frames[i]);
+  const p=(u,h,v)=>station(s*(12.4+.84*v)+.54*u,h,.54*v-.84*s*u);
+  const m=coasterMesh(course,p(0,6,0),17);
+  const rock=['#ec9553','#bb6555','#ffbd77'],gold=['#ffd760','#ec8b38','#ffdf94'];
+  venicePrism(m,p,-6.8,6.8,-1.7,10.2,0,9,rock);
+  for(let j=0;j<4;j++)venicePrism(m,p,-3.85,3.85,-1.48,.57*j,-4+j*.68,0,rock);
+  for(const side of [-1,1]){
+    const u=side*4.44;
+    venicePrism(m,p,u-1.23,u+1.23,-1.64,9.3,-1.54,.1,rock);
+    venicePanel(course,egyptCartouche(),[p(u-.84,9,-1.63),p(u+.84,9,-1.63),
+      p(u+.84,1.49,-1.63),p(u-.84,1.49,-1.63)],1,2);
+  }
+  venicePrism(m,p,-3.16,3.16,1.35,8.44,-.14,.3,['#3d2041','#351c35','#652f41']);
+  venicePrism(m,p,-2.61,2.61,1.35,8.1,-.28,0,['#1e1634','#351c35','#652f41']);
+  venicePrism(m,p,-6.47,6.47,8.52,10.8,-1.76,.18,gold);
+  venicePanel(course,egyptLintel(),[p(-6.48,10.8,-1.8),p(6.48,10.8,-1.8),
+    p(6.48,8.53,-1.8),p(-6.48,8.53,-1.8)],2,1);
+  venicePrism(m,p,-7.11,7.11,10.78,11.44,-2.2,1,rock);
+  for(const j of [-7,7])egyptBrazier(course,course.frames[i+j],s*6.82);
+}
+
+function buildEgyptValley(course){
+  for(const s of [-1,1]){
+    egyptObelisk(course,7.75*s,0,24);
+    for(const z of [-8,7,18])egyptPalm(course,s*(13+2*Math.cos(z)),z,z<0?12:9,1.5*s);
+    // Each shelf shares its end profile with the next. Keep the low mouth
+    // of the valley clear of the sun on the approach to the obelisks.
+    let prev=null;
+    const sun=['#ffbb6d','#f69c57','#e78a54','#d57052','#c05852'];
+    const dusk=['#d46c58','#c7695d','#ab5264','#924565','#823e61'];
+    for(let i=0;i<=24;i++){
+      const frame=course.frames[33+i*8],p=veniceStation(frame);
+      const n=i*14.77+s*4.24;
+      const scale=Math.min(1,i*.15,(24-i)*.23);
+      const top=(24+9*Math.sin(n*.43)+4*Math.cos(n))*scale;
+      const foot=17+1.7*Math.sin(n)+(s>0?0:3);
+      const v=2.06*Math.sin(i*2.7);
+      const next=[[12,0],[foot,top*.21],[foot-.96,top*.27],[foot+.5,top*.51],
+        [foot+4,top*.58],[foot+3.72,top*.82],[foot+3.1,top*.86],[foot+4,top],[foot+13,top*1.04],[foot+18,0]]
+        .map(([u,y])=>p(s*u,y-frame.point[1]+.09,v));
+      if(prev){
+        const m=coasterMesh(course,p(s*21,top/2,0),33);
+        const ink=s<0?sun:dusk;
+        const id=Math.floor(2+1.92*Math.cos(n+.15));
+        for(let j=0;j<next.length-1;j++){
+          const color=ink[[id+1,4,id+1,0,id,4,id,0,4][j]];
+          m.faces.push([[prev[j],prev[j+1],next[j+1],next[j]],color]);
+        }
+      }
+      prev=next;
+    }
+  }
+  for(const [i,s] of [[74,-1],[105,1],[147,-1],[180,-1]])egyptRockTomb(course,i,s);
+  // Scattered ruins frame the exposed overtaking section; the far side
+  // stays low so the pyramid is visible well before the climb.
+  for(const s of [-1,1]){
+    for(let j=0;j<12;j++){
+      const i=469+25*j+(s<0?5:0),p=veniceStation(course.frames[i]);
+      const u=s*(8.4+3.31*(1+Math.cos(j*2.56+s)));
+      const [x,,z]=p(u,0,0);
+      if(j%4===0||j%5===1)egyptColumn(course,x,z,7+2.2*(j%3),true);
+      if(j===3||j===9)egyptPalm(course,x,z,9.6,s*1.6);
+      const m=coasterMesh(course,p(u,1,0),11);
+      for(let k=0;k<4;k++){
+        const a=u+s*(k%2?4:-.32);
+        venicePrism(m,p,a-1.46,a+1.46,-1.7,k===0?.1:Math.sin(k*2.16+j*4.29)*1.23,k*1.7+1,k*1.7+2.6,
+          ['#d57f4c','#9f5055','#ffbd70']);
+      }
+    }
+  }
+}
+
+function egyptPalm(course,x,z,h,lean=1.5){
+  egyptShadow(course,x,z,.64,h*.84);
+  const m=coasterMesh(course,[x,h*.6,z],h+7);
+  const trunk=(i,side)=>{
+    const t=i/8,a=side*Math.PI/2+.63;
+    return [x+lean*t*t+(.54-.23*t)*Math.sin(a),h*t,z+(.54-.23*t)*Math.cos(a)];
+  };
+  for(let i=0;i<8;i++)for(let j=0;j<4;j++){
+    m.faces.push([[trunk(i,j),trunk(i+1,j),trunk(i+1,j+1),trunk(i,j+1)],
+      ['#573351','#8d4752','#ae5b48','#443052'][j]]);
+  }
+  for(let n=0;n<11;n++){
+    const a=2.4*n+x;
+    const spread=4.8+.6*Math.sin(x+n*4),drop=n%3===0?2.45:n%3===1?-.8:4.15;
+    const leaf=(t,s)=>{
+      const w=s*(.11+.78*Math.sin(t*Math.PI)),r=spread*t;
+      return [x+lean+Math.sin(a)*r+Math.cos(a)*w,h+1.55*Math.sin(t*Math.PI)-t*t*drop-Math.abs(w)*.46,
+        z+Math.cos(a)*r-Math.sin(a)*w];
+    };
+    for(let i=0;i<4;i++)for(const s of [-1,1]){
+      const t=i/4;
+      m.faces.push([[leaf(t,0),leaf(t,s),leaf(t+.25,s),leaf(t+.25,0)],s<0?
+        ['#246259','#458454','#155260'][n%3]:['#114357','#203858','#355649'][n%3]]);
+    }
+  }
+}
+
+function egyptColumn(course,x,z,h,ruin=false){
+  if(ruin)egyptShadow(course,x,z,1.88,h*1.28);
+  const m=coasterMesh(course,[x,h/2,z],h*.65+3);
+  const flute=(i,y,r)=>[x+r*Math.cos(i*Math.PI/6),y,z+r*Math.sin(i*Math.PI/6)];
+  const band=(y,t,a,b,ink)=>{
+    for(let i=0;i<12;i++){
+      m.faces.push([[flute(i,y,a),flute(i+1,y,a),flute(i+1,t,b),flute(i,t,b)],ink[i%ink.length]]);
+    }
+  };
+  const limestone=['#af5957','#be6556','#db7952','#f4965c','#fcae62','#ffce7e',
+    '#ffdc89','#ffca73','#ee9659','#c56b54','#ae5859','#924958'];
+  const lapis=['#163759','#206b84','#234365','#218b99'],gold=['#efa946','#ffd577','#e79b38'];
+  coasterBox(m,x-2,0,z-2,x+2,1.82,z+2,'#cc7a51','#873f50','#ffbd6b');
+  band(1.82,2.4,1.8,1.63,ruin?limestone:gold);
+  band(2.4,h-1.6,1.52,1.26,limestone);
+  if(ruin){
+    m.faces.push([Array.from({length:12},(_,i)=>flute(i,h-1.6,1.26)),'#ffc471']);
+    return;
+  }
+  band(2.4,3.54,1.64,1.56,lapis);band(3.54,3.86,1.56,1.54,gold);
+  band(h-3,h-2.2,1.34,1.36,lapis);band(h-2.2,h-1.59,1.36,1.32,gold);
+  band(h-1.6,h,1.29,2.28,lapis);band(h,h+.33,2.3,2.34,gold);
+  for(let i=0;i<12;i+=2){
+    m.faces.push([[flute(i,h-1.55,1.33),flute(i-.45,h,2.38),flute(i+.45,h,2.38)],'#f6bd51']);
+  }
+  coasterBox(m,x-2,h+.33,z-2,x+2,h+.87,z+2,'#ea9a54','#9a4f5c','#f2bf78');
+  venicePanel(course,egyptCartouche(),[[x-1.56,h-3,z+.72],[x-1.56,h-3,z-.72],
+    [x-1.56,3.9,z-.72],[x-1.56,3.9,z+.72]],1,3);
+}
+
+function egyptPool(){
+  return veniceArt('egypt-pool',256,512,g=>{
+    g.fillStyle=veniceGradient(g,0,512,[[0,'#2fb2bb'],[.47,'#59e3ce'],[1,'#1173a4']]);g.fillRect(0,0,256,512);
+    for(let i=0;i<480;i++){
+      const y=i*131%512,x=i*193%256;
+      g.fillStyle=['#113e7444','#affffb80','#ffe6ab94','#48adcb73'][i%4];
+      g.fillRect(x,y,5+i*79%41,1+i%3);
+    }
+    for(let i=0;i<46;i++){
+      g.fillStyle=i%2?'#25366f80':'#14778f85';
+      const w=30+i*17%60;
+      g.fillRect(256-w,i*11,w,5+i%7);
+    }
+  });
+}
+
+function egyptQueen(side){
+  return veniceArt('egypt-queen-'+side,512,512,g=>{
+    g.fillStyle=veniceGradient(g,0,512,[[0,'#a85646'],[.46,'#e39853'],[1,'#ffb960']]);
+    g.fillRect(0,0,512,512);
+    if(side>0){g.translate(512,0);g.scale(-1,1);}
+    const ink='#301d40',lapis='#172a55',gold='#ffd46b',teal='#2bb6ae';
+    const shape=(d,fill,w=5)=>veniceShape(g,d,fill,ink,w);
+    for(let i=0;i<48;i++)egyptGlyph(g,i*3+Math.floor(i/8),37+i%8*62,60+Math.floor(i/8)*77,47,'#91454a');
+    // Profile relief with a solar crown, kohl and a beaded broad collar.
+    shape('M84 449 Q88 302 115 189 Q116 120 229 133 Q329 160 307 263 L268 390 L199 462 Z',lapis);
+    shape('M51 479 Q81 413 188 384 L194 274 L189 190 L310 186 Q342 212 336 252 L367 285 Q373 295 338 293 L344 312 L337 318 L343 325 L337 331 Q345 358 312 358 L266 353 L267 393 Q342 400 373 479 Z','#f6a14e');
+    shape('M323 250 L226 222 Q255 258 289 262 Q309 262 323 250Z','#fff2c6',4);
+    veniceEllipse(g,297,247,11,13,ink);
+    veniceShape(g,'M322 229 Q306 214 285 219 L218 208 L285 226 Q305 220 322 229Z',ink);
+    veniceShape(g,'M345 311 L328 309 L308 316 L337 318 L344 325 Q324 330 308 316Z','#b83d4b',ink,2.4);
+    shape('M91 388 L132 156 Q201 102 303 159 L336 205 Q229 180 190 229 L169 388 Z',lapis);
+    for(let j=0;j<5;j++)veniceShape(g,'M'+(139+j*15)+' 194 l-35 183',null,j%2?gold:teal,7);
+    shape('M120 159 Q239 125 326 171 L333 200 Q231 158 115 185Z',gold);
+    shape('M197 147 Q102 66 199 26 Q142 94 231 102 Q308 96 276 21 Q343 90 255 148 Z',lapis);
+    egyptDisc(g,232,88,54);
+    for(let j=0;j<4;j++)veniceEllipse(g,201,294+j*18,9+j,10,j%2?gold:teal);
+    for(let j=0;j<6;j++){
+      const y=376+j*16;
+      veniceShape(g,'M'+(121-9*j)+' '+y+' Q216 '+(y+70)+' '+(286+14*j)+' '+(y+10),null,[lapis,teal,gold][j%3],16);
+    }
+    veniceShape(g,'M411 480 L421 333 Q380 303 372 248 Q407 255 418 282 Q425 238 456 223 Q475 269 421 333',teal,ink,5);
+    for(const y of [0,476]){
+      g.fillStyle=lapis;g.fillRect(0,y,512,36);
+      for(let j=0;j<16;j++){g.fillStyle=j%2?gold:teal;g.fillRect(j*32+2,y+7,27,21);}
+    }
+  });
+}
+
+function buildCleopatraPalace(course){
+  const c=course.crossings;
+  const gate=course.frames[c.palace];
+  egyptGateway(course,gate,6.6,11.4);
+  const p=veniceStation(gate);
+  const gold=['#ffc66a','#d3894d','#ffec93'],limestone=['#ce804c','#914952','#fec173'];
+  for(const s of [-1,1]){
+    const x=20.7*s,wall=coasterMesh(course,p(x,11,0),23);
+    const corner=(u,h)=>p(x+u*(13-h*.123),h,-2.5+h*.105);
+    wall.faces.push([[corner(-1,-1.4),corner(1,-1.4),corner(1,21),corner(-1,21)],'#ea9c56']);
+    for(const dir of [-1,1]){
+      wall.faces.push([[corner(dir,-1.4),corner(dir,21),p(x+dir*10.4,21,6),p(x+dir*13,-1.4,6)],'#ad5751']);
+    }
+    venicePrism(wall,p,x-11,x+11,21,22.7,-1.2,6.7,limestone);
+    venicePrism(wall,p,x-11.4,x+11.4,22.62,23.31,-1.6,7,gold);
+    venicePanel(course,egyptQueen(s),[p(x-9,20.9,-.36),p(x+9,20.9,-.36),
+      p(x+9,2,-2.34),p(x-9,2,-2.34)],4,4);
+    for(const dx of [-9.95,9.95]){
+      const u=x+dx;
+      wall.beams.push([p(u,0,-3.3),p(u,26.8,-3.3),.25,'#77334d']);
+      veniceSpire(wall,...p(u,26.6,-3.3),.53,1.9,gold);
+      course.banners.push({p,u:u-1.35,y:26,v:-3.3,w:2.7,h:14});
+    }
+    egyptBrazier(course,gate,s*5.7);
+    // Outer palm terrace and two long reflecting basins.
+    const inset=veniceLocal(0,137,Math.PI/2);
+    const terrace=coasterMesh(course,[87,1,137-s*18],53);
+    const deck=(u,v,w,d,h)=>venicePrism(terrace,inset,s*u-w,s*u+w,0,h,v,d,limestone);
+    deck(21,51,4,103,1.16);
+    deck(5.3,51,.91,102,1.22);
+    deck(11.5,50,6.2,55,1.16);deck(11.5,99,6.2,102,1.16);
+    for(let j=0;j<4;j++){
+      const v=55+j*11;
+      venicePanel(course,egyptPool(),[inset(s*6,.95,v+11),inset(s*17.4,.95,v+11),
+        inset(s*17.4,.95,v),inset(s*6,.95,v)],3,3,'water');
+      egyptPalm(course,v+5,137-s*18.6,10+j%2*4,s*1.6);
+      egyptBrazier(course,veniceCourseFrame(course,v+5,137),s*5.58);
+    }
+    // Sunken side galleries leave the central sight line open to the Sphinx.
+    for(let j=0;j<6;j++){
+      const v=101+7.8*j;
+      egyptColumn(course,v,137-s*8.46,15);
+      if(j%2===0)egyptColumn(course,v,137-s*18.2,15);
+      if(j===5)continue;
+      venicePanel(course,egyptMural(false),[inset(s*22,15,v),inset(s*22,15,v+7.8),
+        inset(s*22,.9,v+7.8),inset(s*22,.9,v)],2,3);
+      if(j%2===0)course.banners.push({p:inset,u:s*8.45-1.74,y:15.5,v:v-2.52,w:3.48,h:9.2});
+      venicePanel(course,egyptVault(),[inset(s*0,15.77,v+7.8),inset(s*22,15.77,v+7.8),
+        inset(s*22,15.77,v),inset(s*0,15.77,v)],4,2);
+    }
+    deck(13.65,100,8.48,141.9,1.05);
+    venicePrism(terrace,inset,s*9-2.6,s*9+2.6,15.81,17.1,98.3,142.3,gold);
+  }
+  const front=coasterMesh(course,[101,16,137],24);
+  coasterBox(front,98.4,15.82,114,103.2,18.9,160,...limestone);
+  venicePanel(course,egyptLintel(),[[98.31,18.9,148],[98.31,18.9,126],[98.31,15.7,126],[98.31,15.7,148]],4,1);
+}
+
+function drawEgyptBanners(course,painter,t,camera){
+  for(const {p,u,y,v,w,h} of course.banners){
+    const view=camera.view(p(u,y-h*.5,v));
+    if(view.z<0||view.z>125||Math.abs(view.x)>view.z*.87+4)continue;
+    const fold=(i,r)=>{
+      const f=i/6,a=4.4*f+u+t*2.7;
+      return p(u+r*w+f*.42*Math.sin(a),y-h*f+.14*Math.cos(a+r*4),v-f*(.8+.63*Math.cos(a+r*5)));
+    };
+    for(let i=0;i<6;i++)for(const [a,b,col] of [[0,.06,'#ffc364'],[.06,.53,'#902478'],[.53,.94,'#621758'],[.94,1,'#f1953c']]){
+      painter.face([fold(i,a),fold(i,b),fold(i+1,b),fold(i+1,a)],i===5?'#eb8d40':col);
+    }
+  }
+}
+
+// Carve a closed solid through horizontal sections [height, half width, front, back].
+// The bevel keeps the lit shoulder, cheeks and paws readable from the side.
+function egyptSculpt(mesh,p,offset,sections,inks){
+  const ring=([y,w,f,b])=>{
+    const d=(b-f)*.22;
+    return [[-.66*w,f],[.66*w,f],[w,f+d],[w,b-d],[.65*w,b],[-.65*w,b],[-w,b-d],[-w,f+d]]
+      .map(([u,v])=>p(offset+u,y,v));
+  };
+  let bottom=ring(sections[0]);
+  for(let n=1;n<sections.length;n++){
+    const top=ring(sections[n]);
+    const light=sections[n][1]<sections[n-1][1]*.8;
+    for(let i=0;i<8;i++){
+      const j=(i+1)%8;
+      mesh.faces.push([[bottom[i],bottom[j],top[j],top[i]],light?inks[3]:inks[[0,1,2,2,2,1,0,3][i]]]);
+    }
+    bottom=top;
+  }
+  mesh.faces.push([bottom,inks[3]]);
+}
+
+function buildGreatSphinx(course){
+  const p=veniceLocal(211,129,1.96),m=coasterMesh(course,p(0,16,6),49);
+  const gold=['#efaa5d','#ce7551','#a35056','#ffcf81'],shade=['#cc7753','#a55250','#783c53','#e69252'];
+  const plane=(points,col)=>m.faces.push([points.map(v=>p(...v)),col]);
+  venicePrism(m,p,-13.6,13.6,-.2,1.5,-30,43,shade);
+  egyptShadow(course,210,121,22,32);
+  egyptSculpt(m,p,0,[[1.5,12,-9,41],[7.2,11,-10,41],[13.5,10,-10,37],[16,8,-9,27],[17.6,7,-6,9]],gold);
+  for(const s of [-1,1]){
+    egyptSculpt(m,p,s*9,[[1.5,5.2,13,39],[7,4.7,15,37],[12.7,3.8,20,34],[14.5,2.1,22,32]],shade);
+    egyptSculpt(m,p,s*7.8,[[1.5,4.7,-26,5],[4.2,4.7,-25,4],[5.3,4,-21,4],[13.6,3,-8,3]],gold);
+    for(let j=0;j<4;j++){
+      const x=s*(4.4+2.25*j),end=-28.3+Math.abs(j-1.6)*.52;
+      egyptSculpt(m,p,x,[[1.49,1.14,end,-22],[3,1.13,end+.1,-22],[4.5,1,end+1.25,-22]],gold);
+    }
+    for(let j=0;j<5;j++){
+      const y=5.42+1.53*j;
+      const v=h=>-21+(h-5.3)*13/8.3-.055;
+      plane([[5.52*s,y,v(y)],[10.01*s,y,v(y)],[9.99*s,y+.094,v(y+.094)],[5.53*s,y+.094,v(y+.094)]],'#e9a355');
+    }
+    for(let j=0;j<6;j++){
+      const y=5.8+j*1.52;
+      plane([[3.9*s,y,-10.16],[7.1*s,y,-10.16],[7.1*s,y+.08,-10.16],[3.9*s,y+.08,-10.16]],shade[0]);
+    }
+  }
+  // Nemes, sloping lappets and sunlit bands on the stone headdress.
+  egyptSculpt(m,p,0,[[15,10.7,-6,10],[19,12,-6.2,9],[26,10,-3,8],[31.9,7.5,-4.9,7],[34.6,4,-3.7,5]],shade);
+  for(const s of [-1,1]){
+    const crown=(u,y,v)=>[u*s,y,v];
+    const wing=(a,b,c,d,ink)=>plane([a,b,c,d].map(row=>crown(...row)),ink);
+    wing([3.5,16,-7.7],[12.5,16,-6.2],[11,26.8,-3.7],[5.2,30,-5.7],gold[1]);
+    wing([5.2,30,-5.7],[11,26.8,-3.7],[7.1,32,-4.9],[4,34.5,-3.7],gold[0]);
+    for(let j=0;j<8;j++){
+      const edge=(t,out)=>out?[12.5-t*1.5,16+t*10.8,-6.35+t*2.5]:[3.5+t*1.7,16+t*14,-7.85+t*2];
+      const t=j/8;
+      wing(edge(t,0),edge(t,1),edge(t+.059,1),edge(t+.059,0),j%3?'#e59a52':'#f8b969');
+    }
+    egyptSculpt(m,p,s*6.2,[[22.5,.7,-5.7,-1.7],[26.8,1.3,-5.9,-1.7],[27.5,.96,-5.5,-1.4]],gold);
+  }
+  egyptSculpt(m,p,0,[[15,5,-7,4],[20,5,-7.9,6],[24,5.8,-7,5]],shade);
+  egyptSculpt(m,p,0,[[18.8,2.5,-8.2,.5],[20.7,4.7,-9.6,1],[24,6.1,-9.7,1],
+    [28.8,6.4,-9.26,1],[30.4,6.7,-8.9,2],[32.6,6.2,-7.5,2.5],[34.55,4,-3.7,5]],gold);
+  for(const s of [-1,1]){
+    const relief=(points,col,raised=0)=>m.faces.push([points.map(([u,y])=>
+      p(s*u,y,-9.83+.07*(y-24)-raised)),col,false,1.25+raised]);
+    relief([[.65,26.75],[1.68,27.54],[3.67,27.54],[5.1,27.8],[3.7,26.48],[1.9,26.26]],'#9c4c42');
+    relief([[.92,26.79],[2.5,27.19],[3.92,26.98],[2.64,26.57]],'#ffdb88',.07);
+    relief([[2.05,27.17],[2.96,27.13],[2.76,26.63],[2.3,26.6]],'#6d3b46',.16);
+    relief([[.47,27.68],[1.7,28.46],[3.12,28.52],[4.55,28.14],[2,28.05]],'#8f4a44');
+    relief([[0,22.72],[.72,22.9],[2.55,22.18],[.6,22],[0,22.09]],'#af5541');
+    relief([[0,21.98],[2.44,22.07],[1.38,21.4],[0,21.4]],'#de7945');
+    plane([[0,27.85,-9.77],[0,24.25,-11.83],[1.33*s,24.12,-10.4],[.59*s,27.94,-9.65]],s>0?shade[0]:gold[3]);
+  }
+  plane([[0,24.25,-11.83],[1.36,24.12,-10.4],[0,23.65,-9.93],[-1.36,24.12,-10.4]],shade[1]);
+  egyptSculpt(m,p,0,[[29.7,.32,-9.45,-8.9],[32.3,.96,-9.2,-7.5],[33.5,.6,-8.65,-7.2]],shade);
+  for(const [y,v] of [[30,-9.12],[30.5,-8.96],[31,-8.68]]){
+    plane([[-4.45,y,v],[4.45,y,v],[4.35,y+.18,v+.07],[-4.35,y+.18,v+.07]],'#b96843');
+  }
+  const stela=coasterMesh(course,p(0,5,-23),8);
+  venicePrism(stela,p,-2.36,2.36,1.5,8,-23,-22,shade);
+  venicePanel(course,egyptCartouche(),[p(-1.3,8,-23.1),p(1.3,8,-23.1),p(1.3,1.6,-23.1),p(-1.3,1.6,-23.1)]);
+}
+
+function egyptMasonry(palette){
+  return veniceArt('egypt-masonry-'+palette,512,64,g=>{
+    const colors={
+      west:['#ba6858','#c5715c','#b76451','#d08366','#ffbc78','#884757'],
+      east:['#a15369','#9b526d','#a85a6a','#b46170','#e79778','#643761'],
+      north:['#f5a456','#f8b45a','#ee9950','#ea9051','#ffdc87','#bb6361'],
+      passage:['#482748','#502b4b','#512946','#402548','#ac5752','#2e2342']
+    }[palette];
+    g.fillStyle=colors[5];g.fillRect(0,0,512,64);
+    for(let i=0;i<6;i++){
+      const l=Math.round(i*512/6),r=Math.round((i+1)*512/6);
+      g.fillStyle=colors[(i*7)%4];g.fillRect(l+1,2,r-l-1,61);
+      g.fillStyle=colors[4];g.fillRect(l+1,0,r-l-1,3);
+      g.fillStyle='#ffcb792d';g.fillRect(l+1,4,3,56);
+      g.fillStyle='#44133a2a';g.fillRect(l+2,58,r-l-3,5);
+    }
+    for(let i=0;i<480;i++){
+      g.fillStyle=i%3?'#3b16321c':'#ffce912b';
+      g.fillRect(i*97%512,i*13%63,1+i%9,1+i%2);
+    }
+  });
+}
+
+// Each course of masonry stops at the openings. The return walls and the
+// passage behind the lintels occupy the cutouts, including the oblique entry.
+function buildEgyptPyramid(course){
+  const c=course.crossings,height=110,layers=48;
+  const wall=(side,u,h,r)=>{
+    if(side===0)return [58+r,h,u];
+    if(side===1)return [u,h,-233+r];
+    if(side===2)return [58-r,h,u];
+    return [u,h,-233-r];
+  };
+  const meshStart=course.meshes.length,artStart=course.decals.length;
+  for(let n=0;n<layers;n++){
+    const r=94*(1-n/layers),next=94*(1-(n+1)/layers);
+    const low=height*n/layers,high=height*(n+1)/layers;
+    for(let side=0;side<4;side++){
+      const mid=side%2?58:-233;
+      const palette=['east','north','west','west'][side];
+      const spans=[[mid-r,mid+r]];
+      if(side===0&&n>=9&&n<18)spans.splice(0,1,[mid-r,-249],[-209,mid+r]);
+      if(side===1&&n<8)spans.splice(0,1,[mid-r,-14],[6,mid+r]);
+      const segment=(u,h,d)=>wall(side,u,h,d);
+      for(const [lo,hi] of spans){
+        const count=Math.ceil((hi-lo)/27);
+        for(let i=0;i<count;i++){
+          const a=lo+(hi-lo)*i/count,b=lo+(hi-lo)*(i+1)/count;
+          const p=segment(a,high,r),q=segment(b,high,r);
+          const m=coasterMesh(course,segment((a+b)/2,high,r),17);
+          const inner=x=>segment(clamp(x,mid-next,mid+next),high,next);
+          m.faces.push([[p,q,inner(b),inner(a)],side===1?'#ffcd70':'#f1a66b']);
+          if(n>44){
+            m.faces.push([[p,q,segment(b,low,r),segment(a,low,r)],side===1?'#ffed91':'#dc8b37']);
+          }else{
+            venicePanel(course,egyptMasonry(palette),[p,q,segment(b,low,r),segment(a,low,r)],4,1);
+          }
+        }
+      }
+    }
+  }
+  // Canvas sorts by average depth. Once inside, the whole outer shell
+  // is behind the ceiling and can be skipped, including its stepped ledges.
+  for(const mesh of course.meshes.slice(meshStart))mesh.outerShell=true;
+  for(const mark of course.decals.slice(artStart))mark.outerShell=true;
+  // The ramp is a solid buttress bonded into the east face.
+  for(let i=c.ramp;i<c.portal;i+=6){
+    const a=course.frames[i],b=course.frames[Math.min(i+6,c.portal)];
+    const m=coasterMesh(course,a.point,22);
+    const footing=(f,s)=>coasterOffset(f,s*5.25,-.28);
+    const l=footing(a,-1),r=footing(b,-1);
+    m.faces.push([[l,r,coasterOffset(b,18,-.34),coasterOffset(a,18,-.34)],'#ca805d',false,-3]);
+    for(let side of [-1,1]){
+      const u=footing(a,side),v=footing(b,side);
+      m.faces.push([[u,v,[v[0],0,v[2]],[u[0],0,u[2]]],i%12===5?'#bc6259':'#cb715b']);
+      m.beams.push([u,v,.31,'#ffb965']);
+    }
+  }
+  const p=veniceStation(course.frames[c.portal]),m=coasterMesh(course,p(0,6,0),45);
+  for(const s of [-1,1]){
+    venicePrism(m,p,s*15-5.8,s*15+5.8,-19,16.3,-1.15,10,['#9f4b52','#723555','#ed9952']);
+    for(let j=0;j<4;j++){
+      const left=s*15-5.8;
+      venicePanel(course,egyptMasonry('west'),[p(left,4*j+4,-1.18),p(left+11.6,4*j+4,-1.18),
+        p(left+11.6,4*j,-1.18),p(left,4*j,-1.18)],3,1);
+    }
+    venicePrism(m,p,s*15-6,s*15+6,16.25,17,-1.5,10,['#ffd180','#c16c4b','#ffdd8a']);
+  }
+  venicePrism(m,p,-10,10,12,17,-.8,14,['#a34f59','#713650','#fdbd68']);
+  egyptGateway(course,course.frames[c.portal],6.42,9.25);
+  egyptGateway(course,course.frames[c.nile-9],6.75,10.65,true);
+  for(let i=c.ramp+16;i<c.portal-12;i+=24){
+    const p=veniceStation(course.frames[i]);
+    for(const s of [-1,1]){
+      const u=s*5.29,m=coasterMesh(course,p(u,1,0),4);
+      venicePrism(m,p,u-.41,u+.41,-.5,1.34,-.39,.39,['#b66247','#825268','#ffcc82']);
+      venicePrism(m,p,u-.49,u+.49,1.28,1.51,-.47,.47,['#ffd872','#a0704a','#ffcb72']);
+      veniceSpire(m,...p(u,1.5,0),.49,.68,['#258e9b','#145474','#28b7b4'],4);
+    }
+  }
+}
+
+function egyptVault(){
+  return veniceArt('egypt-vault',512,256,g=>{
+    g.fillStyle=veniceGradient(g,0,256,[[0,'#1c173e'],[.47,'#17295f'],[1,'#36234c']]);
+    g.fillRect(0,0,512,256);
+    for(let i=0;i<10;i++)for(let j=0;j<5;j++){
+      const x=25.6+i*51.2,y=25.6+j*51.2;
+      for(let k=0;k<5;k++){
+        g.save();g.translate(x,y);g.rotate(k*Math.PI*.4);
+        veniceShape(g,'M0 -16 L2 0 L0 2 L-2 0 Z','#ffcb63');
+        g.restore();
+      }
+    }
+    for(const x of [0,503]){g.fillStyle='#be713b';g.fillRect(x,0,9,256);}
+  });
+}
+function egyptMural(dark){
+  return veniceArt('egypt-mural-'+dark,512,512,g=>{
+    g.fillStyle=veniceGradient(g,0,512,dark?[[0,'#321d46'],[.46,'#9b4d43'],[1,'#43233b']]:
+      [[0,'#af5a42'],[.6,'#efac64'],[1,'#cc7148']]);
+    g.fillRect(0,0,512,512);
+    for(let i=0;i<56;i++){
+      const x=32+(i%8)*64,y=62+Math.floor(i/8)*63;
+      egyptGlyph(g,i*3+Math.floor(i/8),x,y,38,dark?'#cd8260':'#a65c44');
+    }
+    for(const s of [-1,1]){
+      g.save();g.translate(256,0);g.scale(s,1);
+      const outline='#421f37',gold='#ffc560',lapis='#113556';
+      const draw=(d,fill)=>veniceShape(g,d,fill,outline,4);
+      // A pair of jackal guardians wearing gold broad collars and pleated linen kilts.
+      draw('M76 460 L86 381 L98 311 H131 L116 390 L95 468 H48 L52 460 Z',lapis);
+      draw('M154 470 L144 387 L122 328 L151 312 L165 383 L180 469 Z',lapis);
+      draw('M88 181 Q107 161 123 161 Q157 160 167 186 L151 217 L149 273 L89 273 L107 219 L76 205 Z',lapis);
+      draw('M93 254 L151 254 L176 338 L63 352 Z','#f6d79e');
+      for(let i=0;i<9;i++)veniceShape(g,'M'+(96+i*6)+' 267 L'+(74+i*11)+' '+(346-i),null,'#b67b50',2.4);
+      draw('M89 254 H151 L154 269 H87 Z',gold);
+      draw('M105 172 L103 141 L47 134 L39 121 L92 113 L111 102 L104 53 L132 91 L159 49 L151 116 L178 179 Z',lapis);
+      veniceShape(g,'M92 121 Q107 109 122 116 Q107 127 92 121Z',gold);
+      veniceEllipse(g,105,118,3,4,outline);
+      for(let y=0;y<4;y++)veniceShape(g,'M87 '+(164+y*8)+' Q135 '+(204+y*7)+' 167 '+(167+y*8),null,y%2?'#1eb4aa':gold,8);
+      draw('M88 181 L53 246 L18 222 L18 237 L60 282 L107 211 Z',lapis);
+      draw('M147 190 L162 181 L194 248 L184 331 L169 326 L170 255 Z',lapis);
+      for(const x of [44,175]){g.fillStyle=gold;g.fillRect(x,238,17,9);}
+      g.restore();
+    }
+    veniceShape(g,'M256 404 V181 Q200 102 256 94 Q312 102 256 181 M216 207 H296',null,'#f1a94d',13);
+    for(const y of [0,475]){
+      g.fillStyle='#152a49';g.fillRect(0,y,512,37);
+      for(let i=0;i<16;i++){
+        g.fillStyle=i%2?'#e98e36':'#329eac';g.fillRect(i*32+2,y+7,27,21);
+      }
+    }
+  });
+}
+
+function egyptTut(){
+  return veniceArt('egypt-tut',256,512,g=>{
+    const gold=g.createLinearGradient(36,0,216,0);
+    for(const [t,col] of [[0,'#aa541d'],[.26,'#ffb32a'],[.43,'#fff2a1'],[.7,'#f9a524'],[1,'#c45b1a']])gold.addColorStop(t,col);
+    const blue='#102955',teal='#08a69e',rim='#692f1f',line=(d,fill=gold,w=3)=>veniceShape(g,d,fill,rim,w);
+    line('M70 154 Q7 159 22 230 L63 422 L55 487 Q126 519 201 487 L193 422 L234 230 Q249 159 186 154 Z');
+    for(let i=0;i<16;i++){
+      const y=246+i*13,x=42+i*1.6;
+      veniceShape(g,'M'+x+' '+y+' Q128 '+(y+28)+' '+(256-x)+' '+y,null,[blue,teal,'#a4391b',blue][i%4],8);
+    }
+    for(const s of [-1,1]){
+      g.save();g.translate(128,0);g.scale(s,1);
+      line('M15 137 L77 103 L79 215 L41 232 Z');
+      for(let y=137;y<219;y+=12)veniceShape(g,'M40 '+y+' L78 '+(y-14),null,blue,7);
+      g.restore();
+    }
+    for(let i=0;i<9;i++){
+      g.beginPath();g.ellipse(128,160,79-i*4,85-i*6,0,.13,Math.PI-.13);
+      g.lineWidth=5;g.strokeStyle=[blue,'#fff49b',teal,'#c94623'][i%4];g.stroke();
+    }
+    const crown='M79 140 L23 135 Q2 34 85 17 Q128 -2 171 17 Q254 34 233 135 L177 140 L169 57 L87 57 Z';
+    line(crown);g.save();g.clip(new Path2D(crown));
+    for(let y=7;y<167;y+=13)veniceShape(g,'M12 '+y+' Q128 '+(y-57)+' 244 '+y,null,blue,7);
+    g.restore();
+    line('M78 64 Q123 41 178 64 L172 132 L155 161 Q128 186 101 161 L84 132 Z');
+    line('M69 51 Q128 36 187 51 L181 65 Q128 53 75 65Z');
+    line('M121 60 L113 23 Q130 -1 144 25 L134 60 Z',teal);
+    for(const s of [-1,1]){
+      g.save();g.translate(128,0);g.scale(s,1);
+      veniceShape(g,'M8 83 Q27 67 46 79 L61 72',null,blue,5);
+      veniceShape(g,'M7 95 Q24 79 42 91 L53 88 Q29 111 7 95 Z','#fff7cb',blue,3);
+      veniceEllipse(g,25,94,6,6,'#131933');
+      veniceShape(g,'M6 97 L11 119 L5 121',null,'#a44f12',3);
+      g.restore();
+    }
+    veniceShape(g,'M108 139 Q118 131 128 134 Q139 131 148 139 Q130 154 108 139Z','#9a3721');
+    line('M117 166 H139 L145 225 L128 239 L111 225Z',blue);
+    for(let j=0;j<7;j++)veniceShape(g,'M116 '+(169+j*9)+' l12 6 13 -6',null,gold,3);
+    for(const s of [-1,1]){
+      g.save();g.translate(128,0);g.scale(s,1);
+      line('M91 242 L75 290 L-17 248 L-38 239 L-36 223 L-19 218 L9 239 L68 252 Z');
+      veniceShape(g,'M38 240 L26 263',null,blue,7);g.restore();
+    }
+    g.fillStyle=gold;g.fillRect(103,286,50,177);
+    for(let i=0;i<5;i++)egyptGlyph(g,i,128,305+32*i,25,blue);
+    for(const y of [346,411,452]){g.fillStyle=gold;g.fillRect(64,y,128,9);}
+    g.strokeStyle=blue;g.lineWidth=4;g.strokeRect(84,468,88,17);
+  });
+}
+
+function egyptHorus(awake){
+  return veniceArt('egypt-horus-'+awake,512,256,g=>{
+    const ink=awake?'#62fff3':'#ffb548';
+    if(awake){g.shadowColor='#12fff7';g.shadowBlur=22;}
+    veniceShape(g,'M27 67 Q122 -2 259 36 Q377 79 482 39',null,ink,18);
+    veniceShape(g,'M34 128 Q156 12 291 102 Q365 139 478 91 Q373 176 274 136 Q158 184 34 128 Z',
+      awake?'#87fff1':'#ffd78a','#904027',5);
+    veniceEllipse(g,164,108,49,46,'#1e163b');veniceEllipse(g,164,108,34,32,awake?'#11d7d0':'#276486');
+    veniceEllipse(g,164,108,18,26,'#130d30');veniceEllipse(g,151,95,9,10,'#fffbc1');
+    veniceShape(g,'M150 154 L177 154 L157 243 L139 197 Z',ink);
+    veniceShape(g,'M195 148 C237 154 252 239 328 227 C389 217 362 157 327 177 Q300 192 329 209',null,ink,13);
+  });
+}
+function egyptRunes(awake){
+  return veniceArt('egypt-runes-'+awake,256,256,g=>{
+    g.fillStyle=veniceGradient(g,0,256,[[0,'#26214a'],[.6,'#773c43'],[1,'#452039']]);g.fillRect(0,0,256,256);
+    for(let j=0;j<5;j++){
+      g.fillStyle='#bb7748';g.fillRect(j*51,0,2,256);
+      for(let i=0;i<6;i++){
+        const lit=awake||(i*7+j*3)%11===0;
+        g.shadowColor='#1cefe5';g.shadowBlur=lit?9:0;
+        egyptGlyph(g,i*11+j*5,j*51+25,20+43*i,28,lit?'#89fff1':'#eaa55a');
+      }
+    }
+  });
+}
+function egyptInscription(course,art,points,trigger){
+  const quiet=art(false),lit=art(true);
+  // One independent panel per cue. Geometry stays in its original GPU buffer.
+  course.panelGroups.delete(quiet);
+  const mark=venicePanel(course,quiet,points,3,3);
+  course.inscriptions.push({mark,quiet,lit,trigger});
+}
+function egyptPassage(course,from,to){
+  for(let i=from;i<to;i+=12){
+    const j=Math.min(i+12,to),a=veniceStation(course.frames[i]),b=veniceStation(course.frames[j]);
+    const m=coasterMesh(course,a(0,5,0),21);
+    venicePanel(course,egyptVault(),[b(-7.3,11.9,0),b(7.3,11.9,0),a(7.3,11.9,0),a(-7.3,11.9,0)],3,3);
+    m.faces.push([[a(-7.6,-.19,0),a(7.6,-.19,0),b(7.6,-.19,0),b(-7.6,-.19,0)],'#693549',false,-5]);
+    for(const side of [-1,1]){
+      const u=7.24*side;
+      egyptInscription(course,egyptRunes,[a(u,11.96,0),b(u,11.96,0),b(u,-.28,0),a(u,-.28,0)],i-49);
+      venicePrism(m,a,u-.34,u+.34,-.5,12.1,-.38,.38,['#b85c35','#824157','#ec8d4a']);
+      for(const h of [.9,9.98,10.38])m.beams.push([a(u-side*.09,h,0),b(u-side*.09,h,0),.16,'#e3943e']);
+      if((i-from)%24===0)egyptBrazier(course,course.frames[i],side*5.98);
+    }
+  }
+}
+
+function buildEgyptTomb(course){
+  const c=course.crossings;
+  course.inscriptions=[];
+  egyptPassage(course,c.portal,c.chamber);
+  egyptPassage(course,c.passage-4,c.nile+2);
+  // The axis of the entry hall points straight at the mask. The route
+  // then turns in front of the niche and descends beneath the star ceiling.
+  const room=coasterMesh(course,[32,28,-221],86);
+  // The vault descends along the west face of the stepped pyramid.
+  const ceiling=x=>Math.min(53,(x+35)*1.15);
+  const relief=egyptMural(true);
+  const wall=(x,z,u,v)=>{
+    const count=Math.ceil(Math.hypot(u-x,v-z)/17);
+    const point=(j,t)=>{
+      const across=x+(u-x)*j/count;
+      return [across,2+(ceiling(across)-2)*t,z+(v-z)*j/count];
+    };
+    for(let j=0;j<count;j++){
+      for(const t of [0,.5]){
+        venicePanel(course,relief,[point(j,t+.5),point(j+1,t+.5),point(j+1,t),point(j,t)],3,4);
+      }
+    }
+  };
+  wall(-15,-258,11,-258);wall(11,-258,88,-258);wall(-15,-258,-15,-187);
+  wall(-15,-187,-11,-187);wall(3,-187,11,-187);wall(11,-187,88,-187);
+  wall(88,-258,88,-243);wall(88,-229,88,-187);
+  // Close the space above both vaulted passage mouths.
+  for(const [x,u] of [[-11,-4],[-4,3]]){
+    venicePanel(course,relief,[[x,ceiling(x),-187],[u,ceiling(u),-187],[u,21.78,-187],[x,21.78,-187]],2,3);
+  }
+  venicePanel(course,relief,[[88,53,-243],[88,53,-229],[88,36.73,-229],[88,36.73,-243]],3,3);
+  for(let x=-15;x<88;x+=13)for(let z=-258;z< -187;z+=15){
+    const u=Math.min(x+13,88),v=Math.min(z+15,-187);
+    venicePanel(course,egyptVault(),[[x,ceiling(x),z],[u,ceiling(u),z],
+      [u,ceiling(u),v],[x,ceiling(x),v]],2,2);
+  }
+  room.faces.push([[[-15,4,-258],[89,4,-258],[89,4,-187],[-15,4,-187]],'#251631']);
+  for(let i=c.chamber-2;i<c.passage;i+=6){
+    const a=course.frames[i],b=course.frames[i+6];
+    const m=coasterMesh(course,a.point,13);
+    m.faces.push([[coasterOffset(a,-8.4,-.14),coasterOffset(b,-8.4,-.14),
+      coasterOffset(b,8.4,-.14),coasterOffset(a,8.4,-.14)],'#643343',false,-4]);
+    if((i-c.chamber+2)%18===0){
+      for(const s of [-1,1])egyptBrazier(course,a,s*6.28);
+    }
+  }
+  const p=veniceLocal(11.32,-238.12,-Math.PI/2);
+  const trim=['#ce8042','#8e4538','#fcb74f'];
+  for(let n=0;n<6;n++){
+    const r=8.91-n*.69;
+    venicePrism(room,p,-r,r,6+n*2.7,8.7+n*2.7,-2.85+n*.38,6,trim);
+  }
+  venicePrism(room,p,-10,10,20,49,.55,2.1,['#1d2142','#71364e','#eba447']);
+  for(const s of [-1,1]){
+    const u=s*8.15;
+    venicePrism(room,p,u-1.6,u+1.6,20,50,0,2.18,['#943e39','#582744','#ffc041']);
+    venicePanel(course,egyptCartouche(true),[p(u-1,49,-.05),p(u+1,49,-.05),p(u+1,22,-.05),p(u-1,22,-.05)],2,3);
+    for(let h of [22.2,38.9,48.2])venicePrism(room,p,u-1.91,u+1.91,h,h+.43,-.34,2,trim);
+  }
+  venicePanel(course,egyptTut(),[p(-4.84,40,-.63),p(4.84,40,-.63),p(4.84,22,-.63),p(-4.84,22,-.63)],3,4);
+  egyptInscription(course,egyptHorus,[p(-6.3,47.36,-.38),p(6.3,47.36,-.38),p(6.3,41.06,-.38),p(-6.3,41.06,-.38)],c.chamber-13);
+  venicePanel(course,egyptLintel(),[p(-10,52,-.37),p(10,52,-.37),p(10,48,-.37),p(-10,48,-.37)],3,2);
+  for(const [x,z] of [[70,-250],[50,-250],[31,-250],[70,-222],[50,-222],[34,-211],[25,-192]]){
+    const m=coasterMesh(course,[x,29,z],30);
+    coasterBox(m,x-2,4,z-2,x+2,53,z+2,'#69304a','#863747','#c2823d');
+    for(const y of [19,26,43,48])coasterBox(m,x-2.27,y,z-2.27,x+2.27,y+.6,z+2.27,'#f89d42','#f1b94c','#ffdf94');
+    venicePanel(course,egyptCartouche(true),[[x+2.1,43,z-1.7],[x+2.1,43,z+1.7],[x+2.1,26,z+1.7],[x+2.1,26,z-1.7]],2,2);
+  }
+}
+
+const NILE_WATER=.82;
+const NILE_BANK={x:13.8,z:-85,approach:48};
+function nileWater(){
+  return veniceArt('egypt-nile',512,256,g=>{
+    g.fillStyle=g.createLinearGradient(0,0,512,0);
+    for(const [x,col] of [[0,'#1db6b2'],[.065,'#328da8'],[.27,'#435493'],[.52,'#9b538b'],[1,'#ff9770']]){
+      g.fillStyle.addColorStop(x,col);
+    }
+    g.fillRect(0,0,512,256);
+    for(let i=0;i<1100;i++){
+      const x=i*157%512,y=(i*67+Math.floor(i/17)*53)%256;
+      g.fillStyle=['#31185942','#6ceada78','#ffc77a75','#aba0f771','#ffc59b94'][i%5];
+      g.fillRect(x,y,1+i*3%13,1+i%3);
+    }
+  });
+}
+
+function nilePapyrus(course,x,z,k){
+  const m=coasterMesh(course,[x,1.5,z],3);
+  for(let i=0;i<11;i++){
+    const a=7.6*i+k,w=.56+.65*Math.sin(i+k),top=1.6+Math.cos(i*3.71+k)*.56;
+    const u=x+w*Math.sin(a),v=z+w*Math.cos(a);
+    m.faces.push([[[x-.23,.25,z],[x+.23,.25,z],[u,top,v]],['#1b635d','#3b8445','#224c48'][i%3]]);
+    if(i%4)continue;
+    m.beams.push([[x,.25,z],[u,top+.48,v],.082,'#336c47']);
+    veniceSpire(m,u,top+.48,v,.45,-.43,['#617a3e','#87a34a','#386244'],6);
+  }
+}
+
+function buildNile(course){
+  const water=nileWater(),{x:cx,z:cz}=NILE_BANK;
+  for(let j=0;j<20;j++){
+    const z=-137+j*7.7;
+    const bank=v=>{
+      const frame=veniceCourseFrame(course,1,v);
+      return [frame.point[0]+4.87+veniceEase((v+26)/35)*14,NILE_WATER,v];
+    };
+    const a=bank(z),b=bank(z+7.7);
+    venicePanel(course,water,[b,[122,NILE_WATER,z+7.7],[122,NILE_WATER,z],a],7,2,'water');
+    if(j%3===0&&Math.abs(z-cz)>15&&z< -23)nilePapyrus(course,a[0]+1.81,z,j);
+    if(j%2===0)egyptPalm(course,119+Math.cos(j)*3,z,14+j%6,2.4);
+  }
+  for(const [x,z,h,lean] of [[-13,-127,10,2],[-16,-123,15,2],[-9,-101,12,2],[-13,-89,9,2],
+    [-6,-68,12,1.7],[-13,-47,13,-1.34],[-22,-44,11,-1.6],[-15,-21,10,3],[22,19,14,2],[36,19,9,-2],
+    [54,18,14,-3],[63,18,16,-2],[90,18,10,2]]){
+    egyptPalm(course,x,z,h,lean);
+  }
+  // The spit projects into the river alongside the bend. Its flat dry part
+  // ends at the same lip used for the crocodile's descent into the water.
+  const island=coasterMesh(course,[cx,1,cz],12);
+  for(let j=0;j<14;j++){
+    const shore=(t,r,y)=>[cx-4.1+r*7.86*Math.sin(t*Math.PI/14),y,cz+r*10*Math.cos(t*Math.PI/14)];
+    island.faces.push([[[cx-4.1,1.09,cz],shore(j,1,1.09),shore(j+1,1,1.09)],'#ffc56c']);
+    island.faces.push([[shore(j,1,1.09),shore(j+1,1,1.09),shore(j+1,1.15,.42),shore(j,1.15,.42)],'#e8944e']);
+  }
+  for(const [x,z] of [[cx-2,cz-10],[cx+1,cz+8],[cx-2,cz+10],[9,-57],[11,-52],[19,-115]])nilePapyrus(course,x,z,x);
+  course.crocodileStart=null;
+}
+
+function drawFelucca(painter,x,z,size,t){
+  const bob=.081*Math.sin(t*1.6+x);
+  const p=(u,y,v)=>[x+size*(.92*u-.39*v),NILE_WATER+bob+y*size,z+size*(.39*u+.92*v)];
+  const bar=(a,b,w,ink)=>painter.beam(p(...a),p(...b),size*w,ink);
+  for(const sign of [-1,1]){
+    const hull=(i,y)=>p(i,1.16+y+.017*i*i,sign*(1.9-.037*i*i)*(.84+y*.22));
+    for(let j=-7;j<7;j+=2){
+      for(const [y,b,ink] of [[-1.6,-.17,'#542638'],[-.17,.13,'#ed9841'],[.13,.37,'#173950']]){
+        painter.face([hull(j,y),hull(j+2,y),hull(j+2,b),hull(j,b)],ink);
+      }
+    }
+  }
+  bar([-1,1,0],[-.65,13.2,0],.25,'#4e243b');
+  bar([-6.16,2.8,0],[4.36,17.74,0],.18,'#763849');
+  bar([6.7,2,0],[4.3,17.6,0],.067,'#865047');
+  // A billowing triangular lateen sail, seamed linen and a red pennant.
+  for(let i=0;i<7;i++){
+    const point=(j,f)=>{
+      const u=j/7;
+      return p(-6+u*10+f*10.9*(1-u),3.14+u*14+f*(1-u)*.3,
+        -.95*Math.sin(f*Math.PI)*(1-u)*(.91+.14*Math.cos(t*2)));
+    };
+    for(let j=0;j<4;j++){
+      painter.face([point(i,j/4),point(i+1,j/4),point(i+1,(j+1)/4),point(i,(j+1)/4)],
+        i===0?'#d4653b':['#ffc87b','#ffe39b','#fff5cd','#ffdb95'][j]);
+    }
+  }
+  painter.face([p(4.31,17.78,0),p(4.31,16.53,0),p(7.7,17.34+.3*Math.sin(t*2.35),.4)],'#d52653');
+  bar([-4,1.3,0],[-3.77,2.39,0],.7,'#332244');
+  bar([-3.77,2.39,0],[-3.77,2.84,0],.46,'#502541');
+  for(let j=0;j<18;j++){
+    const spread=(6.1-j*.15)*(.72+.24*Math.cos(1.7*j+t));
+    const u=1.75*Math.sin(t+j*8.9),v=-2.3-j*.33;
+    painter.face([p(u-spread,.13,v),p(u+spread,.13,v),p(u+spread*.65,.13,v+.14),p(u-spread*.82,.13,v+.14)],
+      j<6?'#592964':j%3?'#ffc376':'#ffe6a4');
+  }
+}
+
+function updateEgyptCrocodile(course){
+  const distance=course.crossings.sandbar-player.z/SEGMENT_LENGTH;
+  if(distance>115)course.crocodileStart=null;
+  else if(distance<=NILE_BANK.approach&&distance>0&&course.crocodileStart===null)course.crocodileStart=raceElapsed;
+}
+
+function drawNile(course,painter,t,camera){
+  if(player.z/SEGMENT_LENGTH<course.crossings.passage)return;
+  for(const [x,z,size] of [[28.6,-50,1],[37,-16,.84],[68,-36,.6]]){
+    const v=camera.view([x,8,z]);
+    if(v.z> -8&&Math.abs(v.x)<v.z*.96+12)drawFelucca(painter,x,z+2.86*Math.sin(t*.29+x),size,t);
+  }
+  for(let j=0;j<76;j++){
+    const z=13-1.59*j,x=14.5+3.7*Math.sin(2.1*j)+1.2*Math.sin(t*.91+j);
+    if(z<camera.eye[2]||Math.abs(z-NILE_BANK.z)<14||z> -3)continue;
+    const w=2.58+.76*Math.sin(t*1.7+j*42),h=NILE_WATER+.035;
+    painter.face([[x-w,h,z],[x+w,h,z],[x+w*.61,h,z+.39],[x-w*.88,h,z+.4]],j%3?'#ffb460':'#fff3a2');
+  }
+  const v=camera.view([NILE_BANK.x,1.5,NILE_BANK.z]);
+  if(v.z>0&&v.z<103&&Math.abs(v.x)<v.z*.95+10)drawEgyptCrocodile(course,painter);
+}
+
+// Keep the animal in world space before the driver arrives. The nose,
+// shoulders and tail cross the waterline in order as they leave the bank.
+function drawEgyptCrocodile(course,painter){
+  const {x:cx,z:cz}=NILE_BANK;
+  const age=course.crocodileStart===null?0:(raceElapsed-course.crocodileStart)/1000;
+  const slide=veniceEase(age/.95),advance=7.8*slide;
+  const p=(length,across,height)=>{
+    const flex=Math.max(0,-length)*.26*Math.sin(length*1.52-9*age);
+    const u=advance+1.14*length,v=1.2*across+flex;
+    const wet=veniceEase((u-3.48)/1.86);
+    return [cx+u*.972+v*.235,1.1+height*1.34-wet*(height*.88+.56),cz-u*.235+v*.972];
+  };
+  const face=(points,color)=>{
+    if(points.some(q=>q[1]>NILE_WATER))painter.face(points,color);
+  };
+  const shape=[[-3.61,.03,.17],[-2.65,.21,.34],[-1.71,.33,.51],[-1,.61,.74],[0,.77,.84],
+    [.95,.58,.74],[1.37,.48,.62],[1.75,.52,.57],[2.25,.39,.46],[3.04,.3,.43],[3.45,.21,.43]];
+  for(let i=1;i<shape.length;i++){
+    const [l,w,h]=shape[i-1],[r,v,k]=shape[i];
+    for(const s of [-1,1]){
+      const a=p(l,w*s*.62,h),b=p(r,v*s*.62,k),c=p(r,v*s,k*.33),d=p(l,w*s,h*.33);
+      face([a,b,c,d],s>0?'#84a540':i%2?'#2a5435':'#1c4529');
+      face([c,d,p(l,w*s*.78,0),p(r,v*s*.78,0)],'#ced158');
+      if(i<7){
+        const ridge=p((l+r)*.5,w*.48*s,h+.17);
+        face([a,b,ridge],'#29442b');
+        face([b,p(r,0,k),ridge],'#c1cc50');
+      }
+    }
+    face([p(l,-w*.62,h),p(l,w*.62,h),p(r,v*.62,k),p(r,-v*.62,k)],i%2?'#869d3e':'#647e32');
+  }
+  for(const s of [-1,1]){
+    for(const l of [-1,.83]){
+      const reach=l-.52+slide*.18;
+      face([p(l-.17,s*.31,.46),p(l+.29,s*.37,.39),p(l+.23,s*.99,.19),
+        p(reach,s*1.19,.04),p(reach+.06,s*.89,.06)],'#354926');
+      face([p(l+.28,s*.41,.41),p(l+.2,s*.98,.2),p(reach,s*1.15,.09)],'#839140');
+    }
+    const a=p(1.37,s*.48,.6),b=p(1.98,s*.45,.54),c=p(1.62,s*.39,.89);
+    face([a,c,b],'#263d2b');
+    face([p(1.54,s*.5,.63),p(1.84,s*.5,.63),p(1.68,s*.51,.84)],'#ffb742');
+    face([p(2.84,s*.21,.37),p(3.21,s*.15,.35),p(3.08,s*.19,.52)],'#345128');
+    for(let i=0;i<6;i++){
+      const l=2.16+i*.166,v=s*(.38-i*.022);
+      face([p(l,v,.29),p(l+.15,v,.29),p(l+.05,v,.08)],'#ffecba');
+    }
+  }
+  const splash=clamp((age-.125)*1.95,0,1);
+  if(splash>0&&splash<1)for(let j=0;j<13;j++){
+    const a=2.4*j,r=.32+splash*1.36,x=cx+4.27+r*Math.sin(a),z=cz-1.17+r*Math.cos(a);
+    const y=NILE_WATER+Math.sin(splash*Math.PI)*(.88+.43*Math.cos(a*2));
+    painter.face([[x-.11,y,z],[x+.12,y,z],[x+.21*Math.sin(a),y+.32,z+.18]],j%2?'#ffebc1':'#9bfff1');
+  }
+  for(let i=0;i<3;i++){
+    const f=clamp((age-.15-i*.14)/1.07,0,1);
+    if(f<=0||f>=1)continue;
+    const ring=(j,d)=>{
+      const a=j*Math.PI/12,r=1.2+f*2.9+d;
+      return [cx+4.2+.7*r*Math.cos(a)+i*.81,.86,cz-1.1+r*Math.sin(a)];
+    };
+    for(let j=0;j<24;j++)if(j%6) painter.face([ring(j,0),ring(j+1,0),ring(j+1,.18*(1-f)),ring(j,.18*(1-f))],'#b8fff0');
+  }
+}
+
+
+function egyptBrazier(course,frame,across){
+  const p=veniceStation(frame),m=coasterMesh(course,p(across,1,0),4);
+  const gold=['#f59439','#a34225','#ffbe44'];
+  venicePrism(m,p,across-.48,across+.48,-.5,.32,-.48,.48,gold);
+  venicePrism(m,p,across-.31,across+.31,.32,1.56,-.31,.31,['#3d2642','#2a1c39','#eb943d']);
+  const bowl=(j,y,r)=>p(across+r*Math.sin(j*Math.PI/4),y,r*Math.cos(j*Math.PI/4));
+  for(let i=0;i<8;i++){
+    m.faces.push([[bowl(i,1.48,.36),bowl(i+1,1.48,.36),bowl(i+1,2.1,.68),bowl(i,2.1,.68)],i%2?'#e79b38':'#bf5e28']);
+  }
+  course.flames.push({kind:'egyptFire',point:p(across,2.08,0),phase:m.point[0]+m.point[2],size:2.28});
+}
+function drawEgyptFire(actor,time){
+  const phase=actor.phase+(worldReducedMotion.matches?0:time*9);
+  ctx.save();ctx.translate(actor.x,actor.y);ctx.scale(actor.scaleX,actor.scaleY);
+  const glow=ctx.createRadialGradient(0,-.55,0,0,-.55,2.09);
+  glow.addColorStop(0,'#ffec69e6');glow.addColorStop(.31,'#ff89296b');glow.addColorStop(1,'#ff501300');
+  ctx.fillStyle=glow;ctx.fillRect(-2.1,-2.65,4.2,4.2);
+  for(let j=0;j<4;j++){
+    const u=.27*Math.sin(phase*1.6+j*4),h=1.28+.32*Math.sin(phase+j*7.7)-j*.22;
+    const w=.54-.09*j;
+    ctx.fillStyle=['#ff5715','#ff990f','#ffe972','#fffccd'][j];
+    ctx.beginPath();ctx.moveTo(-w,0);ctx.quadraticCurveTo(-w*1.25,-h*.4,u,-h*1.37);
+    ctx.bezierCurveTo(u-.12,-h*.66,w*1.59,-h*.57,w,0);ctx.fill();
+  }
+  ctx.restore();
+}
+
+function prepareEgyptLight(course){
+  const index=player.z/SEGMENT_LENGTH;
+  const awake=player.lap===raceLapCount()&&index<course.crossings.nile+20;
+  for(const panel of course.inscriptions){
+    panel.mark.image=awake&&index>=panel.trigger?panel.lit:panel.quiet;
+  }
+}
+function drawEgyptRay(actor,time){
+  ctx.save();ctx.translate(actor.x,actor.y);ctx.scale(actor.scaleX,actor.scaleY);
+  ctx.globalAlpha=actor.strength;
+  const glow=ctx.createLinearGradient(-7,0,7,0);
+  glow.addColorStop(0,'#ffd95700');glow.addColorStop(.43,'#ffef934e');
+  glow.addColorStop(.56,'#fffada6b');glow.addColorStop(1,'#ffdb4b00');
+  ctx.transform(1,0,-.22,1,0,0);
+  veniceShape(ctx,'M-7 0 L-2 -31 H2 L7 0 Z',glow);
+  const t=worldReducedMotion.matches?0:time;
+  for(let j=0;j<41;j++){
+    const y=(j*5.81+t*1.8)%30;
+    ctx.fillStyle=j%2?'#fffbd9':'#ffd774';
+    ctx.fillRect(Math.sin(j*2.7+t*.65)*(5-y*.12),-y,.135,.16);
+  }
+  ctx.restore();
+}
+function drawEgyptMotion(course,painter,time,camera){
+  drawEgyptBanners(course,painter,worldReducedMotion.matches?0:time,camera);
+  drawNile(course,painter,worldReducedMotion.matches?0:time,camera);
+  const index=player.z/SEGMENT_LENGTH;
+  for(const fire of course.flames){
+    const v=camera.view(fire.point);
+    if(v.z>0&&v.z<84&&Math.abs(v.x)<v.z*.82+3)painter.sprite(fire);
+  }
+  if(player.lap===raceLapCount()&&index>=course.crossings.chamber-13&&index<course.crossings.passage){
+    const strength=veniceEase((index-course.crossings.chamber+13)/20);
+    painter.sprite({kind:'egyptRay',point:[13,22,-238.12],size:19,strength});
   }
 }
 
@@ -23337,7 +24601,7 @@ function renderLevelSelection() {
     return `<section class="track-world" aria-labelledby="${world.id}-heading" style="--world-accent:${world.color}">
       <header class="world-heading">
         <h2 id="${world.id}-heading">${world.name}</h2>
-        <span class="world-track-count">${world.levels.length} / ${TRACKS_PER_WORLD} TRACKS</span>
+        <span class="world-track-count">${world.levels.length} / ${Math.max(TRACKS_PER_WORLD, world.levels.length)} TRACKS</span>
       </header>
       <div class="level-grid">${cards}</div>
     </section>`;
@@ -23679,6 +24943,7 @@ function startRace() {
     resetPolishCar(player);opponents.forEach(resetPolishCar);
     backyardCatJumpAt=null;backyardCatDeparted=false;
     if(currentLevel===LEVEL_RIVER)resetRiverRace();
+    if(currentLevel===LEVEL_EGYPT)activeWorldCourse().crocodileStart=null;
     if(currentLevel===LEVEL_VENICE){
       const course=activeWorldCourse();
       player.ducalRoute=null;course.salvos.fill(null);course.gateBurst=null;course.takeoff=null;
@@ -23763,7 +25028,7 @@ function rankCourseEntries(level,entries){
     const laps=lapCount===1?race.map(e=>({...e,lapTime:e.time})):
         entries.flatMap(e=>(Array.isArray(e.laps)?e.laps:[]).filter(t=>Number.isFinite(t)&&t>0)
           .map(lapTime=>({...e,lapTime})));
-    if(lapCount>1&&isWorldCourse(level)&&level!==LEVEL_VENICE){
+    if(lapCount===2&&isWorldCourse(level)){
         for(const entry of readCourseEntries(level,1)){
             if(entry.time>0)laps.push({...entry,id:`one-lap:${entry.id}`,lapTime:entry.time});
         }
@@ -23999,6 +25264,11 @@ function sweepContact(x0, z0, x1, z1, halfWidth, minZ, maxZ) {
 
 function getRoadLimits(z,car=player) {
   if(currentLevel===LEVEL_VENICE)return veniceRoadLimits(z,car);
+  if(currentLevel===LEVEL_EGYPT){
+    const course=activeWorldCourse();
+    const limit=(egyptWidth(course,z/SEGMENT_LENGTH)-course.railInset-WORLD_CAR_WIDTH*.5)/course.halfWidth;
+    return {left:limit,right:limit};
+  }
   if(isWorldCourse()){
     const limit=currentLevel===LEVEL_RIVER?riverRoadLimit(z/SEGMENT_LENGTH):activeWorldCourse().railLimit;
     return {left:limit,right:limit};
@@ -24186,6 +25456,7 @@ function advanceRaceStep(dt){
     const previousPlayer = { x: player.x, collisionX:getPlayerCollisionX(), z: getRaceDistance(player) + getPlayerContactDistance() };
     const previousOpponents = opponents.map(opp => ({ x: opp.x, z: getRaceDistance(opp) }));
     const trafficSnapshot=raceSnapshot();
+    if(currentLevel===LEVEL_EGYPT)updateEgyptCrocodile(activeWorldCourse());
     if(currentLevel===LEVEL_VENICE){
       const course=activeWorldCourse();
       for(const car of [player,...opponents]){

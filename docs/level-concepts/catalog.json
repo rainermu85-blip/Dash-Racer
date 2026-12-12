@@ -74,9 +74,13 @@
         "Sphinx",
         "Auffahrt an der Pyramide und Einfahrt durch die Fensteröffnung",
         "Hieroglyphen und Tutanchamuns Sarkophag",
-        "Rückkehr ins Tal"
+        "Nil mit Feluken und Krokodil, Ziel zwischen zwei Obelisken"
       ],
-      "status": "concept"
+      "status": "implemented",
+      "levelId": 18,
+      "laps": 3,
+      "segments": 1600,
+      "targetSecondsWithoutTurbo": 130
     }
   ]
 }
