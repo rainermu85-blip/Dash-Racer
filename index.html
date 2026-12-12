@@ -289,7 +289,7 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
   <img data-course="11" src="./assets/courses/redline-rush.webp" alt="Red steel track drops toward a fairground and its Ferris wheel." width="768" height="576">
   <img data-course="12" src="./assets/courses/backyard-blast.webp" alt="Orange toy track curves past a boost pad in a suburban backyard." width="768" height="576">
   <img data-course="14" src="./assets/courses/venice.webp" alt="A gondolier rows past the illuminated palazzi of Venice Carnival." width="768" height="576">
-  <img data-course="15" src="./assets/courses/kyoto.webp" alt="Red torii gates in a cherry blossom grove." width="768" height="576">
+  <img data-course="15" src="./assets/courses/kyoto.webp" alt="A five-storey pagoda against the moon at the end of the torii tunnel." width="768" height="576">
   <img data-course="16" src="./assets/courses/andes.webp" alt="A suspension bridge crosses a deep Andean valley." width="768" height="576">
   <img data-course="17" src="./assets/courses/himalaya-crossing.webp" alt="Prayer flags overlook a turquoise lake on the Tibetan plateau." width="768" height="576">
   <img data-course="18" src="./assets/courses/egypt.webp" alt="The Sphinx watches over the sandstone raceway at sunset." width="768" height="576">
@@ -4738,7 +4738,7 @@ const LANES = 3; const ROAD_WIDTH = 2250; const CAMERA_HEIGHT = 700; const CAMER
 const LEVEL_HILLS = 3, LEVEL_HIGHWAY = 4, LEVEL_DREAM = 5, LEVEL_SPACE = 6, LEVEL_PARADISE = 7, LEVEL_ORBITAL = 8, LEVEL_COAST = 9, LEVEL_BLACKOUT = 10, LEVEL_COASTER = 11, LEVEL_BACKYARD = 12, LEVEL_RIVER = 13;
 const COASTER_LENGTH = 2240, BACKYARD_LENGTH = 1800, RIVER_LENGTH = 2575;
 const LEVEL_VENICE=14,LEVEL_KYOTO=15,LEVEL_ANDES=16,LEVEL_HIMALAYA=17,LEVEL_EGYPT=18;
-const VENICE_LENGTH=1608,KYOTO_LENGTH=1280,ANDES_LENGTH=1336,HIMALAYA_LENGTH=3600,EGYPT_LENGTH=1600;
+const VENICE_LENGTH=1608,KYOTO_LENGTH=1620,ANDES_LENGTH=1336,HIMALAYA_LENGTH=3600,EGYPT_LENGTH=1600;
 const LEVELS = [
   { id: 1, name: 'NEON CITY', tag: 'DOWNTOWN / 1989', color: '#ffe066', segments: 1150,
     description: "The last light hangs between the towers. Electric palms flash past on the way to the river. Across the suspension bridge, the whole skyline fits between the cables." },
@@ -4768,8 +4768,8 @@ const LEVELS = [
     description: "Cross the industrial junction and break through the flood district gate. Ride the painted banks beneath the viaducts, then take the ramp out on the right. The feeder leads straight toward the Los Angeles skyline." },
   { id: LEVEL_VENICE, name:'VENICE CARNIVAL', tag:'MASQUERADE / GRAND CANAL', color:'#ffc681', segments:VENICE_LENGTH,
     description:"Burst through the palace gates beyond the Rialto. Line up for the narrow planks and race through the gallery, or take the wide path through the roses on the right. Cross the floating masked ball, then race through the arcades and send water flying across Piazza San Marco under the final-lap fireworks." },
-  { id: LEVEL_KYOTO, name:'KYOTO', tag:'CASTLE TOWN / SAMURAI ERA', color:'#ff9d9a', segments:KYOTO_LENGTH,
-    description:"Lanterns glow under the cherry blossoms. The red torii lead to a castle of layered gabled roofs and banners. Through the outer gate, the descent opens into a run of bends." },
+  { id: LEVEL_KYOTO, name:'KYOTO', tag:'SAMURAI ERA / LANTERN FESTIVAL', color:'#ff9d9a', segments:KYOTO_LENGTH,
+    description:"Race past mounted samurai into the shogun’s golden hall. Follow the lanterns through the bamboo grove and a tunnel of vermilion gates to the moonlit river. Watch the skies on the final lap." },
   { id: LEVEL_ANDES, name:'ANDES', tag:'STONE TERRACES / CLOUD FOREST', color:'#b6d887', segments:ANDES_LENGTH,
     description:"Climb between stone walls and terraces to the ridge. Cross the gorge on a suspension bridge, then take the long descent beside a waterfall. The same bridge passes overhead at the bottom." },
   { id: LEVEL_HIMALAYA, name:'HIMALAYA CROSSING', tag:'NEPAL / TIBETAN PLATEAU', color:'#88e0de', segments:HIMALAYA_LENGTH,
@@ -4786,12 +4786,15 @@ const LEVEL_WORLDS = [
   { id: 'deep-space', name: 'DEEP SPACE', color: '#8ae7fb', levels: [LEVEL_SPACE, LEVEL_ORBITAL] },
   { id: 'world-wonders', name: 'WORLD WONDERS', color: '#ffd397', levels: [LEVEL_VENICE, LEVEL_KYOTO, LEVEL_ANDES, LEVEL_HIMALAYA, LEVEL_EGYPT] }
 ];
+function isFestivalCircuit(level){
+  return level===LEVEL_VENICE||level===LEVEL_EGYPT||level===LEVEL_KYOTO;
+}
 function isPointToPoint(level=currentLevel){return level===LEVEL_DREAM||level===LEVEL_ORBITAL||level===LEVEL_COAST||level===LEVEL_RIVER||level===LEVEL_HIMALAYA;}
 function isWorldCourse(level=currentLevel){return level===LEVEL_COASTER||level===LEVEL_BACKYARD||level===LEVEL_RIVER||isWonderWorldCourse(level);}
 function raceLapCount(level=currentLevel){
   if(isPointToPoint(level)||level===LEVEL_PARADISE)return 1;
-  if(level===LEVEL_VENICE||level===LEVEL_EGYPT)return 3;
-  return isWorldCourse(level)||level===LEVEL_KYOTO?2:3;
+  if(isFestivalCircuit(level))return 3;
+  return isWorldCourse(level)?2:3;
 }
 const HIGHWAY_CROSSINGS = [
   { index: 32, kind: 'train', countdown: true }, { index: 215, kind: 'road' },
@@ -6056,7 +6059,7 @@ function updateCurveCamera(dt){
   let target;
   if(currentLevel===LEVEL_RIVER){
     target=getRiverCameraLook(lookAhead);
-  }else if(currentLevel===LEVEL_VENICE||currentLevel===LEVEL_EGYPT){
+  }else if(isFestivalCircuit(currentLevel)){
     const course=activeWorldCourse();
     const frame=currentLevel===LEVEL_VENICE?veniceDriverFrame:sampleWorldCourse;
     target=worldTangentLook(frame(course,player.z,player),frame(course,player.z+lookAhead*SEGMENT_LENGTH,player));
@@ -9276,7 +9279,7 @@ const WONDER_CIRCUIT_PACE=1.30;
 
 function racePaceMultiplier(level){
   if(level===LEVEL_COASTER)return COASTER_PACE;
-  if(level===LEVEL_VENICE||level===LEVEL_EGYPT)return WONDER_CIRCUIT_PACE;
+  if(isFestivalCircuit(level))return WONDER_CIRCUIT_PACE;
   return 1;
 }
 const COASTER_DROP_START=775,COASTER_DROP_END=970;
@@ -10007,7 +10010,7 @@ function drawGhostTrainMotion(course,painter,time){
 }
 
 function getWorldRaceCamera(course) {
-  if(course.wonder===LEVEL_VENICE||course.wonder===LEVEL_EGYPT){
+  if(isFestivalCircuit(course.wonder)){
     const car=course.wonder===LEVEL_VENICE?veniceDriverFrame(course,player.z,player):sampleWorldCourse(course,player.z);
     const [rightX,,rightZ]=car.right;
     const length=Math.hypot(rightX,rightZ);
@@ -10346,6 +10349,11 @@ function projectWorldSprite(object, point, camera, viewDistance) {
     halfWidth=actor.size*actor.scaleX*.64+2;
     above=actor.size*actor.scaleY*1.3+2;
     below=actor.size*actor.scaleY*.07+2;
+  } else if (actor.kind==='kyotoArt') {
+    const light=actor.motif==='red'||actor.motif==='ivory',person=actor.motif==='guest'||actor.motif==='ninja';
+    halfWidth=actor.size*actor.scaleX*(light?1:person?1.13:.5)+2;
+    above=actor.size*actor.scaleY*(person?1.31:1)+2;
+    below=actor.size*actor.scaleY*(light?1:person?.14:0)+2;
   } else if (actor.kind==='veniceLamp') {
     halfWidth=actor.size*actor.scaleX+1;
     above=below=actor.size*actor.scaleY+1;
@@ -10887,7 +10895,7 @@ function drawCoasterActor(actor,time) {
     const pivot=sc*(isPlayer?92:76)*.45;
     const river=currentLevel===LEVEL_RIVER;
     const bank=river ? .43*Math.tanh(lean/.54) : lean;
-    const commonSteering=isPlayer&&(river||currentLevel===LEVEL_VENICE||currentLevel===LEVEL_EGYPT);
+    const commonSteering=isPlayer&&(river||isFestivalCircuit(currentLevel));
     const angle=clamp(bank+(commonSteering?getPlayerRenderPose().lean:(car.steerLean||0)*.055),-.82,.82);
     const pivotAngle=river||commonSteering?bank:angle;
     const cx=x+pivot*Math.sin(pivotAngle),cy=y+pivot*(1-Math.cos(pivotAngle));
@@ -10957,7 +10965,8 @@ function drawCoasterActor(actor,time) {
 }
 
 function drawWorldActor(actor,time,backyard) {
-  if(actor.kind==='egyptFire')drawEgyptFire(actor,time);
+  if(actor.kind==='kyotoArt')drawKyotoArt(actor,time);
+  else if(actor.kind==='egyptFire')drawEgyptFire(actor,time);
   else if(actor.kind==='egyptRay')drawEgyptRay(actor,time);
   else if(actor.kind==='masquerader')drawMasquerader(actor,time);
   else if(actor.kind==='veniceFork'){
@@ -11001,6 +11010,7 @@ function renderWorldCourse(course) {
   const carWidth=course.carWidth??WORLD_CAR_WIDTH;
   if(river)drawRiverSky(course,camera,time);
   else if(course.wonder===LEVEL_VENICE)drawVeniceSky(course,camera);
+  else if(course.wonder===LEVEL_KYOTO)drawKyotoSky(course,camera,time);
   else if(course.wonder===LEVEL_EGYPT){
     prepareEgyptLight(course);
     drawEgyptSky(course,camera);
@@ -11019,7 +11029,7 @@ function renderWorldCourse(course) {
     if(river)painter.queue.sort((a,b)=>b.depth-a.depth);
     for(const item of painter.queue)scenePoly(item.points,item.color);
     painter.queue.length=0;
-    if(course.wonder===LEVEL_VENICE||course.wonder===LEVEL_EGYPT){
+    if(isFestivalCircuit(course.wonder)){
       for(const mark of course.decals)if(mark.water||(mark.marble&&!insideGallery))painter.decal(mark);
       for(const item of painter.queue)drawWorldDecal(item);
       painter.queue.length=0;
@@ -11036,6 +11046,7 @@ function renderWorldCourse(course) {
   else if(backyard)drawBackyardMotion(painter,time,camera);
   else if(course.wonder===LEVEL_VENICE)drawVeniceMotion(course,painter,time,camera);
   else if(course.wonder===LEVEL_EGYPT)drawEgyptMotion(course,painter,time,camera);
+  else if(course.wonder===LEVEL_KYOTO)drawKyotoMotion(course,painter,time,camera);
   else if(course.wonder)drawAndesWaterfall(painter,time,camera);
   else {
     drawCoasterRides(painter,time,camera);
@@ -13327,8 +13338,8 @@ function drawBackyardActor(actor,time){
   return true;
 }
 
-function isWonderWorldCourse(level=currentLevel){return level===LEVEL_VENICE||level===LEVEL_ANDES||level===LEVEL_EGYPT;}
-function isWonderProjectedCourse(level=currentLevel){return level===LEVEL_KYOTO||level===LEVEL_HIMALAYA;}
+function isWonderWorldCourse(level=currentLevel){return isFestivalCircuit(level)||level===LEVEL_ANDES;}
+function isWonderProjectedCourse(level=currentLevel){return level===LEVEL_HIMALAYA;}
 
 const wonderWorldCourses=new Map();
 // Plan coordinates are [east, north, deck height], in world metres.
@@ -13362,8 +13373,8 @@ const ANDES_STATIONS=[
 function buildWonderWorldCourse(level){
   const cached=wonderWorldCourses.get(level);
   if(cached)return cached;
-  if(level===LEVEL_EGYPT){
-    const course=buildEgypt();
+  if(level===LEVEL_EGYPT||level===LEVEL_KYOTO){
+    const course=level===LEVEL_KYOTO?buildKyoto():buildEgypt();
     wonderWorldCourses.set(level,course);
     return course;
   }
@@ -17230,6 +17241,1400 @@ function drawEgyptMotion(course,painter,time,camera){
   }
 }
 
+// Kyoto. The Kamo runs across the northbound finish approach. The gates
+// beyond the last bend frame the same pagoda the driver passes after the river.
+// Stations are [east, north, elevation] in metres.
+const KYOTO_STATIONS=[
+  [-19,0,2],[-19,20,2],[-16,40,2],[-8,60,2],[-4,79,2.1],[-6,98,2.4],
+  [-8,117,2.9],[-5,136,3.8],[5,152,4.7],[21,163,5.7],[40,167,6.6],
+  [60,167,7.36],[80,167,7.92],[100,167,8.35],[120,167,8.8],[140,167,9.3],[160,167,9],
+  [180,167,9],[200,164,9],[217,154,9],[229,138,9],[233,118,9],
+  [233,101,9.04],[233,82,11.57],[234,63,12],[238,44,12],[240,25,12],
+  [240,6,12],[240,-12,11.55],[240,-29,9.45],[236,-49,8.6],[227,-67,7.9],
+  [221,-85,7.2],[220,-104,6.55],[224,-123,6],[227,-143,5.4],[223,-163,4.8],
+  [213,-181,4.1],[198,-195,3.7],[180,-205,3.5],[161,-211,3.5],
+  [142,-217,3.7],[123,-226,4.1],[104,-237,4.6],[84,-245,5],[63,-248,5.5],[43,-246,5.9],
+  [25,-238,6.35],[11,-224,6.56],[2.5,-206,6.6],[0,-186,6.32],[0,-166,5.34],
+  [0,-146,4.12],[0,-126,4.54],[0,-106,5.25],[0,-86,4.87],[-2,-65,3.53],[-9,-44,2.38],
+  [-16,-26,2],[-19,-12,2]
+];
+
+function buildKyoto(){
+  const course=makeWorldCourse(KYOTO_STATIONS,{
+    wonder:LEVEL_KYOTO,length:KYOTO_LENGTH,halfWidth:4.96,railInset:.25,
+    viewDistance:246,maxBank:0,boosts:new Map()
+  });
+  smoothCircuitSteering(course);
+  course.decals=[];
+  course.panelGroups=new Map();
+  course.lamps=[];
+  course.crowd=[];
+  course.stalls=[];
+  course.floors=[];
+  const at=(x,z)=>course.frames.indexOf(veniceCourseFrame(course,x,z));
+  const c=course.crossings={
+    moat:at(43,167),span:at(111,167),gate:at(159,167),ramp:at(233,101),hall:at(233,79),
+    screen:at(240,-4),grove:at(240,-31),leap:at(220,-102),shrine:at(180,-205),
+    lastGate:at(0,-153),bridge:at(0,-144),bank:at(-1,-69),trees:at(-6,-51)
+  };
+  for(const [i,x] of [[81,-.38],[c.span-48,.4],[c.ramp-38,-.45],[c.grove+17,.38],
+    [c.shrine+60,-.33],[c.lastGate-135,.31]])course.boosts.set(i,x);
+  wonderGround(course,-395,-510,606,477,-.46,'#1d2244');
+  buildKyotoRoad(course);
+  buildInari(course);
+  buildKamo(course);
+  buildKyotoTown(course);
+  buildKyotoCastle(course);
+  buildGoldenHall(course);
+  buildBambooGrove(course);
+  course.panelGroups.clear();
+  return course;
+}
+
+function kyotoWidth(course,index){
+  const c=course.crossings;
+  const tunnel=veniceEase((index-c.shrine+48)/60)*veniceEase((c.lastGate+41-index)/55);
+  const court=veniceEase((index-c.gate)/35)*veniceEase((c.ramp-index)/37);
+  return course.halfWidth-.54*tunnel+.85*court;
+}
+
+// All cues use the physics clock. A pause freezes the parade, as well as the cars.
+function resetKyoto(course){
+  course.gateTime=null;
+  course.sceneLap=0;
+  course.cues={};
+}
+function updateKyoto(course){
+  if(player.finished)return;
+  const c=course.crossings,i=player.z/SEGMENT_LENGTH;
+  if(course.sceneLap!==player.lap){
+    course.sceneLap=player.lap;
+    course.cues={};
+  }
+  const cue=(name,at)=>{
+    if(i>=at&&course.cues[name]===undefined)course.cues[name]=raceElapsed;
+  };
+  cue('riders',c.moat-45);
+  if(course.gateTime===null&&i>=c.gate-90)course.gateTime=raceElapsed;
+  cue('screens',c.screen-52);
+  if(player.lap===2)cue('jump',c.leap-62);
+  if(player.lap===3){
+    cue('cranes',c.screen-40);
+    cue('festival',c.bridge-42);
+  }
+}
+function kyotoAge(course,name){
+  const t=course.cues[name];
+  return t===undefined?-1:(raceElapsed-t)/1000;
+}
+
+function kyotoHorizon(){
+  return veniceArt('kyoto-ridges',4096,512,g=>{
+    for(let i=1;i<820;i++){
+      const x=(i*1497+(i*i*31)%809)%4096,y=(i*173+(i*i*53)%401)%394;
+      g.fillStyle=i%4?'#ffe9df84':'#f3d9ff';
+      g.fillRect(x,y,1.4,1.35);
+      if(!(i%27)){g.fillRect(x-2,y,5,1);g.fillRect(x,y-2,1,6);}
+    }
+    for(let i=0;i<60;i++){
+      const x=i*211%4096,y=270+i*49%126;
+      g.fillStyle=i%3?'#e782aa49':'#ffb1b038';
+      g.fillRect(x,y,50+i*61%162,1.8);
+      g.fillRect(x+14,y-3,30+i*61%112,3.2);
+    }
+    for(let i=0;i<3;i++){
+      g.fillStyle=['#7b477c','#493665','#28254c'][i];
+      g.beginPath();g.moveTo(0,512);
+      for(let x=0;x<=4096;x+=4){
+        const a=x*Math.PI/128;
+        const y=441+i*24+Math.sin(a+i*4)*(19-i*5)+6*Math.sin(a*2.5)+3*Math.cos(a*7)+2*Math.cos(a*17);
+        g.lineTo(x,y);
+      }
+      g.lineTo(4096,512);g.fill();
+    }
+  });
+}
+
+function drawKyotoSky(course,camera,time){
+  const horizon=camera.horizon(0);
+  ctx.fillStyle=veniceGradient(ctx,0,horizon,[[0,'#0b092e'],[.29,'#251555'],[.57,'#52277c'],
+    [.79,'#aa357e'],[.94,'#fc6686'],[1,'#ffb780']]);
+  ctx.fillRect(0,0,W,H);
+  const x=camera.centerX-camera.yaw*camera.focalX,span=2*Math.PI*camera.focalX;
+  if(Math.abs(camera.yaw-.135)<1.07){
+    const u=camera.centerX+Math.tan(.135-camera.yaw)*camera.focalX;
+    const r=Math.min(W*.25,H*.15),v=horizon-r*1.42;
+    const glow=ctx.createRadialGradient(u,v,0,u,v,r*2.15);
+    glow.addColorStop(0,'#ffd7af');glow.addColorStop(.52,'#ff9ea680');glow.addColorStop(1,'#ff679300');
+    ctx.fillStyle=glow;ctx.fillRect(0,0,W,horizon);
+    ctx.save();ctx.translate(u,v);ctx.scale(r,r);ctx.beginPath();ctx.arc(0,0,1,0,Math.PI*2);ctx.clip();
+    ctx.fillStyle=veniceGradient(ctx,-1,2,[[0,'#fffbe1'],[.46,'#fff3d4'],[.88,'#ffb4ba'],[1,'#ff879e']]);
+    let a=-1;
+    for(const b of [.18,.38,.55,.72,.87,1]){
+      ctx.fillRect(-1,a,2,b-a);
+      a=b+.008+.048*b;
+    }
+    ctx.restore();
+  }
+  for(let u=x-Math.ceil(x/span)*span;u<W;u+=span){
+    ctx.drawImage(course.horizon,u,horizon-span/8,span+.5,span/8+.5);
+  }
+  const age=kyotoAge(course,'festival');
+  if(age<0)return;
+  // Distant lanterns rise behind the roofs. World bearings keep them still
+  // as the driver turns off the bridge and enters the last avenue.
+  for(let i=0;i<240;i++){
+    const bearing=(i*173%229)/105-1.08;
+    if(Math.abs(camera.yaw-bearing)>.82)continue;
+    const t=age-i%62*.028;
+    if(t<0)continue;
+    const drift=worldReducedMotion.matches?0:Math.sin(time+i*6.9)*.009;
+    const sx=camera.centerX+camera.focalX*Math.tan(bearing-camera.yaw+drift);
+    const sy=horizon-H*t*(.034+(i*29%59)*.00172);
+    const w=1+i*29%5;
+    ctx.fillStyle='#ffae6848';ctx.fillRect(sx-w,sy-w,2*w,2.4*w);
+    ctx.fillStyle=i%3?'#ffbb51':'#ff8864';ctx.fillRect(sx-w*.5,sy-w*.6,w,w*1.24);
+    ctx.fillStyle='#fff5ae';ctx.fillRect(sx-w*.35,sy,w*.7,w*.53);
+  }
+}
+
+function kyotoSurface(course,i){
+  const c=course.crossings;
+  if(i<c.moat)return 'street';
+  if(i<c.span)return 'stone';
+  if(i<c.gate-4)return 'bridge';
+  if(i<c.ramp)return 'court';
+  if(i<c.hall||i>=c.screen&&i<c.grove)return 'timber';
+  if(i<c.screen)return 'hall';
+  if(i<c.shrine)return 'path';
+  if(i<c.bridge)return 'shrine';
+  return i<c.bank?'bridge':'street';
+}
+
+function kyotoPaving(type,variant){
+  return veniceArt('kyoto-road'+type+variant,512,256,g=>{
+    const [seam,base,tint,light,trim]={
+      street:['#312444','#574262','#574769','#96768b','#d69180'],
+      stone:['#4b435f','#8385a3','#9591a6','#b1aec5','#ffc489'],
+      bridge:['#4f293f','#a84e40','#b45941','#db885a','#ffb054'],
+      court:['#5f526b','#a393a3','#ae9ca2','#d1bfbf','#ffbe71'],
+      timber:['#48203c','#8d463b','#944a42','#bd7352','#db9057'],
+      hall:['#431f36','#7d3b39','#874139','#b65843','#ffc056'],
+      path:['#413459','#736284','#8e738f','#ac99a9','#afadcc'],
+      shrine:['#272142','#393458','#413858','#725568','#e68e77']
+    }[type];
+    const wood=['bridge','hall','timber'].includes(type);
+    g.fillStyle=seam;g.fillRect(0,0,512,256);
+    if(type==='path'){
+      g.fillStyle=base;g.fillRect(0,0,512,256);
+      for(let j=0;j<12;j++){
+        g.fillStyle=tint;g.fillRect(35+j*109%435,j*85%245,18+j%3*13,8);
+      }
+    }else{
+      const rows=wood?8:3;
+      for(let j=0;j<rows;j++){
+        const w=wood?384:101,y=j*256/rows;
+        for(let x=((j+variant)%3/3-1)*w;x<512;x+=w){
+          g.fillStyle=(j+Math.floor(x/w)+variant)%3?base:tint;
+          g.fillRect(x+1,y+1,w-1.6,256/rows-1.7);
+          g.fillStyle=light;g.fillRect(x+1,y+1,w-2,1.3);
+        }
+      }
+    }
+    for(let i=0;i<1360;i++){
+      g.fillStyle=i%2?'#ffdab51b':'#1c092522';
+      g.fillRect((i*71+variant*23)%512,(i*47+Math.floor(i/7))%256,1+i%(wood?30:6),1+i%2);
+    }
+    for(const s of [-1,1]){
+      g.save();g.translate(s>0?512:0,0);g.scale(-s,1);
+      const glow=g.createRadialGradient(0,130,0,0,130,186);
+      glow.addColorStop(0,type==='path'?'#9ddaff66':'#ffaf5759');glow.addColorStop(1,'#ffb46500');
+      g.fillStyle=glow;g.fillRect(0,0,210,256);
+      if(type==='hall'||type==='bridge'){
+        g.fillStyle='#55253d';g.fillRect(0,0,27,256);
+        for(let i=0;i<8;i++){
+          g.fillStyle=trim;g.fillRect(11,10+i*32,7,7);
+        }
+      }
+      g.fillStyle=trim;g.fillRect(19,0,3,256);
+      if(type==='street')for(let j=0;j<25;j++){
+        veniceEllipse(g,19+(j*199+variant*32)%79,(j*31)%256,2.4,1.13,'#ffb2bba6');
+      }
+      g.restore();
+    }
+    if(type==='hall')for(let j=0;j<45;j++){
+      const d=j*247%512;
+      g.fillStyle='#ffc2462e';g.fillRect(d,j*133%256,3+j%3,45+j%13);
+    }
+  });
+}
+function buildKyotoRoad(course){
+  course.horizon=kyotoHorizon();
+  for(let i=0;i<course.length;i+=4){
+    const type=kyotoSurface(course,i+2),a=course.frames[i],b=course.frames[i+4];
+    const w=kyotoWidth(course,i),v=kyotoWidth(course,i+4);
+    const m=coasterMesh(course,a.point,13);
+    if(i===0||i===course.length-4){
+      const paint=buildWorldDeck(m,a,b,w,'#5b425d',.32,'#33243c');
+      paintWorldFinishRow(paint,w-course.railInset,course.metresPerSegment*4,i===0);
+    }else{
+      venicePanel(course,kyotoPaving(type,(i/4)%2),
+        [coasterOffset(b,-v),coasterOffset(b,v),coasterOffset(a,w),coasterOffset(a,-w)],4,2);
+    }
+    const bridge=type==='bridge',red=bridge||type==='timber',hall=type==='hall';
+    const border=red?'#ef7341':hall?'#e7b04d':type==='path'?'#8684a3':'#ab8b90';
+    for(const s of [-1,1]){
+      const e=(f,h,u=0)=>coasterOffset(f,s*(kyotoWidth(course,f===a?i:i+4)+u),h);
+      const h=bridge?.41:.19,r=-course.railInset;
+      m.faces.push([[e(a,0,r),e(b,0,r),e(b,h,r),e(a,h,r)],red?'#a33238':'#4a3246'],
+        [[e(a,h,r),e(b,h,r),e(b,h),e(a,h)],border],
+        [[e(a,h),e(b,h),e(b,bridge?-.51:-1.6),e(a,bridge?-.51:-1.6)],red?'#681a35':'#322138']);
+      if(bridge){
+        for(const y of [.72,1.36])m.beams.push([e(a,y),e(b,y),y<1?.105:.19,y<1?'#bd2832':'#fb5a33']);
+        const p=veniceStation(a),u=w*s;
+        venicePrism(m,p,u-.16,u+.16,0,1.69,-.17,.17,['#e94426','#941537','#ff872d']);
+        venicePrism(m,p,u-.21,u+.21,1.55,1.8,-.21,.21,['#251533','#421c2b','#ffa832']);
+        veniceSpire(m,...p(u,1.8,0),.19,.33,['#ffc44c','#e08b2c'],6);
+        if(i%12===0)kyotoLamp(course,p(u,2.44,0),.71,true);
+      }else if(!hall&&type!=='timber'){
+        const reach=type==='court'?23:type==='path'?18:type==='stone'&&s===1?1.12:14;
+        const far=type==='court'?'#73647d':type==='path'?'#20283f':type==='shrine'?'#322340':'#382945';
+        m.faces.push([[e(a,-.08),e(b,-.08),e(b,-.08,reach),e(a,-.08,reach)],far,false,-1.7]);
+      }
+    }
+  }
+}
+
+// Cached, depth-tested cutouts for small props. Long runs of gates, eaves
+// and bridge rails are real geometry even on the Canvas renderer.
+function kyotoLamp(course,point,size,cream=false){
+  course.lamps.push({kind:'kyotoArt',motif:cream?'ivory':'red',point,size});
+}
+function kyotoLantern(cream){
+  return veniceArt('chochin-'+cream,128,128,g=>{
+    const halo=g.createRadialGradient(64,64,5,64,64,63);
+    halo.addColorStop(0,'#ffd055b5');halo.addColorStop(.4,'#ff713571');halo.addColorStop(1,'#ff333300');
+    g.fillStyle=halo;g.fillRect(0,0,128,128);
+    const ink=g.createRadialGradient(59,63,2,64,64,27);
+    ink.addColorStop(0,'#fffbab');ink.addColorStop(.49,cream?'#ffde7a':'#ff7936');
+    ink.addColorStop(1,cream?'#ff8234':'#e21b38');
+    veniceEllipse(g,64,64,21,28,ink);
+    g.strokeStyle=cream?'#b7463444':'#a612424f';g.lineWidth=1.6;
+    for(let i=-4;i<=4;i++){
+      const y=5*i,w=20*Math.sqrt(1-y*y/740);
+      g.beginPath();g.moveTo(64-w,64+y);g.quadraticCurveTo(64,67+y,64+w,64+y);g.stroke();
+    }
+    for(const y of [34,89]){
+      g.fillStyle='#271631';g.fillRect(52,y,24,5);
+      g.fillStyle='#cc843a';g.fillRect(54,y+1,19,1);
+    }
+    g.fillStyle='#ffae39';g.fillRect(62,94,4,9);
+    veniceShape(g,'M64 99 L69 113 H59Z','#ea4226');
+    if(!cream){
+      veniceEllipse(g,64,62,7.5,8,'#9b183d');
+      kyotoCrest(g,64,62,6,'#ffe881');
+    }
+  });
+}
+function kyotoCrest(g,x,y,r,color){
+  g.save();g.translate(x,y);
+  for(let i=0;i<5;i++){
+    veniceEllipse(g,0,-r*.55,r*.29,r*.45,color);
+    g.rotate(Math.PI*2/5);
+  }
+  g.restore();
+}
+function drawKyotoArt(actor,time){
+  const w=actor.size*actor.scaleX,h=actor.size*actor.scaleY;
+  if(actor.motif==='ninja')drawKyotoNinja(actor);
+  else if(actor.motif==='red'||actor.motif==='ivory'){
+    ctx.drawImage(kyotoLantern(actor.motif==='ivory'),actor.x-w,actor.y-h,w*2,h*2);
+  }else if(actor.motif==='guest'){
+    drawKyotoGuest(actor,time);
+  }else{
+    ctx.drawImage(actor.image,actor.x-w*.5,actor.y-h,w,h);
+  }
+}
+function drawKyotoLights(course,painter,camera){
+  for(const lamp of course.lamps){
+    const p=camera.view(lamp.point);
+    if(p.z>0&&p.z<108&&Math.abs(p.x)<p.z*.79+3)painter.sprite(lamp);
+  }
+}
+function kyotoPlaque(text,red=false){
+  return veniceArt('kyoto-plaque-'+text+red,128,256,g=>{
+    g.fillStyle=red?'#9c183d':'#1c1638';g.fillRect(0,0,128,256);
+    for(const e of [6,12]){
+      g.strokeStyle='#e99c43';g.lineWidth=e===6?5:1;g.strokeRect(e,e,128-2*e,256-2*e);
+    }
+    kyotoCrest(g,64,40,18,'#ffca5a');
+    g.fillStyle='#ffe29f';g.textAlign='center';g.textBaseline='middle';
+    g.font='bold 69px serif';
+    [...text].forEach((letter,j)=>g.fillText(letter,64,106+j*81,88));
+    g.fillStyle='#ea5943';g.fillRect(85,214,21,18);
+  });
+}
+function kyotoWall(course,p,left,right,bottom,top,v,art,cols=2,rows=2){
+  return venicePanel(course,art,[p(left,top,v),p(right,top,v),p(right,bottom,v),p(left,bottom,v)],cols,rows);
+}
+function kyotoStoneLight(course,p,u){
+  const m=coasterMesh(course,p(u,1,0),3);
+  const granite=['#736181','#38344b','#ad95a1'];
+  for(const [w,a,b] of [[.42,-.45,.36],[.21,.36,1.08],[.39,1.08,1.24],[.5,1.93,2.1]]){
+    venicePrism(m,p,u-w,u+w,a,b,-w,w,granite);
+  }
+  venicePrism(m,p,u-.27,u+.27,1.24,1.93,-.27,.27,['#ffe28a','#ff9747','#ffdb61']);
+  veniceSpire(m,...p(u,2.08,0),.7,.49,granite,4);
+  course.lamps.push({kind:'veniceLamp',point:p(u,1.61,-.3),size:1.75});
+}
+
+const KYOTO_RED=['#de4230','#851535','#ff8846'];
+const KYOTO_GOLD=['#ffbb51','#c36332','#ffec99'];
+const KYOTO_WOOD=['#63213b','#31192e','#a2463f'];
+
+// The centre of each roof sags gently, then the four corners sweep upward.
+// The exposed underside and ridge matter when passing directly underneath.
+function kyotoRoof(m,p,u,h,v,w,d,rise,bright=false){
+  const at=(a,b,y)=>p(u+a*w,h+y,v+b*d);
+  const gold=bright?'#ffd27a':'#d48250';
+  const pivot=(s,j,t)=>{
+    const a=2*j/8-1,b=1-t;
+    const dx=s%2===0?a:s===1?1:-1,dz=s%2?a:s===0?-1:1;
+    return at(dx*(1-.69*t),dz*b,rise*(t*t*.37+.63*t+Math.pow(Math.abs(a),4)*b*.25));
+  };
+  for(let side=0;side<4;side++)for(let j=0;j<8;j++){
+    const a=pivot(side,j,0),b=pivot(side,j+1,0);
+    const down=(q,y)=>[q[0],q[1]-y,q[2]];
+    const k=clamp(w*.026,.13,.46);
+    m.faces.push([[a,b,down(b,k),down(a,k)],side%2?'#383359':'#635480'],
+      [[down(a,k),down(b,k),down(b,k*1.52),down(a,k*1.52)],gold],
+      [[down(a,k*1.52),down(b,k*1.52),at(0,0,-k*1.75)],j%2?'#571936':'#742740']);
+    for(let i=0;i<2;i++){
+      const lo=i*.5,hi=lo+.5;
+      m.faces.push([[pivot(side,j,lo),pivot(side,j+1,lo),pivot(side,j+1,hi),pivot(side,j,hi)],
+        (side+i)%2?'#211936':'#302845']);
+    }
+  }
+  m.beams.push([at(-.34,0,rise),at(.34,0,rise),.31,gold]);
+}
+function kyotoStorey(course,m,p,y,w,d,h,white=false){
+  const base=white?['#dbc7bd','#9584ad','#ffdfb6']:['#7c223b','#44203c','#ec7650'];
+  venicePrism(m,p,-w,w,y,y+h,-d,d,base);
+  const n=Math.max(3,Math.floor(w*.79));
+  for(let j=0;j<n;j++){
+    const x=(j+.5)*w*2/n-w,r=w*.61/n;
+    venicePrism(m,p,x-r,x+r,y+h*.18,y+h*.79,-d-.17,-d,
+      j%4===2?['#471c42','#291e3c','#fca04c']:['#ffb754','#d16141','#ffd775']);
+    m.beams.push([p(x,y+.13,-d-.21),p(x,y+h,-d-.21),.12,'#552033']);
+  }
+  for(const s of [-1,1]){
+    for(let j=0;j<n;j++){
+      const z=(j+.5)*d*2/n-d;
+      const r=d*.55/n;
+      m.faces.push([[p(s*(w+.04),y+.72,z-r),p(s*(w+.04),y+.72,z+r),
+        p(s*(w+.04),y+.76*h,z+r),p(s*(w+.04),y+.76*h,z-r)],j%3?'#ff9e43':'#482546']);
+    }
+  }
+  venicePrism(m,p,-w-.55,w+.55,y-.21,y+.23,-d-.65,d+.65,KYOTO_WOOD);
+  venicePrism(m,p,-w-.41,w+.41,y+h-.5,y+h,-d-.38,d+.38,KYOTO_WOOD);
+  kyotoRoof(m,p,0,y+h,0,w+3,d+3,white?4.1:3.3,true);
+}
+function kyotoGable(m,p,y,z,r){
+  const apex=p(0,y+r*.59,z),l=p(-r,y,z),q=p(r,y,z);
+  m.faces.push([[l,apex,q],'#f4c996']);
+  for(const s of [-1,1]){
+    m.beams.push([p(s*r*1.11,y-.09,z-.16),apex,.59,'#302643']);
+    m.beams.push([p(s*r*1.1,y-.39,z-.21),p(0,y+r*.59-.3,z-.21),.15,'#ffb957']);
+  }
+  m.faces.push([[p(-r*.53,y+.22,z-.1),p(0,y+r*.35,z-.1),p(r*.53,y+.22,z-.1)],'#5d2334']);
+}
+
+function buildInari(course){
+  const c=course.crossings;
+  const count=64;
+  for(let j=0;j<count;j++){
+    const i=Math.round(c.shrine+(c.lastGate-c.shrine)*j/(count-1));
+    const p=veniceStation(course.frames[i]);
+    const big=!j||j===count-1;
+    const w=big?6.24:5.09,h=big?13:9.6+Math.max(0,j-51)*.17;
+    const m=coasterMesh(course,p(0,h*.5,0),17);
+    for(const s of [-1,1]){
+      const pillar=(t,z)=>{
+        const radius=(big?.67:.43)*(1-.18*z/h);
+        return p(s*(w+.31-.47*z/h)+Math.cos(t*Math.PI/4)*radius,z,Math.sin(t*Math.PI/4)*radius);
+      };
+      for(let k=0;k<8;k++){
+        for(const [a,b,color] of [[-.35,1.52,'#1c1730'],[1.52,1.72,'#e69b4c'],[1.72,h,
+          ['#8b1935','#b32432','#ff5127','#e83c24','#ca2429','#f05933','#fb6333','#b01a31'][k]]]){
+          m.faces.push([[pillar(k,a),pillar(k,b),pillar(k+1,b),pillar(k+1,a)],color]);
+        }
+      }
+      if(j%4===0)kyotoStoneLight(course,p,s*(w+1.57));
+      if(j%6===1||big)kyotoLamp(course,p(s*(w-1.11),h-3.68,-.06),1.92);
+      if(j%6===1||big)m.beams.push([p(s*(w-1.11),h-1.6,0),p(s*(w-1.11),h-3,0),.044,'#e29b42']);
+    }
+    venicePrism(m,p,-w-.98,w+.98,h-2.36,h-1.84,-.32,.32,KYOTO_RED);
+    for(let k=-4;k<4;k++){
+      const cap=(u,v)=>p(u*(w+2.42)/4,h+u*u*.066+v,-.58);
+      m.faces.push([[cap(k,-.6),cap(k+1,-.6),cap(k+1,.04),cap(k,.04)],'#ee3924'],
+        [[cap(k,0),cap(k+1,0),cap(k+1,.36),cap(k,.36)],'#1d1730'],
+        [[cap(k,-.6),cap(k+1,-.6),cap(k+1,-.68),cap(k,-.68)],'#ffb444']);
+    }
+    venicePrism(m,p,-w,w,h-.61,h,-.51,.49,KYOTO_RED);
+    kyotoWall(course,p,-.61,.61,h-2.59,h-.29,-.65,kyotoPlaque('稲荷'),1,1);
+  }
+}
+
+function buildKamo(course){
+  const x=14,z=-49,p=veniceLocal(x,z,-.11);
+  const m=coasterMesh(course,[x,25,z],52);
+  venicePrism(m,p,-11,11,-1,5.1,-11,11,['#372540','#191730','#7a4963']);
+  for(let j=0;j<5;j++){
+    const y=5.1+6.6*j,w=8.82-j*.91;
+    kyotoStorey(course,m,p,y,w,w,4.22);
+    course.floors.push({p,y,w});
+  }
+  m.beams.push([p(0,37.7,0),p(0,48,0),.48,'#ec9046']);
+  for(let j=0;j<9;j++)veniceSpire(m,...p(0,38.8+j*.91,0),1.89-.13*j,.73,KYOTO_GOLD,8);
+  veniceSpire(m,...p(0,47,0),.58,2.52,KYOTO_GOLD);
+}
+function kyotoWater(course,x0,z0,x1,z1,y){
+  const pic=veniceArt('kamo',512,512,g=>{
+    g.fillStyle=veniceGradient(g,0,512,[[0,'#383464'],[.38,'#422a63'],[.78,'#193567'],[1,'#383464']]);
+    g.fillRect(0,0,512,512);
+    for(let i=0;i<2200;i++){
+      const x=i*277%509,y=(i*127+Math.floor(i/7))%512;
+      const gold=Math.cos(x*Math.PI/128+Math.sin(y*42)*.34);
+      g.fillStyle=gold>.86?['#ff94557a','#fec56aa3','#ed435455'][i%3]:['#7c76c780','#292056bd','#4673a77a','#ff83ab54'][i%4];
+      g.fillRect(x,y,3+i*73%32,1+i%3);
+    }
+  });
+  const n=Math.ceil((x1-x0)/32),k=Math.ceil((z1-z0)/30);
+  for(let i=0;i<n;i++)for(let j=0;j<k;j++){
+    const a=x0+i*(x1-x0)/n,b=a+(x1-x0)/n,u=z0+j*(z1-z0)/k,v=u+(z1-z0)/k;
+    venicePanel(course,pic,[[a,y,v],[b,y,v],[b,y,u],[a,y,u]],3,3,'water');
+  }
+}
+function buildKamoBanks(course){
+  kyotoWater(course,-146,-147,146,-63,1.26);
+  const shore=coasterMesh(course,[0,1,-63],151);
+  coasterBox(shore,-145,-1,-64,145,2.1,-40,'#432745','#352441','#412542');
+  for(const s of [-1,1]){
+    for(let i=0;i<7;i++){
+      const p=veniceLocal(s*(32+15*i),-49+Math.sin(7*i)*3,-s*.13);
+      const m=coasterMesh(course,p(0,7,0),18);
+      kyotoStorey(course,m,p,1.7,7.5,6,6+i%3);
+      if(i%2!==0)kyotoStorey(course,m,p,9,5.7,5.5,5);
+    }
+    for(let j=0;j<15;j++){
+      const x=(j*7+10)*s;
+      kyotoLamp(course,[x,3.8,-64],1.3);
+      if(j%3!==0)kyotoTree(course,veniceLocal(x,-59,.23),2,11+j%4,j);
+    }
+    for(const [x,z] of [[11,-82],[17,-108],[32,-94],[9,-121]]){
+      const p=veniceLocal(s*x,z+s*4,s*.98),m=coasterMesh(course,p(0,2,0),7);
+      for(let j=-4;j<4;j++){
+        const hull=(a,d,y)=>p(d*(1.21-a*a*.067),y+a*a*.032,a*1.25);
+        for(const d of [-1,1]){
+          m.faces.push([[hull(j,d*.8,1.17),hull(j+1,d*.8,1.17),hull(j+1,d,2),hull(j,d,2)],'#641f36']);
+          m.beams.push([hull(j,d,2),hull(j+1,d,2),.11,'#ffb548']);
+        }
+        m.faces.push([[hull(j,-1,2),hull(j+1,-1,2),hull(j+1,1,2),hull(j,1,2)],'#552134']);
+      }
+      for(const d of [-1,1]){
+        m.beams.push([p(0,2.14,d*2.7),p(0,5,d*2.7),.09,'#db924e']);
+        kyotoLamp(course,p(0,4.52,d*2.7),1.25);
+        kyotoGuest(course,p(.42*d,1.78,d*.73),d+2,1.73);
+      }
+      m.beams.push([p(0,5,-2.7),p(0,5,2.7),.06,'#ffa264']);
+      kyotoGuest(course,p(0,2.28,-3.18),0,2.11);
+      m.beams.push([p(-1.36,1.16,-4.75),p(.43,5,-3.04),.084,'#ffae65']);
+    }
+  }
+}
+function drawKamo(course,painter,t){
+  const age=kyotoAge(course,'festival');
+  for(let i=0;i<(age<0?35:133);i++){
+    const x=(6.3+i*43%49*.69)*(i%2?1:-1),z=-142+i*37%75+.29*Math.sin(t+i);
+    const y=1.48+.064*Math.cos(i+t*2);
+    painter.face([[x-.33,1.28,z],[x+.33,1.28,z],[x+.33,y+.63,z],[x-.33,y+.63,z]],i%3?'#ffc354':'#ff643d');
+    painter.sprite({kind:'veniceLamp',size:1.55},[x,y+.24,z-.1]);
+    for(let k=0;k<4;k++){
+      const w=.43-k*.07,d=z-.58-k*.36+.11*Math.cos(t*2+i+k);
+      painter.face([[x-w,1.29,d],[x+w,1.29,d],[x+w,1.29,d-.19],[x-w,1.29,d-.19]],k%2?'#a24970':'#ffaa58');
+    }
+  }
+  course.floors.forEach(({p,y,w},i)=>{
+    const glow=veniceEase((age-i*.42)/.55);
+    if(!glow)return;
+    const h=y+1.93;
+    for(let j=-2;j<=2;j++){
+      const u=j*w*.33,a=w*.109,b=glow*1.35;
+      painter.face([p(u-a,h-b,-w-.24),p(u+a,h-b,-w-.24),p(u+a,h+b,-w-.24),p(u-a,h+b,-w-.24)],'#fff298');
+      painter.sprite({kind:'veniceLamp',size:w*.73*glow},p(u,h,-w-.29));
+    }
+    for(const s of [-1,1]){
+      const x=s*(w+1.37);
+      painter.beam(p(x,y+.22,-w-.8),p(0,y+.22,-w-.8),.21*glow,'#ffbf57');
+      painter.sprite({kind:'veniceLamp',size:2*glow},p(x,y+.22,-w-.8));
+    }
+  });
+}
+
+function kyotoTree(course,p,base,h,seed,pine=false){
+  const tone=seed%3;
+  const pic=veniceArt((pine?'niwaki':'sakura')+tone,512,512,g=>{
+    const colors=(pine?['#0f1a37','#193446','#255453','#367264','#51a57b']:
+      [['#622457','#a43d71','#e05987','#fa9ba7','#ffe1c9'],['#49205b','#902e6b','#be437e','#f579a4','#ffc6d1'],
+        ['#702852','#ae4165','#f0778a','#ffabb1','#ffe9ca']][tone]);
+    veniceShape(g,'M213 512 Q244 483 231 388 L218 312 123 248 73 222 162 246 208 270 186 203 151 161 201 201 246 271 296 202 354 165 321 210 272 291 365 253 440 202 391 260 271 322 Q250 380 277 485 L302 512Z','#26152f');
+    veniceShape(g,'M224 507 Q255 458 239 327 L149 250 235 299 199 221 248 298 296 229 252 317 359 266 252 335 255 464Z',pine?'#604054':'#a14b61');
+    const clusters=[[67,202],[158,208],[312,197],[415,190],[153,131],[354,111],[258,72],[251,165],[398,239],[103,238]];
+    let state=4312+tone;
+    const rnd=()=>((state=Math.imul(state,16807)>>>0)/4294967296);
+    clusters.forEach(([a,b],n)=>{
+      const x=a+21*rnd(),y=b-29*rnd(),r=49+rnd()*24;
+      const d=pine?.49:1;
+      for(let j=0;j<90;j++){
+        const dx=(rnd()-.5)*r*1.93,dy=(rnd()-.5)*r*1.6;
+        if(dx*dx+dy*dy>r*r)continue;
+        veniceEllipse(g,x+dx,y+dy*d,10+rnd()*19,d*(10+rnd()*15),colors[clamp(Math.floor(1.7-dy/r*2+rnd()*.85),0,3)]);
+      }
+      for(let j=0;j<275;j++){
+        const dx=(rnd()-.5)*r*2.35,dy=(rnd()-.5)*r*2;
+        if(dx*dx+dy*dy>r*r*1.25)continue;
+        g.fillStyle=colors[clamp(Math.floor(rnd()*3+1.6-dy/r*2),0,4)];
+        g.fillRect(x+dx,y+dy*d,2+rnd()*7,pine?2:2+rnd()*6);
+      }
+    });
+    if(!pine)for(let j=0;j<88;j++){
+      g.fillStyle=colors[j%2+3];g.fillRect(rnd()*499,145+rnd()*152,3+rnd()*4,3);
+    }
+  });
+  const w=h*(pine?.56:.71),s=seed%2?-1:1;
+  kyotoWall(course,p,-w*s,w*s,base,base+h,0,pic,3,2);
+  venicePanel(course,pic,[p(0,base+h,-w),p(0,base+h,w),p(0,base,w),p(0,base,-w)],2,2);
+}
+
+function kyotoGuest(course,point,tone,size){
+  course.crowd.push({kind:'kyotoArt',motif:'guest',point,size,tone,phase:point[0]+point[2]});
+}
+function drawKyotoGuest(actor,time){
+  const {size,tone,phase}=actor,robe=['#3c4c87','#db2b46','#82286e','#39b1ab','#fc8160','#5b3490'][tone];
+  const pic=veniceArt('kimono'+tone,128,256,g=>{
+    veniceShape(g,'M40 95 Q64 77 88 95 L103 161 87 169 99 239 27 239 39 168 20 163Z',robe);
+    for(let i=0;i<20;i++)kyotoCrest(g,44+i*39%41,132+i*23%100,4,'#ffd582b3');
+    veniceShape(g,'M44 95 L76 139 84 130 55 94Z M76 95 L44 140 52 140 85 96Z','#fff2c2');
+    g.fillStyle='#ffae37';g.fillRect(35,130,56,19);
+    g.fillStyle='#aa233d';g.fillRect(35,140,56,4);
+    for(const x of [36,63]){g.fillStyle='#f9d1b3';g.fillRect(x,239,17,9);}
+    veniceEllipse(g,63,64,33,34,'#130f26');
+    veniceEllipse(g,62,70,23,26,'#ffb585');
+    veniceEllipse(g,60,48,26,10,'#191329');
+    for(const x of [52,73])veniceEllipse(g,x,68,2,3,'#291328');
+    veniceShape(g,'M56 80 Q63 86 69 80Z','#ac293c');
+    if(tone){
+      veniceEllipse(g,70,27,19,15,'#170e28');
+      kyotoCrest(g,86,41,12,'#ffbe39');
+    }else veniceShape(g,'M7 48 L66 8 122 48Z','#f1a34b');
+  });
+  ctx.save();ctx.translate(actor.x,actor.y);ctx.scale(size*actor.scaleX,size*actor.scaleY);
+  if(tone===2||tone===4){
+    ctx.save();ctx.translate(.095,-.87);ctx.rotate(.31+Math.sin(phase+time)*.07);
+    ctx.fillStyle='#f8b050';ctx.fillRect(-.01,-.16,.02,.69);
+    veniceEllipse(ctx,0,-.16,.495,.238,tone===2?'#ee3040':'#ffa762');
+    for(let j=-4;j<=4;j++){
+      ctx.beginPath();ctx.moveTo(0,-.16);ctx.lineTo(j*.11,-.16+.231*Math.sqrt(1-j*j*.05));
+      ctx.strokeStyle='#ffce80';ctx.lineWidth=.009;ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.drawImage(pic,-.25,-1,.5,1);
+  if(tone%2){
+    ctx.translate(-.115,-.59);ctx.rotate(-.8+.55*Math.sin(time*5+phase));
+    ctx.fillStyle=robe;ctx.fillRect(-.096,-.22,.16,.29);
+    ctx.fillStyle='#ffc49c';ctx.fillRect(-.06,-.31,.079,.12);
+    veniceShape(ctx,'M-.02 -.33 L-.17 -.48 Q-.02 -.61 .12 -.48Z','#ffb43f');
+  }
+  ctx.restore();
+}
+function kyotoFacade(tone){
+  return veniceArt('machiya'+tone,512,512,g=>{
+    g.fillStyle=['#7b3448','#59324a','#8e4444'][tone];g.fillRect(0,0,512,512);
+    for(const y of [41,279]){
+      for(let j=0;j<8;j++){
+        const x=9+j*62;
+        g.fillStyle=(j+tone+y)%5?veniceGradient(g,y,170,[[0,'#e55b3d'],[.47,'#ffdb7c'],[1,'#ed7742']]):'#3b1a3b';
+        g.fillRect(x,y,54,170);
+        g.fillStyle='#55213d';
+        for(let i=0;i<11;i++)g.fillRect(x,y+i*17,54,2);
+        for(let i=0;i<3;i++)g.fillRect(x+i*18,y,2,170);
+        g.fillStyle='#2c142b';g.fillRect(x-8,0,9,512);
+      }
+      for(let j=0;j<3;j++){
+        g.fillStyle='#31142c';g.fillRect(0,y-18+j*10,512,7);
+      }
+    }
+    for(let j=0;j<4;j++){
+      g.fillStyle=['#8c1637','#202146','#314160'][tone];g.fillRect(132+j*62,271,59,80);
+      kyotoCrest(g,162+j*62,313,21,'#ffe19d');
+    }
+    const cat=tone?'#160f28':'#f18641';
+    g.save();g.translate(86+tone*105,207);
+    veniceShape(g,'M-19 0 Q-25 -9 -12 -32 L-14 -53 -4 -43 6 -43 15 -53 13 -31 Q28 -16 21 0Z',cat);
+    veniceShape(g,'M17 -5 Q45 -12 34 -35',null,cat,6);
+    for(const x of [-5,6])veniceEllipse(g,x,-34,2,2,'#ffec6e');
+    g.restore();
+  });
+}
+function buildKyotoTown(course){
+  buildKamoBanks(course);
+  for(let i=-85,j=0;i<254;i+=17,j++){
+    const f=course.frames[(i+course.length)%course.length],p=veniceStation(f);
+    const m=coasterMesh(course,p(0,6,0),25);
+    for(const s of [-1,1]){
+      const seed=j+(s===1?2:0),tone=seed%3;
+      const front=(u,y,v)=>p(s*(10.3+v),y,-s*u);
+      const h=8.7+tone*1.63;
+      if(!(s===1&&i< -59)){
+        venicePrism(m,front,-6.32,6.32,-1.25,h,0,9,KYOTO_WOOD);
+        kyotoWall(course,front,-6.26,6.26,0,h,-.08,kyotoFacade(tone),4,3);
+        if(i<0){
+          const end=(u,y,v)=>p(s*(14.8+u),y,-6.32+v);
+          kyotoWall(course,end,-4.5,4.5,.1,h,-.1,kyotoFacade(tone),3,3);
+        }
+        kyotoRoof(m,front,0,h,4.35,7.53,6.14,3.54);
+        venicePrism(m,front,-6.59,6.59,h*.46,h*.46+.23,-1.46,0,KYOTO_WOOD);
+        for(let k=-6;k<=6;k++){
+          m.beams.push([front(k,h*.46,-1.41),front(k,h*.46+1,-1.41),.087,'#de5933']);
+        }
+        m.beams.push([front(-6.52,h*.46+1,-1.41),front(6.52,h*.46+1,-1.41),.12,'#ff9941']);
+        kyotoLamp(course,front(4.39,h*.39,-1.29),1.71);
+        kyotoLamp(course,front(-4.39,h*.39,-1.29),1.71);
+        kyotoWall(course,p,s*7.87-.67,s*7.87+.67,3.2,6.3,-4.78,kyotoPlaque(['茶屋','祭礼','京都','桜花'][seed%4],tone===1),1,2);
+        m.beams.push([p(s*7.22,6.36,-4.78),p(s*10.4,6.36,-4.78),.1,'#482041']);
+      }
+      if(i<65||seed%3===0){
+        const tree=(x,y,z)=>p(s*7.31+x,y,z+1.52);
+        kyotoTree(course,tree,-.38,12.7+seed%5,seed);
+        kyotoStoneLight(course,p,s*5.88);
+      }else{
+        venicePrism(m,p,s*8-1,s*8+1,0,1.1,-3,3,KYOTO_WOOD);
+        for(const z of [-3,3])m.beams.push([p(s*8,0,z),p(s*8,3.63,z),.14,'#de8943']);
+        for(let j=0;j<12;j++){
+          const z=j*.55-3.3,ink=j%2?'#ffe9b7':['#ef2441','#3156a0','#cd253d'][tone];
+          m.faces.push([[p(s*6.48,2.95,z),p(s*9.3,3.84,z),p(s*9.3,3.84,z+.55),p(s*6.48,2.95,z+.55)],ink]);
+          m.faces.push([[p(s*6.48,2.95,z),p(s*6.48,2.45,z),p(s*6.48,2.45,z+.55),p(s*6.48,2.95,z+.55)],ink]);
+        }
+        course.stalls.push({p,s,point:p(s*7.31,1.31,-.43)});
+        kyotoWall(course,p,s*7.11-.68,s*7.11+.68,1.16,2.52,-2.16,kyotoMask(),1,1);
+        venicePrism(m,p,s*7.43-.45,s*7.43+.46,1.12,1.44,-.89,.04,['#201b34','#341333','#ec8950']);
+        kyotoLamp(course,p(s*6.75,2.3,-3),1.14);
+        kyotoGuest(course,p(s*8.46,0,1),2,2.28);
+      }
+      for(let j=0;j<3;j++)kyotoGuest(course,p(s*(5.78+j%2*.48),0,j*1.68-3.31),(seed+j)%6,1.76+.18*((j+seed)%3));
+    }
+    if(i>218||j%2)continue;
+    const lace=x=>p(x,7.89+.025*x*x,0);
+    for(let k=-5;k<=5;k++){
+      const x=k*1.82;
+      if(k<5)m.beams.push([lace(x),lace(x+1.82),.061,'#3f1b3c']);
+      const h=lace(x);h[1]-=.62;
+      kyotoLamp(course,h,1.42,k%3===0);
+    }
+  }
+}
+
+function drawKyotoTown(course,painter,t,camera){
+  for(const guest of course.crowd){
+    const v=camera.view(guest.point);
+    if(v.z>0&&v.z<76&&Math.abs(v.x)<v.z*.82+3)painter.sprite(guest);
+  }
+  for(const {p,s,point:[x,y,z]} of course.stalls){
+    if(Math.hypot(camera.eye[0]-x,camera.eye[2]-z)>42)continue;
+    for(let j=0;j<6;j++){
+      const v=-3.28+j*1.1,u=s*6.45,shift=s*.21*Math.sin(t*3+j*.33);
+      painter.face([p(u,2.49,v),p(u,2.49,v+.95),p(u+shift,2.14,v+.95),p(u+shift,2.14,v)],j%2?'#fecc8b':'#991840');
+    }
+    for(let j=0;j<5;j++){
+      const a=(t+j*.34)%1.7,r=.084+a*.036;
+      painter.sprite({kind:'kyotoArt',image:kyotoSteam(),size:r*5},[x+Math.sin(a*4)*.1,y+a*.76,z+r*j]);
+    }
+  }
+}
+function kyotoSteam(){
+  return veniceArt('steam',32,32,g=>{
+    const f=g.createRadialGradient(16,16,2,16,16,16);
+    f.addColorStop(0,'#ffeadd8c');f.addColorStop(1,'#ffeadd00');
+    g.fillStyle=f;g.fillRect(0,0,32,32);
+  });
+}
+function drawKyotoPetals(course,painter,t,i){
+  if(worldReducedMotion.matches||i>243&&i<course.crossings.bridge-26)return;
+  const count=player.lap===3&&i>=course.crossings.bridge?156:player.lap===1?32:61;
+  const start=Math.floor(i/52);
+  // Anchor the shower to the trees. Only the falling and sideways drift
+  // are animated, so individual petals pass beside the player at speed.
+  for(let j=0;j<count;j++){
+    const id=j+Math.floor(j%3+start)*97;
+    const index=((start+j%3)*52+(id*47%52))%course.length;
+    const p=veniceStation(course.frames[index]);
+    const h=10-((id*71%80)*.14+t*1.4)%10;
+    const u=(id*103%167)*.1-8+1.12*Math.sin(id+t+h);
+    const w=.027+(id%7)*.007,r=.66*w*Math.sin(id+t*3);
+    painter.face([p(u-w,h,0),p(u-w*.21,h+r,.02),p(u+w,h-.019,0),p(u+.2*w,h-r,-.02)],id%3?'#ffc1cd':'#fff3d4');
+  }
+}
+function kyotoMask(){
+  return veniceArt('kitsune-mask',128,128,g=>{
+    veniceShape(g,'M12 9 L49 25 76 25 115 9 110 75 84 108 64 118 46 109 18 76Z','#fff2ce','#371739',5);
+    for(let i=0;i<2;i++){
+      g.save();
+      if(i){g.translate(128,0);g.scale(-1,1);}
+      veniceShape(g,'M22 23 L43 33 29 46Z M25 53 L56 60 43 48Z M25 70 L54 82 44 87Z M59 37 L62 18 54 28Z','#dc1631');
+      veniceShape(g,'M24 60 Q51 62 55 75 Q31 74 24 60Z','#24162e');
+      g.restore();
+    }
+    veniceShape(g,'M54 95 Q64 91 74 95 L64 104Z','#2e1828');
+  });
+}
+
+function kyotoKeep(course,x,z,y,w,tiers){
+  const p=veniceLocal(x,z,1.36),m=coasterMesh(course,p(0,y+12,0),62);
+  const granite=veniceArt('ishigaki',512,256,g=>{
+    g.fillStyle='#252041';g.fillRect(0,0,512,256);
+    for(let i=0;i<9;i++)for(let j=-1;j<10;j++){
+      const u=j*57+i%2*28,h=i*29;
+      g.fillStyle=['#7b697e','#534768','#5d516d','#4c4365'][(i*3+j+4)%4];
+      g.fillRect(u,h,55,27);g.fillStyle='#9f8c963f';g.fillRect(u,h,55,4);
+    }
+  });
+  const a=w+6;
+  for(let i=0;i<4;i++){
+    const wall=(j,d,h)=>p(Math.sign(Math.sin(.7854+1.5708*j))*d,h,Math.sign(Math.cos(.7854+1.5708*j))*d);
+    venicePanel(course,granite,[wall(i,w+1,y),wall(i+1,w+1,y),wall(i+1,a,0),wall(i,a,0)],3,3);
+  }
+  for(let i=0;i<tiers;i++){
+    const width=w*(1-.59*i/tiers),h=y+i*6.92;
+    kyotoStorey(course,m,p,h,width,width*.8,4.87,true);
+    kyotoGable(m,p,h+4.9,-width*.8-2.95,width*.69);
+    if(i===tiers-1)for(const s of [-1,1]){
+      const tip=p(s*width*.42,h+10.2,-.54);
+      m.faces.push([[p(s*width*.53,h+8.8,0),tip,p(s*width*.8,h+11,0),p(s*width*.73,h+8.8,0)],'#ffd05f']);
+    }
+  }
+}
+
+function buildKyotoCastle(course){
+  kyotoWater(course,17,110,156,208,4.64);
+  kyotoKeep(course,239,201,16.9,22.4,5);
+  for(const z of [128,209])kyotoKeep(course,168,z,12.7,10.6,2);
+  kyotoKeep(course,90,120,10.6,9,2);
+  const gate=veniceStation(course.frames[course.crossings.gate]);
+  const keep=coasterMesh(course,gate(0,4,0),68);
+  for(const s of [-1,1]){
+    const side=(u,h,v)=>gate(s*u,h,v);
+    venicePrism(keep,side,7,56,-7,4.4,-1.7,4.2,['#7a6a87','#3b3051','#534365']);
+    venicePrism(keep,side,7,56,4.1,8.12,-.7,3.8,['#edd2bd','#966587','#ffbd6e']);
+    venicePrism(keep,side,7,55,7.9,8.77,-2.36,5,['#342743','#19152a','#5d526e']);
+    for(let i=10;i<50;i+=4){
+      venicePrism(keep,side,i,i+.71,5.3,6.83,-.76,-.62,['#251735','#361d40','#ed9464']);
+      kyotoLamp(course,side(i,3.94,-2.13),1.37);
+    }
+    venicePrism(keep,side,6.65,8.83,-.36,11.4,-2.1,3.1,KYOTO_WOOD);
+    for(const y of [.13,1.21,7.95])venicePrism(keep,side,6.56,8.96,y,y+.27,-2.28,3.29,KYOTO_GOLD);
+    kyotoLamp(course,side(6.09,6.37,-2.68),2.95);
+    keep.beams.push([side(6.09,7.41,-2.68),side(6.09,9.36,-2.68),.086,'#f9b851']);
+  }
+  venicePrism(keep,gate,-9,9,8.56,10.47,-2.21,3.3,KYOTO_WOOD);
+  kyotoStorey(course,keep,gate,10.31,9.36,3.6,5.12,true);
+  kyotoRoof(keep,gate,0,10.26,0,12.41,6.2,2.25);
+  kyotoGable(keep,gate,15.46,-6.61,6.46);
+  kyotoWall(course,gate,-1.13,1.13,8.63,12.31,-6.72,kyotoPlaque('二条'));
+
+  // The escort has its own raised causeway and turns away before the bridge.
+  const path=coasterMesh(course,[68,7,180],64);
+  coasterBox(path,35,3.6,172.79,113,8.62,200,'#8a7892','#614360','#a0696a');
+  coasterBox(path,34,8.53,172.76,113,8.79,173.08,'#e1a563','#b44131','#ffdf8a');
+  coasterBox(path,28,2,188,119,14,192,'#ddbcaf','#654354','#392748');
+  coasterBox(path,26,13.7,187,121,14.4,193,'#26233f','#463057','#625c77');
+  coasterBox(path,101,5,173,110,14.5,194,'#bb8983','#56365b','#362342');
+  for(let i=0;i<10;i++){
+    const x=27+i*9;
+    kyotoTree(course,veniceLocal(x,186,.14),7,9+i%4,i,true);
+    kyotoLamp(course,[x,11,187],1.45);
+    if(i%2===0)kyotoTree(course,veniceLocal(x,141,-.2),4,12+i%4,i);
+  }
+  for(let i=0;i<6;i++)kyotoLamp(course,[100.68,11.44,174.59+2.35*i],1.26);
+  for(let j=0;j<2;j++){
+    const p=veniceLocal(j?101:35,179,Math.PI*.5);
+    kyotoWall(course,p,-4.58,-2.36,j?9.3:4.7,j?14.1:8.55,-.24,kyotoPlaque('二条',true));
+  }
+  for(let i=255;i<368;i+=13)kyotoStoneLight(course,veniceStation(course.frames[i]),5.49);
+  buildKyotoCourt(course);
+}
+function buildKyotoCourt(course){
+  const court=coasterMesh(course,[216,7,141],74);
+  coasterBox(court,162,3,100,276,8.41,216,'#503652','#6b505f','#796077');
+  const gravel=veniceArt('raked-garden',256,256,g=>{
+    g.fillStyle='#bc9d95';g.fillRect(0,0,256,256);
+    for(let k=0;k<256;k+=8){
+      veniceShape(g,'M0 '+k+' q64 -21 128 0 t128 0',null,'#856579',2.4);
+    }
+    for(let r=1;r<8;r++)veniceEllipse(g,120,125,94-r*7,79-r*6,r%2?'#a58285':'#dec1a1');
+  });
+  for(let i=450;i<=594;i+=12){
+    const p=veniceStation(course.frames[i]);
+    for(const s of [-1,1]){
+      const u=s*(10.3+i%5);
+      if(i%24===18||s===-1){
+        if(s<0||i<490){
+          const q=(x,z)=>p(u+x,-.053,z);
+          venicePanel(course,gravel,[q(-3.88,3.8),q(3.88,3.8),q(3.88,-3.8),q(-3.88,-3.8)],2,2);
+        }
+        kyotoTree(course,(x,y,z)=>p(x+u,y,z),-.31,8+i%7,i/12+.5,i%36!==18);
+        veniceSpire(court,...p(u,-.19,0),3.3,1.14,['#384449','#507553','#217065']);
+      }
+      kyotoStoneLight(course,p,s*(kyotoWidth(course,i)+1.16));
+    }
+  }
+  for(const [x,z,r] of [[194,147,9.4],[216,120,9.4],[249,106,7.4]]){
+    const p=veniceLocal(x,z,.49);
+    for(let j=0;j<20;j++){
+      const point=(k,w)=>p(Math.sin(k*Math.PI/10)*r*w,0,Math.cos(k*Math.PI/10)*r*w);
+      const q=(k,w,h)=>{const a=point(k,w);a[1]=h;return a;};
+      court.faces.push([[p(0,9,0),q(j,1,9),q(j+1,1,9)],j%2?'#1f5768':'#216076']);
+      court.faces.push([[q(j,1,9.1),q(j,1.18,9.24),q(j+1,1.18,9.24),q(j+1,1,9.1)],'#e5b69a']);
+      if(!(j%2))veniceSpire(court,...q(j,1.03,9.1),1.3,1.19,['#7d7480','#575b6d']);
+      const koi=q(j,.39+j%5*.1,9.04);
+      court.faces.push([[koi,[koi[0]+1.17,9.05,koi[2]-.18],[koi[0]+.38,9.05,koi[2]+.32]],j%3?'#ff8b38':'#ffe6c0']);
+    }
+    for(let k=-6;k<6;k++){
+      const at=(u,s,h)=>p(u*r*.189,11.12+h-u*u*.05,s*1.25);
+      court.faces.push([[at(k,-1,0),at(k+1,-1,0),at(k+1,1,0),at(k,1,0)],'#bc5138']);
+      for(const s of [-1,1]){
+        court.beams.push([at(k,s,0),at(k,s,1.19),.17,'#bd1930'],[at(k,s,1.17),at(k+1,s,1.17),.18,'#ff5534']);
+      }
+    }
+  }
+}
+function drawKyotoGate(course,painter){
+  const age=course.gateTime===null?0:(raceElapsed-course.gateTime)/1000;
+  const swing=1.61*veniceEase(age/1.26),gate=veniceStation(course.frames[course.crossings.gate]);
+  for(const s of [-1,1]){
+    const p=(u,y,v=0)=>gate(s*(6.71-Math.cos(swing)*u+Math.sin(swing)*v),y,Math.sin(swing)*u+Math.cos(swing)*v);
+    for(let i=0;i<8;i++){
+      const a=i*.84,b=a+.84;
+      painter.face([p(a,0),p(b,0),p(b,8.64),p(a,8.64)],i%2?'#5e2634':'#78323a');
+    }
+    for(const u of [.2,6.53])painter.beam(p(u,0,-.11),p(u,8.64,-.11),.33,'#21152b');
+    for(const y of [.5,2.1,6.59,8]){
+      painter.beam(p(0,y,-.13),p(6.7,y,-.13),.44,'#1c1429');
+      for(let j=0;j<6;j++){
+        const u=.61+j*1.1;
+        painter.face([p(u-.13,y,-.39),p(u,y+.13,-.39),p(u+.13,y,-.39),p(u,y-.13,-.39)],'#ffb644');
+      }
+    }
+    for(let j=0;j<30;j++){
+      const pt=k=>p(3.35+1.57*Math.cos(k*.20944),4.3+1.57*Math.sin(k*.20944),-.06);
+      painter.face([p(3.35,4.3,-.05),pt(j),pt(j+1)],'#df933e');
+      if(j%6<5)painter.face([p(3.35,4.3,-.09),pt(j),pt(j+1)],j%6<3?'#ffc653':'#fae585');
+    }
+  }
+}
+// Faceted elliptical sections are shared by the horses, their riders and
+// the suits of armour. Each row gives the centre, half-width and depth.
+function kyotoForm(out,p,rows,colors,n=7){
+  const ring=(r,k)=>p(r[0]+r[3]*Math.sin(k*2*Math.PI/n),r[1],r[2]+r[4]*Math.cos(k*2*Math.PI/n));
+  for(let i=1;i<rows.length;i++){
+    const a=rows[i-1],b=rows[i];
+    for(let k=0;k<n;k++){
+      out.face([ring(a,k),ring(a,k+1),ring(b,k+1),ring(b,k)],colors[(k+i)%colors.length]);
+    }
+  }
+  out.face(Array.from({length:n},(_,k)=>ring(rows.at(-1),k)),colors[0]);
+}
+function kyotoArmour(out,p,red){
+  const iron=['#191630','#252346','#24203d'],lacquer=[red,'#472041',red];
+  kyotoForm(out,p,[[0,0,0,.47,.3],[0,.39,0,.31,.23],[0,.91,.095,.47,.31],[0,1.04,.12,.19,.16]],lacquer);
+  kyotoForm(out,p,[[0,.99,.14,.23,.21],[0,1.45,.14,.25,.23]],iron);
+  kyotoForm(out,p,[[0,1.13,.14,.46,.39],[0,1.4,.14,.3,.28],[0,1.59,.14,.11,.14]],iron);
+  for(const s of [-1,1]){
+    out.face([p(0,1.37,.46),p(.26*s,1.45,.43),p(.58*s,1.94,.37),p(.15*s,1.59,.43)],'#ffcc4b');
+    out.beam(p(.4*s,.85,.08),p(.54*s,.53,.26),.23,red);
+    out.beam(p(.54*s,.55,.26),p(.24*s,.68,.71),.17,'#241737');
+    for(let j=0;j<3;j++){
+      out.beam(p(s*(.48+j*.051),.95-j*.14,-.16),p(s*(.48+j*.051),.95-j*.14,.38),.135,j===1?'#ffc355':red);
+    }
+  }
+  for(const h of [.23,.37,.87])out.beam(p(-.36,h,-.248),p(.36,h,-.248),.061,'#ffb847');
+  out.beam(p(-.19,1.25,.354),p(.19,1.25,.354),.082,'#ffbe80');
+}
+function drawKyotoEscort(course,out){
+  const t=kyotoAge(course,'riders');
+  if(t>5.4)return;
+  for(let j=0;j<4;j++){
+    const travel=Math.max(0,t)*11.5+51+j*5.45;
+    const turn=Math.max(0,travel-86);
+    if(turn>18)continue;
+    const a=veniceEase(turn/10);
+    const x=Math.min(travel,86)+Math.min(turn,9)*(1-a*.41);
+    const z=174.6+1.23*(j%2)+turn*a;
+    const pace=Math.max(0,t)*12.7+j*3.1,spring=.16*(1+Math.sin(pace));
+    const local=veniceLocal(x,z,(1-a)*Math.PI*.5-.09);
+    const p=(u,y,v)=>local(u*1.22,8.63+1.22*y,v*1.22);
+    const coat=[['#823531','#b45332','#6e2634'],['#41213c','#221630','#5c3144'],
+      ['#f3c4a0','#cd9181','#f5d6b7'],['#743237','#94462e','#522044']][j];
+    const red=['#f3282d','#3886d5','#c91b3a','#ed6829'][j];
+    const body=(u,y,v)=>p(u,y+spring,v);
+    kyotoForm(out,body,[[0,.98,0,.21,.76],[0,1.39,0,.48,1.19],[0,1.88,0,.31,.98]],coat);
+    kyotoForm(out,body,[[0,1.31,.72,.36,.45],[0,2.29,1.12,.24,.31],[0,2.53,1.28,.19,.22]],coat);
+    kyotoForm(out,body,[[0,1.92,1.81,.16,.17],[0,2.36,1.52,.24,.41],[0,2.53,1.32,.19,.23]],coat);
+    out.beam(body(0,1.59,-1),body(.1,1.09,-1.62),.19,'#2d1730');
+    out.beam(body(.1,1.09,-1.62),body(.13,.74+.21*Math.sin(pace),-2),.12,'#201631');
+    for(const s of [-1,1]){
+      out.face([body(s*.17,2.47,1.25),body(s*.23,2.81,1.26),body(s*.02,2.47,1.53)],coat[1]);
+      out.beam(body(s*.23,2.17,1.7),body(s*.21,2.25,.55),.037,'#f9a442');
+      out.beam(body(s*.4,1.92,0),body(s*.53,1.29,.21),.19,'#16203a');
+      out.beam(body(s*.53,1.29,.21),body(s*.53,1.12,-.18),.18,'#21152b');
+      for(const d of [-1,1]){
+        const swing=pace+(d>0?0:2.91)+s*.53,lift=Math.max(0,Math.sin(swing));
+        const hip=body(s*.265,1.49,d*.83),hoof=p(s*.28,.08+.58*lift,d*.86+.69*Math.cos(swing));
+        const knee=body(s*.29,.73+.23*lift,d*.83+.37*Math.cos(swing)+.33*d*lift);
+        out.beam(hip,knee,.21,coat[1]);out.beam(knee,hoof,.133,coat[0]);
+        out.beam(hoof,[hoof[0],hoof[1]-.12,hoof[2]],.19,'#21142e');
+      }
+    }
+    kyotoArmour(out,(u,h,v)=>body(u,h+1.74,v+.124*h),red);
+    out.beam(body(-.56,1.88,-.44),body(-.76,4.76,-.44),.056,'#ffc450');
+    const flag=(u,h)=>body(-.71-u*.81,h,-.47-.16*Math.sin(h*3+pace*.49));
+    for(let k=0;k<6;k++){
+      const y=2.86+k*.3;
+      out.face([flag(0,y),flag(.93,y),flag(.93,y+.3),flag(0,y+.3)],k?red:'#ffc059');
+    }
+    out.face([flag(.1,4.05),flag(.45,4.47),flag(.81,4.05),flag(.45,3.68)],'#fff7cb',false,.046);
+  }
+}
+
+function kyotoCranes(g){
+  g.save();g.translate(242,302);g.rotate(-.27);
+  const ink='#351c33';
+  veniceShape(g,'M-202 68 L-76 9 Q-52 -20 81 -18 Q113 -12 168 -23 L158 -14 Q117 -7 95 5 Q58 43 2 37Z','#fff4d3',ink,4);
+  veniceShape(g,'M-171 62 L-56 13 Q-15 29 32 27Z',ink);
+  veniceShape(g,'M-168 44 Q-82 -12 13 15 Q-89 -10 -144 -155 Q-76 -140 47 -46 L82 1 Q15 18 -61 19Z','#fff9de',ink,3);
+  for(let i=0;i<8;i++){
+    g.save();g.translate(-75+16*i,-41+6*i);g.rotate(-.83+i*.049);
+    veniceShape(g,'M0 0 Q-16 -23 -5 -118 L8 -106 13 -25Z',i<3?ink:'#fffdf4',ink,1.8);
+    g.restore();
+  }
+  veniceShape(g,'M-33 9 Q-15 86 -159 116 Q-24 150 81 4Z','#fffde3',ink,3);
+  veniceShape(g,'M-166 116 L-69 82 -92 100 -36 84 -67 113 -20 108 -54 128Z',ink);
+  veniceEllipse(g,165,-22,19,10,ink);
+  veniceEllipse(g,163,-29,13,6,'#e7352e');
+  veniceShape(g,'M177 -26 L226 -19 178 -18Z',ink);
+  veniceEllipse(g,170,-23,2,2,'#fffdae');
+  g.restore();
+}
+function kyotoByobu(style){
+  return veniceArt('byobu'+style,512,512,g=>{
+    g.fillStyle=veniceGradient(g,0,512,[[0,'#a13e25'],[.25,'#ffc450'],[.53,'#ffe895'],[.79,'#eba435'],[1,'#a04324']]);
+    g.fillRect(0,0,512,512);
+    for(let i=0;i<256;i++){
+      const x=i*149%512,y=i*331%512;
+      g.fillStyle=i%3?'#ffee9570':'#b5582530';g.fillRect(x,y,3+i%11,3);
+    }
+    const ink='#331d36';
+    veniceEllipse(g,373,117,75,75,'#df4425');
+    for(let i=0;i<16;i++){
+      g.fillStyle='#ffeca07a';g.fillRect(i*349%512,i*61%512,122,4);
+      g.fillRect(i*349%512-15,i*61%512+6,91,9);
+    }
+    veniceShape(g,'M22 482 Q72 379 46 306 L102 217 72 106 133 212 236 183 162 226 114 242 86 323 113 357 203 312 103 395 92 485Z',ink);
+    for(const [x,y] of [[74,127],[173,171],[91,82],[204,313],[24,291],[44,199]]){
+      for(let j=0;j<21;j++)veniceEllipse(g,x+(j*39%112)-56,y+(j*13%48)-24,20,11,j%4?'#184342':'#466447');
+    }
+    if(style===0||style===3){
+      if(style===3){g.save();g.translate(512,0);g.scale(-1,1);}
+      kyotoCranes(g);
+      if(style===3)g.restore();
+    }else if(style===1){
+      // A crouching tiger, white muzzle and black brush stripes.
+      veniceShape(g,'M170 366 Q340 226 244 206 Q170 211 186 130',null,ink,19);
+      veniceShape(g,'M96 428 Q156 201 326 307 L398 409 458 435 241 443 211 395 147 445Z','#ff962a',ink,8);
+      for(let j=0;j<6;j++){
+        g.save();g.translate(144+j*29,317+Math.pow(j-4,2)*2.7);
+        veniceShape(g,'M0 0 L21 -9 36 53Z',ink);g.restore();
+      }
+      for(const x of [295,407])veniceEllipse(g,x,253,26,28,ink);
+      veniceEllipse(g,351,306,81,69,'#ef8424');veniceEllipse(g,351,345,51,33,'#fff1c8');
+      veniceShape(g,'M310 245 L354 261 390 244 353 281Z M284 288 L339 306 303 308Z M415 288 L364 306 398 308Z M330 328 L372 328 350 348Z',ink);
+    }else{
+      const spine='M467 422 C186 441 496 316 283 312 S184 71 386 207';
+      veniceShape(g,spine,null,ink,57);veniceShape(g,spine,null,'#35745d',37);
+      for(let i=0;i<18;i++)veniceEllipse(g,242+96*Math.cos(i*.34),238+74*Math.sin(i*.34),11,9,'#ffb32f');
+      veniceShape(g,'M329 212 L293 121 386 172 427 103 402 193 478 244 381 249 415 276 332 260Z','#19706a',ink,6);
+      veniceEllipse(g,392,206,11,11,'#ffec7f');
+      veniceShape(g,'M457 227 Q494 280 390 304 Q300 334 445 358',null,ink,5);
+    }
+    for(const d of [4,16,24]){
+      g.strokeStyle=d===16?'#ffcd58':ink;g.lineWidth=d===4?20:5;g.strokeRect(d,d,512-d*2,512-d*2);
+    }
+    for(const x of [41,471])kyotoCrest(g,x,470,14,'#792631');
+  });
+}
+function kyotoCoffer(){
+  return veniceArt('coffer',256,256,g=>{
+    g.fillStyle='#521735';g.fillRect(0,0,256,256);
+    for(const x of [0,128])for(const y of [0,128]){
+      g.fillStyle='#ec9c40';g.fillRect(x+5,y+5,118,118);
+      g.fillStyle='#273152';g.fillRect(x+10,y+10,108,108);
+      veniceEllipse(g,x+64,y+64,42,42,'#ba3530');
+      kyotoCrest(g,x+64,y+64,35,'#ffd56d');
+      kyotoCrest(g,x+64,y+64,15,'#ee6541');
+    }
+  });
+}
+function kyotoGuard(course,p,u){
+  const m=coasterMesh(course,p(u,1.63,0),4);
+  const out={face:(...args)=>m.faces.push(args),beam:(...args)=>m.beams.push(args)};
+  kyotoArmour(out,(x,h,z)=>p(u+x*1.35,1.13+h*1.36,-z*1.35),'#b61f32');
+  for(const s of [-1,1])m.beams.push([p(u+s*.28,.14,0),p(u+s*.22,1.42,0),.34,'#1d1730']);
+  venicePrism(m,p,u-.72,u+.72,-.3,.28,-.61,.62,KYOTO_WOOD);
+}
+
+function buildGoldenHall(course){
+  const c=course.crossings;
+  for(const [index,front] of [[c.hall,true],[c.screen,false]]){
+    const p=veniceStation(course.frames[index]),m=coasterMesh(course,p(0,8,0),46);
+    kyotoRoof(m,p,0,12,0,32,8.5,6.8,true);
+    kyotoRoof(m,p,0,17.2,0,18,6,6.2,true);
+    venicePrism(m,p,-14,14,12,17,-4,4,['#e7c796','#693049','#87324a']);
+    kyotoGable(m,p,17.04,-6.61,11.44);
+    kyotoGable(m,p,11.91,-8.6,8.71);
+    venicePrism(m,p,-28,28,8.85,11.91,-3.9,3.8,KYOTO_WOOD);
+    for(const s of [-1,1]){
+      const side=(u,h,v)=>p(u*s,h,v);
+      venicePrism(m,side,front?6.25:9.46,28,-1.47,9.21,-.51,2.1,KYOTO_RED);
+      for(let j=0;j<3;j++){
+        const a=front?7.2+j*6.8:10+j*5.82;
+        kyotoWall(course,side,a,a+(front?6.47:5.53),.52,8.39,-.61,kyotoByobu(j),3,3);
+      }
+      if(front){
+        for(let j=0;j<=12;j++){
+          const z=-18.3+j*1.2;
+          venicePrism(m,side,5.08,26,-4.24,-3.11+j*.247,z,z+1.23,['#887886','#3e3144','#efd0a0']);
+        }
+        venicePrism(m,side,5.08,26,-4.6,0,-3.93,0,KYOTO_WOOD);
+        for(let j=0;j<5;j++){
+          const u=6.54+j*5.21;
+          venicePrism(m,side,u-.41,u+.41,-.22,10.97,-3.64,-2.86,KYOTO_RED);
+          for(const y of [.19,1.32,8.1,8.7])venicePrism(m,side,u-.53,u+.53,y,y+.25,-3.8,-2.69,KYOTO_GOLD);
+          kyotoLamp(course,side(u,6.85,-4.71),2.88);
+        }
+        kyotoGuard(course,p,s*5.87);
+      }
+    }
+    if(front)kyotoWall(course,p,-1.06,1.06,8.97,13.07,-8.86,kyotoPlaque('御殿',true));
+  }
+  for(const start of [c.ramp,c.screen]){
+    const end=start===c.ramp?c.hall:c.grove;
+    for(let i=start;i<end;i+=4){
+      const f=course.frames[i],b=course.frames[Math.min(i+4,end)];
+      const m=coasterMesh(course,f.point,12);
+      for(const s of [-1,1]){
+        const q=(f,y)=>coasterOffset(f,s*4.97,y);
+        m.beams.push([q(f,0),q(f,1.21),.18,'#a22f24'],[q(f,1.12),q(b,1.12),.145,'#ffb251']);
+        if((i-start)%8===0)kyotoLamp(course,q(f,1.77),.79,true);
+      }
+    }
+  }
+  for(let j=0;j<11;j++){
+    const i=Math.round(c.hall+(c.screen-c.hall)*(j+.5)/11);
+    const p=veniceStation(course.frames[i]),m=coasterMesh(course,p(0,4,0),23);
+    venicePanel(course,kyotoCoffer(),[p(-11,10.26,4.7),p(11,10.26,4.7),p(11,10.26,-4.7),p(-11,10.26,-4.7)],4,3);
+    venicePrism(m,p,-10,10,8.93,10.31,-4.24,-3.42,KYOTO_WOOD);
+    venicePrism(m,p,-9.6,9.6,9.13,9.33,-4.31,-3.33,KYOTO_GOLD);
+    for(const s of [-1,1]){
+      const side=(u,h,v)=>p(s*u,h,v);
+      venicePrism(m,side,4.46,12,-2.4,-.115,-4.6,4.6,['#7f4334','#8d5741','#ecc883']);
+      venicePrism(m,side,5.7,6.41,-.18,9.76,-4.21,-3.5,KYOTO_RED);
+      for(const y of [.35,1.25,8.14,8.61])venicePrism(m,side,5.63,6.48,y,y+.23,-4.29,-3.46,KYOTO_GOLD);
+      kyotoLamp(course,side(5.33,6.7,-3.89),2.27,j%2===0);
+      m.beams.push([side(5.33,7.53,-3.89),side(5.33,9.1,-3.89),.061,'#ffb339']);
+      if(j%4===2){
+        kyotoTree(course,(u,h,v)=>side(14+u,h,v),-2.4,11,j);
+        for(const y of [.53,1.53])m.beams.push([side(8,y,-4.44),side(8,y,4.44),.17,'#db3d27']);
+      }else{
+        const wall=(u,y,v)=>side(8.69+v,y,u);
+        venicePrism(m,wall,-4.58,4.58,-.26,10.51,0,.53,KYOTO_WOOD);
+        kyotoWall(course,wall,-4.11,4.11,.26,8.38,-.2,kyotoByobu((j+(s<0?1:0))%3),4,3);
+      }
+      if(j%3===1)kyotoGuard(course,p,s*6.17);
+    }
+  }
+}
+function drawKyotoHall(course,painter,t){
+  const c=course.crossings,p=veniceStation(course.frames[c.screen]);
+  const age=kyotoAge(course,'screens'),slide=veniceEase(Math.max(age/.94,(player.z/SEGMENT_LENGTH-c.screen+52)/42));
+  for(const s of [-1,1]){
+    const x=s*(5.99+slide*4.86);
+    painter.sprite({kind:'kyotoArt',image:kyotoByobu(s<0?0:3),size:8.61},p(x,.01,-.87));
+    if(player.lap===3){
+      painter.sprite({kind:'veniceLamp',size:4.71+Math.sin(5*t)},p(x,4.87,-1.16));
+      for(let j=0;j<20;j++){
+        const a=x+s*(j*.359-3.85),b=(j*.88+t*2)%8.52;
+        const w=.08+.054*Math.sin(j+5*t);
+        painter.face([p(a-w,b,-1.3),p(a,b+.17,-1.3),p(a+w,b,-1.3),p(a,b-.17,-1.3)],'#fffcd2');
+      }
+    }
+  }
+  const cue=kyotoAge(course,'cranes');
+  if(cue<0||cue>5)return;
+  for(let j=0;j<11;j++){
+    const u=cue-(j%5)*.136;
+    if(u<0)continue;
+    const s=j%2===0?-1:1;
+    const x=s*(6.36+j%3*1.63)-s*u*(2.3+j%3*.91);
+    const y=-1.24+u*(4.41+j%3)+.46*Math.cos(j+u*5);
+    const z=8.33+j*1.76+u*4.11,flap=Math.sin(u*6.38+j*.91);
+    const bird=(a,h,v)=>p(x+a,y+h,z+v);
+    painter.beam(bird(0,0,-.96),bird(0,0,.76),.35,'#fff5dc');
+    painter.beam(bird(0,.08,.63),bird(-s*.41,.61,1.4),.15,'#fffae5');
+    painter.beam(bird(-s*.41,.61,1.4),bird(-s*.71,.71,1.78),.173,'#d9322a');
+    for(const d of [-1,1]){
+      const elbow=bird(d*1.04,.33+flap*.67,.13);
+      const tip=bird(d*1.89,flap*1.34,-.53),tail=bird(0,0,-.84);
+      painter.face([bird(0,.09,.63),elbow,tip,tail],'#fff9e6');
+      painter.face([tail,tip,bird(d*1.26,flap*.99,-.98)],'#342445');
+      painter.beam(tail,bird(d*.15,-.34,-1.66),.055,'#b44b40');
+    }
+  }
+}
+
+function kyotoBamboo(tone){
+  return veniceArt('arashiyama'+tone,512,1024,g=>{
+    let seed=5+tone;
+    const rnd=()=>((seed=Math.imul(seed,16807)>>>0)/4294967296);
+    for(let i=0;i<34;i++){
+      const x=rnd()*512,tilt=(rnd()-.5)*.24;
+      const w=4+16*rnd(),height=610+410*rnd();
+      g.save();g.translate(x,1024);g.rotate(tilt);
+      g.fillStyle=['#121830','#14343c','#194e50','#245f55'][i%4];
+      g.fillRect(-w*.5,-height,w,height);
+      g.fillStyle=['#373959','#347166','#368072','#86b575'][i%4];
+      g.fillRect(1-w*.5,-height,2.4,height);
+      for(let y=0;y<height;y+=41+w*2.52){
+        g.fillStyle='#182a41';g.fillRect(-w*.59,-y,w*1.18,6);
+        g.fillStyle='#609673';g.fillRect(-w*.55,-y,w*1.1,2);
+        if(y<140||rnd()<.63)continue;
+        g.save();g.translate(0,-y);
+        g.scale(rnd()<.5?1:-1,1);
+        veniceShape(g,'M0 0 Q33 -78 131 -81',null,'#15434a',3);
+        for(let j=0;j<20;j++){
+          g.save();g.translate(27+5*j,-36-5.3*j+.155*j*j);g.rotate(rnd()*1.76-.87);
+          veniceShape(g,'M0 0 Q21 -19 44 14 Q15 14 0 0',['#164544','#297768','#112641','#377f62'][j%4]);
+          g.restore();
+        }
+        g.restore();
+      }
+      g.restore();
+    }
+    for(let j=0;j<300;j++){
+      const x=rnd()*512;
+      g.save();g.translate(x,1024);g.rotate(rnd()*1.9-.94);g.scale(1,.27+rnd());
+      veniceShape(g,'M0 0 Q-16 -23 -10 -78 Q17 -29 0 0',['#143a42','#28705e','#124349','#17213a'][j%4]);
+      g.restore();
+    }
+  });
+}
+function kyotoLeaves(){
+  return veniceArt('bamboo-leaves',512,512,g=>{
+    for(let i=0;i<17;i++){
+      g.save();g.translate(256,279);
+      g.rotate(i*2.39);g.scale(.59+i%5*.081,.57+i%7*.07);
+      veniceShape(g,'M0 0 Q33 -132 221 -142',null,'#24665d',6);
+      for(let j=0;j<14;j++){
+        g.save();g.translate(16+12*j,-24-16*j+.56*j*j);
+        g.rotate(Math.sin(i*31+j)*.97);
+        veniceShape(g,'M0 0 Q33 -8 78 46 Q29 39 0 0',['#12514f','#226a5a','#142e45','#348067'][(j+i)%4]);
+        g.restore();
+      }
+      g.restore();
+    }
+  });
+}
+function kyotoFox(){
+  return veniceArt('kitsune',256,256,g=>{
+    veniceShape(g,'M108 213 Q22 227 31 134 Q36 87 8 73 Q112 85 69 162 L119 181Z','#71677a','#aaa7a4',5);
+    veniceShape(g,'M59 222 Q41 176 95 141 L108 89 152 81 181 174 194 230 168 230 153 176 158 231 115 231Z','#b4a8aa','#403456',6);
+    veniceShape(g,'M89 133 L98 100 177 97 198 139 157 160Z','#db1734');
+    veniceShape(g,'M91 96 L77 13 114 37 151 35 193 8 181 88 136 120Z','#ddc9ae','#514b64',6);
+    veniceShape(g,'M89 35 L95 73 121 51Z M157 51 L182 29 173 68Z','#766979');
+    veniceShape(g,'M92 75 L126 83 105 85Z M180 75 L148 84 164 85Z M125 96 L149 96 138 107Z','#261833');
+    kyotoCrest(g,145,131,12,'#ffc156');
+    g.fillStyle='#756984';g.fillRect(28,227,202,29);
+  });
+}
+function kyotoDeer(){
+  return veniceArt('sika',256,256,g=>{
+    for(const x of [51,77,145,164]){
+      veniceShape(g,'M'+x+' 128 l-7 58 13 68 7 0 -7 -62 12 -52Z','#804240');
+    }
+    veniceShape(g,'M27 109 Q32 80 114 92 L151 97 182 54 196 70 179 125 Q145 173 42 140Z','#bf6840');
+    veniceShape(g,'M154 112 L185 59 191 80 179 125 142 154 72 148Z','#ffe3aa');
+    veniceShape(g,'M181 82 L151 34 179 44 206 37 231 20 223 65 204 91Z','#d6834e');
+    veniceShape(g,'M179 54 Q159 25 167 5 M191 47 Q219 17 197 1 M176 36 L142 13 M208 30 L229 6',null,'#d58c59',5);
+    for(const x of [187,213])veniceEllipse(g,x,61,4,5,'#35142c');
+    veniceEllipse(g,200,79,6,6,'#36172b');
+    for(let j=0;j<19;j++)veniceEllipse(g,56+j*59%73,100+j*17%32,3,2,'#ffe9be');
+  });
+}
+function buildBambooGrove(course){
+  const c=course.crossings;
+  for(let i=c.screen+7,j=0;i<c.lastGate-6;i+=9,j++){
+    const p=veniceStation(course.frames[i]),tunnel=i>c.shrine+5;
+    for(const s of [-1,1]){
+      const seed=j+(s>0?1:0),u=s*(tunnel?9:8.45);
+      const wall=(x,h,v)=>p(u+s*v,h,x);
+      if(!tunnel||j%2===0)kyotoWall(course,wall,-8.64,8.64,-.64,17+seed%9,3.8,kyotoBamboo(seed%3),2,3);
+      if(!tunnel){
+        if(i<c.grove)kyotoTree(course,(x,y,z)=>p(x+u,y,z),-2,10,seed,true);
+        const m=coasterMesh(course,p(u,10,0),17);
+        for(let n=0;n<4;n++){
+          const x=u+s*(n*.62-.58),z=n*1.55-3;
+          const shade=(n+seed)%3;
+          const a=h=>p(x-s*(shade===2?.18:.057)*h,h,z+h*.066*Math.sin(n+seed));
+          const top=16+seed%7;
+          if(n%2===0){
+            const [x,y,z]=a(top);
+            kyotoWall(course,veniceLocal(x,z,seed*.67),-6.12,6.12,y-6.75,y+5.46,0,kyotoLeaves(),1,1);
+          }
+          m.beams.push([a(-1.3),a(top),.24+shade*.08,['#193844','#247263','#429676'][shade]]);
+          for(let k=0;k<6;k++){
+            const h=1.26*k+.3*n;
+            m.beams.push([a(h),a(h+.098),.27+shade*.08,shade%2?'#82b45f':'#143349']);
+          }
+        }
+        if(i>=c.grove&&j%2===0&&Math.abs(i-c.leap)>9)kyotoStoneLight(course,p,s*5.87);
+        if(i>c.grove+8&&j%5===1)kyotoTree(course,(x,y,z)=>p(x+u,y,z),-.31,12,seed,true);
+        if(i>=c.grove&&s===1){
+          const b=veniceStation(course.frames[i+9]);
+          m.faces.push([[p(6.41,.03,0),p(7.81,.03,0),b(7.81,.03,0),b(6.41,.03,0)],'#31677b']);
+          for(let k=0;k<6;k++){
+            const z=.9*k;
+            m.faces.push([[p(6.67,.091,z),p(7.33,.091,z),p(7.18,.091,z+.118)],'#9ddacb']);
+          }
+        }
+      }else if(j%4===0){
+        const m=coasterMesh(course,p(s*6,1,1.8),4);
+        venicePrism(m,p,s*6-.7,s*6+.7,-.41,.71,1.21,2.52,['#776b81','#434059','#a89696']);
+        kyotoWall(course,p,s*6-s*1.36,s*6+s*1.36,.71,3.64,1.82,kyotoFox());
+      }
+    }
+  }
+  const statue=veniceArt('jizo',128,256,g=>{
+    veniceEllipse(g,64,200,61,51,'#324355');
+    veniceEllipse(g,64,158,43,59,'#59756d');
+    veniceEllipse(g,64,168,34,32,'#8e9386');
+    veniceEllipse(g,64,103,50,53,'#56475d');
+    veniceEllipse(g,64,92,44,47,'#adb89a');
+    veniceShape(g,'M22 81 Q16 37 40 43 Q57 26 85 48 L107 69 Q83 58 76 72 L53 60Z','#347250');
+    veniceShape(g,'M21 127 Q65 152 108 127 L94 172 Q62 191 33 172Z','#cc2534');
+    veniceShape(g,'M35 94 Q44 105 53 94 M76 94 Q85 105 94 94 M58 114 Q65 119 72 114',null,'#413347',4);
+    for(const x of [51,77])veniceEllipse(g,x,174,13,16,'#a8a484');
+  });
+  for(const i of [817,902,962,987]){
+    const p=veniceStation(course.frames[i]);
+    for(let j=0;j<3;j++)kyotoWall(course,p,-6.84,-5.18,0,2.31+j*.24,j*1.58,statue,1,1);
+  }
+  for(const [i,s] of [[803,1],[851,-1],[929,1],[1006,-1]]){
+    const p=veniceStation(course.frames[i]);
+    kyotoWall(course,p,s*7.64,s*5.09,0,2.38,0,kyotoDeer());
+  }
+  for(const s of [-1,1]){
+    const p=veniceStation(course.frames[c.shrine-7]);
+    const m=coasterMesh(course,p(s*6.2,2,0),5);
+    venicePrism(m,p,s*6.2-1.17,s*6.2+1.17,-.41,1.14,-1.16,1.12,['#736680','#514567','#ad9097']);
+    kyotoWall(course,p,s*8.01,s*4.39,1.12,4.87,0,kyotoFox());
+  }
+  const p=veniceStation(course.frames[c.leap]);
+  for(const s of [-1,1]){
+    const m=coasterMesh(course,p(s*6.67,1,0),4);
+    veniceSpire(m,...p(s*6.8,-.25,0),1.69,2.24,['#5e6571','#334958','#614e65']);
+    veniceSpire(m,...p(s*6.8,1.05,0),1.12,.54,['#45795c','#67a264','#1e7150']);
+  }
+}
+function drawKyotoNinja(actor){
+  const u=actor.jump,air=Math.sin(u*Math.PI),run=actor.run;
+  const h=actor.size*actor.scaleY,w=actor.size*actor.scaleX;
+  ctx.save();ctx.translate(actor.x,actor.y);
+  ctx.scale(w/100,h/100);
+  const low=actor.crouch,body=-51+low*18;
+  ctx.lineWidth=12;ctx.lineCap='round';
+  function limb(a,b,c,d,e,f,ink){
+    ctx.strokeStyle=ink;ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.lineTo(e,f);ctx.stroke();
+  }
+  const stride=run?Math.sin(run*14):0;
+  limb(-5,body,-14+5*air,body+23,-21-17*air+stride*16,-4-30*air,'#211934');
+  limb(2,body,17+12*air,body+18-air*31,19+air*13-stride*18,-4-24*air,'#151430');
+  ctx.translate(0,body);ctx.rotate(.12+.46*air+low*.64);
+  limb(6,-6,9,-22,14,-38,'#100d26');
+  limb(-3,-8,2,-22,4,-33,'#161532');
+  limb(5,-29,-10,-15,-28-air*18,-20-air*8,'#252146');
+  limb(10,-28,24,-14,31+air*17,-28-air*10,'#16122a');
+  veniceEllipse(ctx,12,-43,14.4,15.2,'#12132a');
+  veniceShape(ctx,'M9 -45 L26 -47 26 -41 11 -39Z','#ffd187');
+  veniceShape(ctx,'M14 -44 L22 -43 21 -41Z','#140c25');
+  veniceShape(ctx,'M-2 -37 L21 -34 17 -26 -2 -29Z','#ff392c');
+  ctx.scale(.51+air*.73+run*.26,1);
+  veniceShape(ctx,'M5 -30 Q-21 -48 -45 -33 Q-63 -19 -86 -37 Q-70 -8 -40 -23 Q-21 -35 5 -28Z','#dc1834');
+  ctx.restore();
+}
+function drawKyotoGrove(course,painter,t,i){
+  const c=course.crossings;
+  const mist=veniceArt('jade-fog',256,256,g=>{
+    g.fillStyle=veniceGradient(g,0,256,[[0,'#83decd00'],[.76,'#83decd00'],[.94,'#77cbe128'],[1,'#8861d100']]);
+    g.fillRect(0,0,256,256);
+  });
+  const shaft=veniceArt('jade-ray',256,256,g=>{
+    const f=veniceGradient(g,0,256,[[0,'#afffe200'],[.22,'#afffe230'],[1,'#90fefe00']]);
+    veniceShape(g,'M154 0 H180 L49 256 H9Z M192 0 H205 L86 256 H64Z',f);
+  });
+  for(let n=0;n<11;n++){
+    const j=c.grove+17+n*23;
+    if(j<i-17||j>i+157)continue;
+    const p=veniceStation(course.frames[j]);
+    painter.sprite({kind:'kyotoArt',image:mist,size:13},p(0,-.8,0));
+    if(n%2)painter.sprite({kind:'kyotoArt',image:shaft,size:17},p(1,0,0));
+    for(let k=0;k<15;k++){
+      const a=n*15+k,b=(k%2?1:-1)*(3.92+Math.sin(k*57+n))+.61*Math.cos(t+a);
+      const h=1.86+1.51*Math.sin(a*7.33+t*.69),z=k-6,w=.046+.036*Math.sin(a+t*3.1);
+      painter.face([p(b-w,h,z),p(b,h+w,z),p(b+w,h,z),p(b,h-w,z)],k%3?'#edff81':'#80ffe1');
+    }
+  }
+  if(player.lap!==2||i>c.leap+14)return;
+  const age=kyotoAge(course,'jump'),p=veniceStation(course.frames[c.leap]);
+  const t0=Math.max(age,(i-c.leap+62)/45);
+  const u=clamp(t0/1.03,0,1),run=clamp(t0-1.19,0,1.34);
+  const crouch=Math.max(0,1-Math.abs(t0-1.03)*5,1-Math.abs(i-c.leap+62)*.1);
+  const y=1.82+4.23*u*(1-u)*4-1.77*veniceEase(run*2.7);
+  painter.sprite({kind:'kyotoArt',motif:'ninja',size:2.55,jump:u,crouch,run},p(-6.77+13.54*u+6*run,y,0));
+}
+
+function drawKyotoMotion(course,painter,time,camera){
+  drawKyotoLights(course,painter,camera);
+  const i=player.z/SEGMENT_LENGTH;
+  if(i<335||i>1290){
+    drawKyotoTown(course,painter,time,camera);
+    drawKyotoPetals(course,painter,time,i);
+  }
+  if(i>1260)drawKamo(course,painter,time);
+  if(i>=160&&i<464)drawKyotoGate(course,painter);
+  if(i>=175&&i<370)drawKyotoEscort(course,painter);
+  if(i>=543&&i<852)drawKyotoHall(course,painter,time);
+  if(i>=670&&i<1070)drawKyotoGrove(course,painter,time,i);
+}
+
 function buildAndes(course){
   wonderGround(course,-245,-178,250,315,-1.2,'#496950');
   const river=coasterMesh(course,[5,0,66],155,course.ground);
@@ -17369,15 +18774,6 @@ function drawAndesWaterfall(painter,time,camera){
 }
 
 const wonderProjected={
-  [LEVEL_KYOTO]:{
-    length:KYOTO_LENGTH,
-    curves:[[0,0],[83,0],[143,.47],[202,.59],[243,0],[293,-.58],[351,-.55],[394,0],[551,0],
-      [602,.53],[655,.66],[705,0],[758,-.66],[817,-.64],[866,0],[933,.49],[980,.51],
-      [1030,0],[1092,-.44],[1140,-.43],[1200,0],[1280,0]],
-    heights:[[0,0],[95,0],[275,1320],[445,2400],[555,2400],[683,1430],[850,245],[1010,-440],[1140,-80],[1280,0]],
-    boosts:{110:.56,295:-.54,482:0,636:.49,774:-.56,964:.49,1120:-.5},
-    scenery:new Map()
-  },
   [LEVEL_HIMALAYA]:{
     length:HIMALAYA_LENGTH,
     curves:[[0,0],[88,0],[167,.54],[235,.54],[290,0],[365,-.52],[445,-.54],[525,0],[615,.37],
@@ -17412,41 +18808,23 @@ function buildWonderProjectedCourse(level){
     if(!route.scenery.has(index))route.scenery.set(index,[]);
     route.scenery.get(index).push({type,lane,style});
   };
-  if(level===LEVEL_KYOTO){
-    for(let i=8;i<1280;i+=12){
-      const side=i%24===8?-1:1;
-      if(i<390||i>720)add(i,'blossom',side*(1.71+Math.sin(i)*.27),i%5);
-      if(i%36===8)add(i+4,'lantern',-side*1.41,i%4);
-    }
-    for(const i of [63,188,221,255,288,388,1084,1171])add(i,'torii');
-    for(const [i,lane] of [[85,2.4],[121,-2.5],[270,2.8],[746,-3.3],[842,2.8],[1025,-2.5],[1134,2.5]])add(i,'pagoda',lane);
-    for(const i of [418,449,479,506,533,552]){
-      add(i,'banner',-1.42,i%4);add(i,'banner',1.42,(i+2)%4);
-    }
-    add(466,'castle',-2.54);add(480,'castle',2.64);
-    add(503,'castle',-2.55);add(525,'castle',2.55);add(553,'castleGate');
-    for(const i of [470,537,562,696,823,945])add(i,'pine',i%2?-1.8:1.75,i%6);
-  }else{
-    for(const [i,lane,style] of [[48,-2.9,0],[72,2.5,0],[188,-2.9,0],[216,2.8,0],[340,-3.2,0],
-      [410,-2.4,1],[564,2.8,1],[664,-3.05,1],[2018,2.9,1],[2181,-2.75,1],[3160,2.65,2],
-      [3205,3.8,2],[3250,-3.4,2],[3294,3.1,2],[3355,-2.95,2],[3425,2.9,2],[3575,-3.65,2]])add(i,'temple',lane,style);
-    for(const i of [108,297,541,716,768,812,864,918,1070,1410,1607,1945,2116,2178,2240,2395,3137,3334,3462,3556])add(i,'flags',0,i%5);
-    for(const i of [124,403,684,1194,1480,1740,2100,2297,2555,2770,2960,3114,3370,3500])add(i,'cairn',i%2?1.63:-1.64);
-    for(const i of [314,702,2158,3406,HIMALAYA_LENGTH-1])add(i,'monasteryGate');
-    for(const [i,lane] of [[70,-2.05],[122,2.21],[171,-2.08],[258,2.4],[466,-2.28],[597,2.1]]){
-      add(i,'market',lane,i%4);
-    }
-    for(const [i,lane] of [[3420,-2.8],[3490,2.45],[3536,-2.6],[3555,2.6],[3582,-2.15]]){
-      add(i,'temple',lane,2);
-    }
-    for(let i=980;i<=2110;i+=17)add(i,'pine',Math.sin(i)>0?2.16:-2.3,i%9);
+  for(const [i,lane,style] of [[48,-2.9,0],[72,2.5,0],[188,-2.9,0],[216,2.8,0],[340,-3.2,0],
+    [410,-2.4,1],[564,2.8,1],[664,-3.05,1],[2018,2.9,1],[2181,-2.75,1],[3160,2.65,2],
+    [3205,3.8,2],[3250,-3.4,2],[3294,3.1,2],[3355,-2.95,2],[3425,2.9,2],[3575,-3.65,2]])add(i,'temple',lane,style);
+  for(const i of [108,297,541,716,768,812,864,918,1070,1410,1607,1945,2116,2178,2240,2395,3137,3334,3462,3556])add(i,'flags',0,i%5);
+  for(const i of [124,403,684,1194,1480,1740,2100,2297,2555,2770,2960,3114,3370,3500])add(i,'cairn',i%2?1.63:-1.64);
+  for(const i of [314,702,2158,3406,HIMALAYA_LENGTH-1])add(i,'monasteryGate');
+  for(const [i,lane] of [[70,-2.05],[122,2.21],[171,-2.08],[258,2.4],[466,-2.28],[597,2.1]]){
+    add(i,'market',lane,i%4);
   }
+  for(const [i,lane] of [[3420,-2.8],[3490,2.45],[3536,-2.6],[3555,2.6],[3582,-2.15]]){
+    add(i,'temple',lane,2);
+  }
+  for(let i=980;i<=2110;i+=17)add(i,'pine',Math.sin(i)>0?2.16:-2.3,i%9);
   return route.track;
 }
 
 function wonderPalette(level,index){
-  if(level===LEVEL_KYOTO)return index>=398&&index<560?
-    ['#39473f','#54564b','#65584e','#7c6d60','#c6ab83']:['#42514c','#566752','#595258','#645a61','#e1b5a0'];
   if(index<720)return ['#60764e','#779054','#8a735e','#947d66','#e4c995'];
   if(index<930)return ['#536759','#627a65','#86604b','#976d52','#d4b28b'];
   if(index<2160)return ['#576c4c','#778657','#736b59','#7e755e','#e1ca8c'];
@@ -17455,32 +18833,30 @@ function wonderPalette(level,index){
 }
 
 function drawWonderBackdrop(horizon,index){
-  const kyoto=currentLevel===LEVEL_KYOTO;
-  const ascent=kyoto?0:clamp((index-880)/1180,0,1);
-  const plateau=kyoto?0:clamp((index-2110)/220,0,1);
+  const ascent=clamp((index-880)/1180,0,1);
+  const plateau=clamp((index-2110)/220,0,1);
   const mix=(a,b,t)=>'rgb('+a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',')+')';
-  const base=horizon+H*(kyoto?.055:.085);
+  const base=horizon+H*(.085);
   const sky=ctx.createLinearGradient(0,0,0,Math.max(1,base+H*.08));
-  sky.addColorStop(0,kyoto?'#2d4258':mix([66,115,128],[52,97,145],ascent));
-  sky.addColorStop(.64,kyoto?'#c08c97':mix([215,183,135],[142,180,185],plateau));
-  sky.addColorStop(1,kyoto?'#eec8b8':mix([231,204,157],[185,212,191],plateau));
+  sky.addColorStop(0,mix([66,115,128],[52,97,145],ascent));
+  sky.addColorStop(.64,mix([215,183,135],[142,180,185],plateau));
+  sky.addColorStop(1,mix([231,204,157],[185,212,191],plateau));
   ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
-  const sunX=W*(kyoto?.73:.24),sunY=clamp(horizon-H*.20,H*.11,H*.68);
-  ctx.fillStyle=kyoto?'#f7cdba':'#f0dfab';ctx.beginPath();ctx.arc(sunX,sunY,H*(kyoto?.075:.057),0,Math.PI*2);ctx.fill();
+  const sunX=W*(.24),sunY=clamp(horizon-H*.20,H*.11,H*.68);
+  ctx.fillStyle='#f0dfab';ctx.beginPath();ctx.arc(sunX,sunY,H*(.057),0,Math.PI*2);ctx.fill();
   const shift=Math.round(curveCamera.look*W*.55);
-  const peakScale=kyoto?.18:.22+ascent*.18;
+  const peakScale=.22+ascent*.18;
   for(let layer=0;layer<3;layer++){
     const points=[[0,H]],ridgeY=base+layer*H*.035;
     for(let i=0;i<=70;i++){
       const u=i/70,t=u+shift/W*(.44+layer*.13);
       let ridge=.48*Math.abs(Math.sin((t+layer*.085)*Math.PI*3))+.29*Math.sin((t-layer*.075)*Math.PI*4.5)**2;
-      if(kyoto)ridge+=.65*Math.max(0,1-Math.abs(t-.34)*4.4)*(1-layer*.30);
-      else ridge+=.27*Math.abs(Math.sin((t+.07+layer*.13)*Math.PI*7))+.13*Math.abs(Math.sin(t*Math.PI*17));
+      ridge+=.27*Math.abs(Math.sin((t+.07+layer*.13)*Math.PI*7))+.13*Math.abs(Math.sin(t*Math.PI*17));
       points.push([u*W,ridgeY-H*peakScale*(1-layer*.22)*ridge]);
     }
     points.push([W,H]);
-    scenePoly(points,(kyoto?['#8e879e','#746b85','#4e596f']:['#afbdbe','#879f9d','#6d8b8b'])[layer]);
-    if(!kyoto&&layer===0&&ascent>.05){
+    scenePoly(points,(['#afbdbe','#879f9d','#6d8b8b'])[layer]);
+    if(layer===0&&ascent>.05){
       const snow=points.slice(1,-1),limit=ridgeY-H*peakScale*.48;
       ctx.save();ctx.globalAlpha=ascent*.88;
       for(let i=0;i<snow.length-1;i++){
@@ -17496,7 +18872,7 @@ function drawWonderBackdrop(horizon,index){
 function drawWonderRoad(road){
   if(!road.isVisible)return;
   const {rx1:x1,rx2:x2,w1,w2,y1,y2,segIdx:i}=road;
-  const kyoto=currentLevel===LEVEL_KYOTO,bridge=!kyoto&&i>=748&&i<939,lake=!kyoto&&i>=2230&&i<3090;
+  const bridge=i>=748&&i<939,lake=i>=2230&&i<3090;
   const palette=wonderPalette(currentLevel,i),alt=Math.floor(i/5)%2,surface=alt?palette[3]:palette[2];
   const strip=(left,right,ink)=>{
     ctx.fillStyle=ink;
@@ -17513,20 +18889,20 @@ function drawWonderRoad(road){
   }else if(bridge){
     ctx.fillStyle=alt?'#647a69':'#5f7568';ctx.fillRect(0,y2,W,y1-y2+.6);
     strip(-4.2,-2.35,alt?'#528f91':'#4c898b');
-  }else if(!kyoto&&i>=950&&i<2100){
+  }else if(i>=950&&i<2100){
     for(const side of [-1,1]){
       const far=1.46+(Math.floor(i/78)%4)*.26;
       strip(Math.min(side*far,side*(far+.48)),Math.max(side*far,side*(far+.48)),alt?'#988661':'#aa9671');
       strip(Math.min(side*(far+.72),side*(far+1.01)),Math.max(side*(far+.72),side*(far+1.01)),alt?'#64754c':'#586d49');
     }
   }
-  strip(-1.13,1.13,bridge?'#765746':kyoto?'#827264':'#a48f72');
+  strip(-1.13,1.13,bridge?'#765746':'#a48f72');
   strip(-1,1,bridge?(alt?'#956d50':'#a37b58'):surface);
   strip(-1,-.971,palette[4]);strip(.971,1,palette[4]);
   if(bridge&&i%3===0)strip(-.96,.96,'#775242');
   if(i%13<5&&!bridge)for(const lane of [-1/3,1/3])strip(lane-.012,lane+.012,palette[4]);
-  if(bridge||kyoto&&i>=398&&i<563||!kyoto&&i>3100){
-    const lift=bridge?.112:.066,ink=kyoto?'#a79379':bridge?'#cead87':'#caa57e';
+  if(bridge||i>3100){
+    const lift=bridge?.112:.066,ink=bridge?'#cead87':'#caa57e';
     for(const side of [-1,1]){
       const a=x1+w1*side*1.065,b=x2+w2*side*1.065;
       scenePoly([[a,y1],[a,y1-w1*lift],[b,y2-w2*lift],[b,y2]],ink);
@@ -17546,24 +18922,10 @@ function drawWonderScenery(road,time){
     if(road.clipY<y){ctx.beginPath();ctx.rect(0,0,W,road.clipY);ctx.clip();}
     ctx.translate(x,y);ctx.scale(width/120,width/120);
     const rect=(x,y,w,h,ink)=>{ctx.fillStyle=ink;ctx.fillRect(x,y,w,h);};
-    if(item.type==='torii'){
-      drawWonderTorii(rect);
-    }else if(item.type==='blossom'||item.type==='pine'){
+    if(item.type==='pine'){
       drawWonderTree(rect,item);
-    }else if(item.type==='castle'||item.type==='castleGate'||item.type==='pagoda'||item.type==='monasteryGate'){
-      drawWonderGate(rect,item.type);
-    }else if(item.type==='lantern'||item.type==='banner'){
-      const ink=['#b04b45','#e1ac79','#845a83','#78928e'][item.style];
-      rect(-3,-107,6,107,'#584449');
-      if(item.type==='lantern'){
-        rect(-12,-37,24,8,'#827664');rect(-14,-79,28,32,'#e7a974');
-        rect(-8,-74,16,23,'#ffdea2');rect(-19,-87,38,10,'#695657');
-        scenePoly([[-21,-87],[-9,-97],[9,-97],[21,-87]],'#534950');
-      }else{
-        rect(-22,-104,44,5,'#c7a781');
-        scenePoly([[-19,-99],[19,-99],[19,-42],[0,-51],[-19,-42]],ink);
-        rect(-10,-81,20,3,'#efd5a2');rect(-10,-75,20,3,'#efd5a2');
-      }
+    }else if(item.type==='monasteryGate'){
+      drawWonderGate(rect);
     }else if(item.type==='flags'){
       drawWonderFlags(rect,item.style,time);
     }else if(item.type==='temple'){
@@ -17583,73 +18945,27 @@ function drawWonderScenery(road,time){
   }
 }
 
-function drawWonderTorii(rect){
-  for(const x of [-145,137]){
-    rect(x-2,-15,12,15,'#40393f');rect(x,-155,8,142,'#aa4841');rect(x+5,-149,3,134,'#763841');
-  }
-  rect(-151,-133,302,9,'#a44543');
-  rect(-8,-152,16,30,'#c4715c');rect(-5,-149,10,19,'#ebc090');
-  scenePoly([[-165,-155],[-110,-148],[110,-148],[165,-155],[167,-167],[109,-159],[-109,-159],[-167,-167]],'#b75a53');
-  scenePoly([[-170,-170],[-115,-159],[115,-159],[170,-170],[170,-175],[115,-165],[-115,-165],[-170,-175]],'#393740');
-}
-
 function drawWonderTree(rect,item){
   const tone=item.style;
-  if(item.type==='pine'){
-    rect(-4,-75,8,75,'#645340');
-    for(let i=0;i<4;i++){
-      const w=33-i*5,y=-38-i*21;
-      scenePoly([[-w+tone,y],[0,y-48],[w+tone,y-3],[15,y+9],[-15,y+6]],i%2?'#435943':'#4a6149');
-    }
-    return;
-  }
-  const b=tone*3-5;
-  scenePoly([[-8,0],[8,0],[5,-41],[39,-95],[32,-105],[2,-68],[-17,-104],[-28,-103],[-6,-58]],'#615055');
-  const blooms=['#ba798a','#cf8c9f','#e3a9b5','#edbec1','#f6d5ca'];
-  for(const [x,y,r,p] of [[-36,-103,27,1],[33,-109,29,1],[1,-143,32,1],[-45,-126,24,3],[40,-132,25,3],[-13,-125,32,2],[16,-139,27,4],[12,-113,23,3],[-17,-150,22,4]]){
-    const u=x+b;
-    scenePoly([[u-r,y-4],[u-r*.67,y-r*.60],[u-r*.13,y-r*.80],[u+r*.61,y-r*.61],[u+r,y-3],
-      [u+r*.69,y+r*.49],[u+r*.1,y+r*.63],[u-r*.73,y+r*.38]],blooms[(p+(tone%3===0?0:1))%5]);
+  rect(-4,-75,8,75,'#645340');
+  for(let i=0;i<4;i++){
+    const w=33-i*5,y=-38-i*21;
+    scenePoly([[-w+tone,y],[0,y-48],[w+tone,y-3],[15,y+9],[-15,y+6]],i%2?'#435943':'#4a6149');
   }
 }
 
-function drawWonderGate(rect,type){
-  if(type==='monasteryGate'){
-    for(const x of [-156,124]){
-      rect(x,-132,33,132,'#d7c6a9');rect(x,-137,33,34,'#9b5549');rect(x-4,-13,41,13,'#9e7d61');
-    }
-    rect(-161,-138,324,37,'#a3594a');rect(-165,-143,331,8,'#d4ab72');
-    rect(-155,-106,310,8,'#6d403c');rect(-34,-131,68,17,'#e1bd83');
-    for(let i=-135;i<=135;i+=27)rect(i,-126,8,15,'#643c3e');
-    scenePoly([[-174,-144],[-164,-157],[-117,-157],[-102,-172],[102,-172],[117,-157],[164,-157],[174,-144]],'#9f584c');
-    rect(-169,-146,338,4,'#e0b778');
-    rect(-101,-173,202,4,'#d7ad71');
-    const crest=[[-13,-172],[-6,-181],[0,-190],[6,-181],[13,-172]];
-    scenePoly(crest,'#e4b75e');
-    return;
+function drawWonderGate(rect){
+  for(const x of [-156,124]){
+    rect(x,-132,33,132,'#d7c6a9');rect(x,-137,33,34,'#9b5549');rect(x-4,-13,41,13,'#9e7d61');
   }
-  const span=type==='castleGate'?135:type==='castle'?98:53;
-  const levels=type==='castleGate'?1:type==='castle'?3:4;
-  if(type==='castleGate'){
-    for(const x of [-158,124]){
-      rect(x,-128,35,128,'#765c54');rect(x-4,-67,44,67,'#b4a195');rect(x,-118,35,42,'#dec7ae');
-    }
-  }else{
-    scenePoly([[-span-11,0],[span+11,0],[span-4,-44],[-span+4,-44]],'#91877f');
-    rect(-span,-39,span*2,9,'#b4a69b');
-    rect(-span+4,-90,span*2-8,53,'#bfaa94');
-    for(let i=-span+12;i<span-8;i+=25){rect(i,-82,8,23,'#554c54');rect(i+3,-82,2,23,'#86777a');}
-  }
-  for(let floor=0;floor<levels;floor++){
-    const half=span-floor*(type==='pagoda'?9:20),y=(type==='castleGate'?-116:-84)-floor*41;
-    rect(-half+7,y-42,(half-7)*2,45,'#e0c6aa');
-    rect(-half+7,y-10,(half-7)*2,12,'#8b544a');
-    for(let x=-half+18;x<half-14;x+=24)rect(x,y-34,8,21,'#514550');
-    scenePoly([[-half-26,y],[-half-13,y-8],[-half*.58,y-18],[0,y-36],[half*.58,y-18],[half+13,y-8],[half+26,y],
-      [half+19,y+6],[-half-19,y+6]],'#3c4b57');
-    scenePoly([[-half*.53,y-15],[0,y-29],[half*.52,y-15],[half*.31,y-13],[0,y-20],[-half*.35,y-12]],'#617278');
-    rect(-half-17,y+5,(half+17)*2,3,'#a88570');
-  }
+  rect(-161,-138,324,37,'#a3594a');rect(-165,-143,331,8,'#d4ab72');
+  rect(-155,-106,310,8,'#6d403c');rect(-34,-131,68,17,'#e1bd83');
+  for(let i=-135;i<=135;i+=27)rect(i,-126,8,15,'#643c3e');
+  scenePoly([[-174,-144],[-164,-157],[-117,-157],[-102,-172],[102,-172],[117,-157],[164,-157],[174,-144]],'#9f584c');
+  rect(-169,-146,338,4,'#e0b778');
+  rect(-101,-173,202,4,'#d7ad71');
+  const crest=[[-13,-172],[-6,-181],[0,-190],[6,-181],[13,-172]];
+  scenePoly(crest,'#e4b75e');
 }
 
 function drawWonderFlags(rect,phase,time){
@@ -24944,6 +26260,7 @@ function startRace() {
     backyardCatJumpAt=null;backyardCatDeparted=false;
     if(currentLevel===LEVEL_RIVER)resetRiverRace();
     if(currentLevel===LEVEL_EGYPT)activeWorldCourse().crocodileStart=null;
+    if(currentLevel===LEVEL_KYOTO)resetKyoto(activeWorldCourse());
     if(currentLevel===LEVEL_VENICE){
       const course=activeWorldCourse();
       player.ducalRoute=null;course.salvos.fill(null);course.gateBurst=null;course.takeoff=null;
@@ -24994,8 +26311,9 @@ const sessionScores=new Map();
 const finishPoints=[600,400,250,150,100,50];
 let raceScore=null;
 function scoreKeyPrefix(level,laps=raceLapCount(level)){
-    // The shorter three-lap Venice race keeps its original storage keys.
-    const version=level===LEVEL_VENICE && laps===3?'-san-marco':'';
+    // Keep scores from earlier layouts under their original keys.
+    const version=level===LEVEL_VENICE && laps===3?'-san-marco':
+        level===LEVEL_KYOTO && laps===3?'-lantern-festival':'';
     const courseKey=isWorldCourse(level)&&laps>1?`${level}-${laps}laps`:level;
     return `turboDash.scores.v1.${courseKey}${version}.`;
 }
@@ -25264,9 +26582,10 @@ function sweepContact(x0, z0, x1, z1, halfWidth, minZ, maxZ) {
 
 function getRoadLimits(z,car=player) {
   if(currentLevel===LEVEL_VENICE)return veniceRoadLimits(z,car);
-  if(currentLevel===LEVEL_EGYPT){
+  if(currentLevel===LEVEL_EGYPT||currentLevel===LEVEL_KYOTO){
     const course=activeWorldCourse();
-    const limit=(egyptWidth(course,z/SEGMENT_LENGTH)-course.railInset-WORLD_CAR_WIDTH*.5)/course.halfWidth;
+    const width=currentLevel===LEVEL_EGYPT?egyptWidth:kyotoWidth;
+    const limit=(width(course,z/SEGMENT_LENGTH)-course.railInset-WORLD_CAR_WIDTH*.5)/course.halfWidth;
     return {left:limit,right:limit};
   }
   if(isWorldCourse()){
@@ -25457,6 +26776,7 @@ function advanceRaceStep(dt){
     const previousOpponents = opponents.map(opp => ({ x: opp.x, z: getRaceDistance(opp) }));
     const trafficSnapshot=raceSnapshot();
     if(currentLevel===LEVEL_EGYPT)updateEgyptCrocodile(activeWorldCourse());
+    if(currentLevel===LEVEL_KYOTO)updateKyoto(activeWorldCourse());
     if(currentLevel===LEVEL_VENICE){
       const course=activeWorldCourse();
       for(const car of [player,...opponents]){
