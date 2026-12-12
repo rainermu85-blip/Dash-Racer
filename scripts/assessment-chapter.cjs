@@ -29,10 +29,15 @@ module.exports = async function runChapter(browser, baseUrl) {
         ['ROAD TRIP', '4 / 4 TRACKS', ['lvl2Btn', 'lvl3Btn', 'lvl7Btn', 'lvl9Btn']],
         ['DREAMLAND', '4 / 4 TRACKS', ['lvl12Btn', 'lvl11Btn', 'lvl5Btn', 'lvl10Btn']],
         ['DEEP SPACE', '2 / 4 TRACKS', ['lvl6Btn', 'lvl8Btn']],
-        ['WORLD WONDERS', '5 / 5 TRACKS', ['lvl14Btn', 'lvl15Btn', 'lvl16Btn', 'lvl17Btn', 'lvl18Btn']]
+        ['WORLD WONDERS', '4 / 4 TRACKS', ['lvl14Btn', 'lvl15Btn', 'lvl16Btn', 'lvl18Btn']]
       ];
       record('world-menu-order-and-capacity', JSON.stringify(worlds) === JSON.stringify(expected), worlds);
-      for (const id of [18, 3, 4, 5, 6, 1, 2]) {
+      const ids = LEVELS.map(level => level.id);
+      const previews = [...document.getElementById('coursePictures').content.querySelectorAll('img[data-course]')]
+        .map(img => Number(img.dataset.course));
+      record('catalog-has-one-preview-per-course', ids.length === previews.length &&
+        ids.every(id => previews.includes(id) && document.getElementById(`lvl${id}Btn`)), { ids, previews });
+      for (const id of [14, 15, 16, 18, 3, 4, 5, 6, 1, 2]) {
         document.getElementById(`lvl${id}Btn`).click();
         const title = document.getElementById('courseTitle').textContent;
         document.getElementById('courseBackBtn').click();

@@ -291,7 +291,6 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
   <img data-course="14" src="./assets/courses/venice.webp" alt="A gondolier rows past the illuminated palazzi of Venice Carnival." width="768" height="576">
   <img data-course="15" src="./assets/courses/kyoto.webp" alt="A five-storey pagoda against the moon at the end of the torii tunnel." width="768" height="576">
   <img data-course="16" src="./assets/courses/andes.webp" alt="A condor glides over a suspension bridge beside a waterfall in the Andes." width="768" height="576">
-  <img data-course="17" src="./assets/courses/himalaya-crossing.webp" alt="Prayer flags overlook a turquoise lake on the Tibetan plateau." width="768" height="576">
   <img data-course="18" src="./assets/courses/egypt.webp" alt="The Sphinx watches over the sandstone raceway at sunset." width="768" height="576">
   <img data-course="13" src="./assets/courses/concrete-river.webp" alt="Neon-lit concrete banks climb on both sides of the flood channel toward a bridge with three passages." width="768" height="576">
 </template>
@@ -4737,8 +4736,8 @@ let panelStarts = [180, 380, 540, 700, 840, 1020];
 const LANES = 3; const ROAD_WIDTH = 2250; const CAMERA_HEIGHT = 700; const CAMERA_DEPTH = 0.84; const DRAW_DISTANCE = 300; 
 const LEVEL_HILLS = 3, LEVEL_HIGHWAY = 4, LEVEL_DREAM = 5, LEVEL_SPACE = 6, LEVEL_PARADISE = 7, LEVEL_ORBITAL = 8, LEVEL_COAST = 9, LEVEL_BLACKOUT = 10, LEVEL_COASTER = 11, LEVEL_BACKYARD = 12, LEVEL_RIVER = 13;
 const COASTER_LENGTH = 2240, BACKYARD_LENGTH = 1800, RIVER_LENGTH = 2575;
-const LEVEL_VENICE=14,LEVEL_KYOTO=15,LEVEL_ANDES=16,LEVEL_HIMALAYA=17,LEVEL_EGYPT=18;
-const VENICE_LENGTH=1608,KYOTO_LENGTH=1620,ANDES_LENGTH=2428,HIMALAYA_LENGTH=3600,EGYPT_LENGTH=1600;
+const LEVEL_VENICE=14,LEVEL_KYOTO=15,LEVEL_ANDES=16,LEVEL_EGYPT=18;
+const VENICE_LENGTH=1608,KYOTO_LENGTH=1620,ANDES_LENGTH=2428,EGYPT_LENGTH=1600;
 const LEVELS = [
   { id: 1, name: 'NEON CITY', tag: 'DOWNTOWN / 1989', color: '#ffe066', segments: 1150,
     description: "The last light hangs between the towers. Electric palms flash past on the way to the river. Across the suspension bridge, the whole skyline fits between the cables." },
@@ -4772,8 +4771,6 @@ const LEVELS = [
     description:"Race past mounted samurai into the shogun’s golden hall. Follow the lanterns through the bamboo grove and a tunnel of vermilion gates to the moonlit river. Watch the skies on the final lap." },
   { id: LEVEL_ANDES, name:'ANDES', tag:'EMPIRE OF THE SUN', color:'#b6d887', segments:ANDES_LENGTH,
     description:"Race through the Inca capital and cross the gorge on a woven bridge. Dive behind the waterfall, pass under your own racing line and climb to the Temple of the Sun. Follow the condor on the final lap." },
-  { id: LEVEL_HIMALAYA, name:'HIMALAYA CROSSING', tag:'NEPAL / TIBETAN PLATEAU', color:'#88e0de', segments:HIMALAYA_LENGTH,
-    description:"Leave the brick streets and white stupas of the Kathmandu Valley. Prayer flags mark the bridges and the pass, where the view opens to a turquoise lake. Follow the lakeshore to the monastery and cross the finish beneath its gate." },
   { id: LEVEL_EGYPT, name:'EGYPT', tag:'VALLEY OF THE KINGS / NILE', color:'#ffbf65', segments:EGYPT_LENGTH,
     description:"Race through Cleopatra’s palace and sweep past the paws of the Sphinx. Climb the outer face of the Great Pyramid, dive into Tutankhamun’s chamber and chase the setting sun along the Nile." }
 ];
@@ -4784,12 +4781,12 @@ const LEVEL_WORLDS = [
   { id: 'road-trip', name: 'ROAD TRIP', color: '#ffbd85', levels: [2, LEVEL_HILLS, LEVEL_PARADISE, LEVEL_COAST] },
   { id: 'dreamland', name: 'DREAMLAND', color: '#cbb4ff', levels: [LEVEL_BACKYARD, LEVEL_COASTER, LEVEL_DREAM, LEVEL_BLACKOUT] },
   { id: 'deep-space', name: 'DEEP SPACE', color: '#8ae7fb', levels: [LEVEL_SPACE, LEVEL_ORBITAL] },
-  { id: 'world-wonders', name: 'WORLD WONDERS', color: '#ffd397', levels: [LEVEL_VENICE, LEVEL_KYOTO, LEVEL_ANDES, LEVEL_HIMALAYA, LEVEL_EGYPT] }
+  { id: 'world-wonders', name: 'WORLD WONDERS', color: '#ffd397', levels: [LEVEL_VENICE, LEVEL_KYOTO, LEVEL_ANDES, LEVEL_EGYPT] }
 ];
 function isFestivalCircuit(level){
   return level===LEVEL_VENICE||level===LEVEL_EGYPT||level===LEVEL_KYOTO;
 }
-function isPointToPoint(level=currentLevel){return level===LEVEL_DREAM||level===LEVEL_ORBITAL||level===LEVEL_COAST||level===LEVEL_RIVER||level===LEVEL_HIMALAYA;}
+function isPointToPoint(level=currentLevel){return level===LEVEL_DREAM||level===LEVEL_ORBITAL||level===LEVEL_COAST||level===LEVEL_RIVER;}
 function isWorldCourse(level=currentLevel){return level===LEVEL_COASTER||level===LEVEL_BACKYARD||level===LEVEL_RIVER||isWonderWorldCourse(level);}
 function raceLapCount(level=currentLevel){
   if(isPointToPoint(level)||level===LEVEL_PARADISE)return 1;
@@ -5195,8 +5192,6 @@ function buildSegments() {
         ];
     } else if (isWonderWorldCourse()) {
         trackDef = buildWonderWorldCourse(currentLevel).track;
-    } else if (isWonderProjectedCourse()) {
-        trackDef = buildWonderProjectedCourse(currentLevel);
     } else if (currentLevel === LEVEL_RIVER) {
         trackDef = buildRiverRoute();
     } else if (currentLevel === LEVEL_BACKYARD) {
@@ -5430,7 +5425,7 @@ function buildSegments() {
                     }
                 }
             }
-        } else if (currentLevel === LEVEL_SPACE || currentLevel===LEVEL_PARADISE || currentLevel===LEVEL_ORBITAL || currentLevel===LEVEL_COAST || currentLevel===LEVEL_BLACKOUT || isWorldCourse() || isWonderProjectedCourse()) {
+        } else if (currentLevel === LEVEL_SPACE || currentLevel===LEVEL_PARADISE || currentLevel===LEVEL_ORBITAL || currentLevel===LEVEL_COAST || currentLevel===LEVEL_BLACKOUT || isWorldCourse()) {
             // Space Wave keeps the track edges free of floating crystal spires.
         } else {
             // Level 1: Standard tree distribution
@@ -5491,7 +5486,6 @@ function buildSegments() {
     if(currentLevel===LEVEL_HILLS)siteIndices=[250,900];
     if(currentLevel===LEVEL_COAST){siteIndices=[];freeBolts=[...COAST_BOOSTS.keys()];}
     if(currentLevel===LEVEL_ORBITAL){siteIndices=[];freeBolts=[145,475,805,1135,1465,1795,2125,2455,2785];}
-    if(isWonderProjectedCourse()){siteIndices=[];freeBolts=Object.keys(wonderProjected[currentLevel].boosts).map(Number);}
     if(currentLevel===LEVEL_PARADISE){siteIndices=[];freeBolts=[150,550,950,1320,1760,2170,2550,2910,3270].map(paradiseIndex);}
     if (currentLevel === LEVEL_DREAM) {
         siteIndices = [350, 850, 1350, 1850, 2350];
@@ -5536,7 +5530,7 @@ function buildSegments() {
             if (idx >= SEGMENT_COUNT) return;
             const lane = currentLevel===LEVEL_COAST?COAST_BOOSTS.get(idx)
                 :isWorldCourse()?activeWorldCourse().boosts.get(idx)
-                :isWonderProjectedCourse()?wonderProjected[currentLevel].boosts[idx]:laneOffsets[~~(Math.random() * 2)];
+                :laneOffsets[~~(Math.random() * 2)];
             const s = segments[idx];
             if (s) s.lightning = { active: true, x: lane };
         });
@@ -13347,7 +13341,6 @@ function drawBackyardActor(actor,time){
 }
 
 function isWonderWorldCourse(level=currentLevel){return isFestivalCircuit(level)||level===LEVEL_ANDES;}
-function isWonderProjectedCourse(level=currentLevel){return level===LEVEL_HIMALAYA;}
 
 const wonderWorldCourses=new Map();
 // Plan coordinates are [east, north, deck height], in world metres.
@@ -20041,240 +20034,6 @@ function drawAndesMotion(course,painter,time,camera){
   drawAndesWater(course,painter,time);
 }
 
-const wonderProjected={
-  [LEVEL_HIMALAYA]:{
-    length:HIMALAYA_LENGTH,
-    curves:[[0,0],[88,0],[167,.54],[235,.54],[290,0],[365,-.52],[445,-.54],[525,0],[615,.37],
-      [715,.4],[760,0],[912,0],[991,-.59],[1092,-.65],[1144,0],[1211,.57],[1325,.63],[1386,0],
-      [1454,-.79],[1588,-.81],[1642,0],[1698,.80],[1826,.84],[1880,0],[1950,-.64],[2076,-.64],
-      [2160,0],[2278,0],[2382,.51],[2480,.52],[2543,0],[2606,-.49],[2692,-.52],[2770,0],
-      [2836,.42],[2930,.44],[3009,0],[3072,-.42],[3145,-.4],[3225,0],[3292,.45],[3380,.40],
-      [3455,0],[3600,0]],
-    heights:[[0,0],[160,0],[477,1720],[690,3020],[770,3080],[920,3080],[1180,4840],[1440,7510],
-      [1680,10150],[1910,13350],[2110,15340],[2174,15690],[2240,15455],[2490,13100],
-      [2760,12540],[2950,12420],[3160,13260],[3380,14470],[3600,14470]],
-    boosts:{132:.53,385:-.52,610:.52,828:0,1042:-.48,1285:.51,1517:-.52,1750:.52,1998:-.49,
-      2210:0,2440:.5,2665:-.48,2910:.52,3112:-.5,3352:.53,3520:0},
-    scenery:new Map()
-  }
-};
-
-function buildWonderProjectedCourse(level){
-  const route=wonderProjected[level];
-  if(route.track)return route.track;
-  const sample=(knots,index)=>{
-    const end=knots.findIndex(([seg])=>seg>=index);
-    if(end<=0)return knots[end===0?0:knots.length-1][1];
-    const [a,from]=knots[end-1],[b,to]=knots[end];
-    const t=(index-a)/(b-a);
-    return from+(to-from)*t*t*(3-2*t);
-  };
-  route.track=Array.from({length:route.length},(_,index)=>({
-    curve:sample(route.curves,index),hill:sample(route.heights,index+1)-sample(route.heights,index)
-  }));
-  const add=(index,type,lane=0,style=0)=>{
-    if(!route.scenery.has(index))route.scenery.set(index,[]);
-    route.scenery.get(index).push({type,lane,style});
-  };
-  for(const [i,lane,style] of [[48,-2.9,0],[72,2.5,0],[188,-2.9,0],[216,2.8,0],[340,-3.2,0],
-    [410,-2.4,1],[564,2.8,1],[664,-3.05,1],[2018,2.9,1],[2181,-2.75,1],[3160,2.65,2],
-    [3205,3.8,2],[3250,-3.4,2],[3294,3.1,2],[3355,-2.95,2],[3425,2.9,2],[3575,-3.65,2]])add(i,'temple',lane,style);
-  for(const i of [108,297,541,716,768,812,864,918,1070,1410,1607,1945,2116,2178,2240,2395,3137,3334,3462,3556])add(i,'flags',0,i%5);
-  for(const i of [124,403,684,1194,1480,1740,2100,2297,2555,2770,2960,3114,3370,3500])add(i,'cairn',i%2?1.63:-1.64);
-  for(const i of [314,702,2158,3406,HIMALAYA_LENGTH-1])add(i,'monasteryGate');
-  for(const [i,lane] of [[70,-2.05],[122,2.21],[171,-2.08],[258,2.4],[466,-2.28],[597,2.1]]){
-    add(i,'market',lane,i%4);
-  }
-  for(const [i,lane] of [[3420,-2.8],[3490,2.45],[3536,-2.6],[3555,2.6],[3582,-2.15]]){
-    add(i,'temple',lane,2);
-  }
-  for(let i=980;i<=2110;i+=17)add(i,'pine',Math.sin(i)>0?2.16:-2.3,i%9);
-  return route.track;
-}
-
-function wonderPalette(level,index){
-  if(index<720)return ['#60764e','#779054','#8a735e','#947d66','#e4c995'];
-  if(index<930)return ['#536759','#627a65','#86604b','#976d52','#d4b28b'];
-  if(index<2160)return ['#576c4c','#778657','#736b59','#7e755e','#e1ca8c'];
-  if(index<3090)return ['#68836b','#849371','#7e7b6e','#878575','#e6d3a9'];
-  return ['#9a815f','#ae9470','#8b7867','#998270','#f3d9a0'];
-}
-
-function drawWonderBackdrop(horizon,index){
-  const ascent=clamp((index-880)/1180,0,1);
-  const plateau=clamp((index-2110)/220,0,1);
-  const mix=(a,b,t)=>'rgb('+a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',')+')';
-  const base=horizon+H*(.085);
-  const sky=ctx.createLinearGradient(0,0,0,Math.max(1,base+H*.08));
-  sky.addColorStop(0,mix([66,115,128],[52,97,145],ascent));
-  sky.addColorStop(.64,mix([215,183,135],[142,180,185],plateau));
-  sky.addColorStop(1,mix([231,204,157],[185,212,191],plateau));
-  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
-  const sunX=W*(.24),sunY=clamp(horizon-H*.20,H*.11,H*.68);
-  ctx.fillStyle='#f0dfab';ctx.beginPath();ctx.arc(sunX,sunY,H*(.057),0,Math.PI*2);ctx.fill();
-  const shift=Math.round(curveCamera.look*W*.55);
-  const peakScale=.22+ascent*.18;
-  for(let layer=0;layer<3;layer++){
-    const points=[[0,H]],ridgeY=base+layer*H*.035;
-    for(let i=0;i<=70;i++){
-      const u=i/70,t=u+shift/W*(.44+layer*.13);
-      let ridge=.48*Math.abs(Math.sin((t+layer*.085)*Math.PI*3))+.29*Math.sin((t-layer*.075)*Math.PI*4.5)**2;
-      ridge+=.27*Math.abs(Math.sin((t+.07+layer*.13)*Math.PI*7))+.13*Math.abs(Math.sin(t*Math.PI*17));
-      points.push([u*W,ridgeY-H*peakScale*(1-layer*.22)*ridge]);
-    }
-    points.push([W,H]);
-    scenePoly(points,(['#afbdbe','#879f9d','#6d8b8b'])[layer]);
-    if(layer===0&&ascent>.05){
-      const snow=points.slice(1,-1),limit=ridgeY-H*peakScale*.48;
-      ctx.save();ctx.globalAlpha=ascent*.88;
-      for(let i=0;i<snow.length-1;i++){
-        const a=snow[i],b=snow[i+1];
-        if(Math.max(a[1],b[1])>limit)continue;
-        scenePoly([a,b,[b[0],Math.min(limit,b[1]+H*.029)],[a[0],Math.min(limit,a[1]+H*.029)]],i%4?'#dce4e0':'#eef0e1');
-      }
-      ctx.restore();
-    }
-  }
-}
-
-function drawWonderRoad(road){
-  if(!road.isVisible)return;
-  const {rx1:x1,rx2:x2,w1,w2,y1,y2,segIdx:i}=road;
-  const bridge=i>=748&&i<939,lake=i>=2230&&i<3090;
-  const palette=wonderPalette(currentLevel,i),alt=Math.floor(i/5)%2,surface=alt?palette[3]:palette[2];
-  const strip=(left,right,ink)=>{
-    ctx.fillStyle=ink;
-    trapezoid(x1+w1*left,y1,x1+w1*right,x2+w2*left,y2,x2+w2*right);
-  };
-  ctx.fillStyle=alt?palette[1]:palette[0];
-  ctx.fillRect(0,y2,W,y1-y2+.6);
-  if(lake){
-    const bank=-1.24-.24*Math.sin(i*.027)-.22*Math.sin(i*.012);
-    strip(-22,bank,alt?'#4298a2':'#479ea7');
-    strip(bank-1.04,bank-.13,alt?'#61b0ad':'#64b4ae');
-    strip(bank-.18,bank+.07,'#b8ba98');
-    if(i%27===0)strip(-8.2+i%5,bank-1.32,'#73bbb7');
-  }else if(bridge){
-    ctx.fillStyle=alt?'#647a69':'#5f7568';ctx.fillRect(0,y2,W,y1-y2+.6);
-    strip(-4.2,-2.35,alt?'#528f91':'#4c898b');
-  }else if(i>=950&&i<2100){
-    for(const side of [-1,1]){
-      const far=1.46+(Math.floor(i/78)%4)*.26;
-      strip(Math.min(side*far,side*(far+.48)),Math.max(side*far,side*(far+.48)),alt?'#988661':'#aa9671');
-      strip(Math.min(side*(far+.72),side*(far+1.01)),Math.max(side*(far+.72),side*(far+1.01)),alt?'#64754c':'#586d49');
-    }
-  }
-  strip(-1.13,1.13,bridge?'#765746':'#a48f72');
-  strip(-1,1,bridge?(alt?'#956d50':'#a37b58'):surface);
-  strip(-1,-.971,palette[4]);strip(.971,1,palette[4]);
-  if(bridge&&i%3===0)strip(-.96,.96,'#775242');
-  if(i%13<5&&!bridge)for(const lane of [-1/3,1/3])strip(lane-.012,lane+.012,palette[4]);
-  if(bridge||i>3100){
-    const lift=bridge?.112:.066,ink=bridge?'#cead87':'#caa57e';
-    for(const side of [-1,1]){
-      const a=x1+w1*side*1.065,b=x2+w2*side*1.065;
-      scenePoly([[a,y1],[a,y1-w1*lift],[b,y2-w2*lift],[b,y2]],ink);
-      if(i%9===0)strip(Math.min(side*1.024,side*1.13),Math.max(side*1.024,side*1.13),'#63564b');
-    }
-  }
-}
-
-function drawWonderScenery(road,time){
-  const items=wonderProjected[currentLevel].scenery.get(road.segIdx);
-  if(!items||road.w2<2.1)return;
-  for(const item of items){
-    const width=road.w2,x=road.rx2+item.lane*width,y=road.y2;
-    const reach=width*(item.lane===0?1.85:2.17);
-    if(x+reach<0||x-reach>W||y-width*2.35>H)continue;
-    ctx.save();
-    if(road.clipY<y){ctx.beginPath();ctx.rect(0,0,W,road.clipY);ctx.clip();}
-    ctx.translate(x,y);ctx.scale(width/120,width/120);
-    const rect=(x,y,w,h,ink)=>{ctx.fillStyle=ink;ctx.fillRect(x,y,w,h);};
-    if(item.type==='pine'){
-      drawWonderTree(rect,item);
-    }else if(item.type==='monasteryGate'){
-      drawWonderGate(rect);
-    }else if(item.type==='flags'){
-      drawWonderFlags(rect,item.style,time);
-    }else if(item.type==='temple'){
-      drawWonderTemple(rect,item.style);
-    }else if(item.type==='market'){
-      const ink=['#b25549','#ca8550','#7e8d76','#a07565'][item.style];
-      rect(-48,-34,96,34,'#a88060');
-      for(const p of [-45,40])rect(p,-69,5,60,'#6b5546');
-      scenePoly([[-53,-65],[-29,-80],[31,-80],[53,-65]],ink);
-      rect(-53,-65,106,5,'#c7a375');
-      for(let j=-38;j<40;j+=18)rect(j,-40,12,7,'#e3ba80');
-    }else if(item.type==='cairn'){
-      rect(-29,-8,58,8,'#8e846d');rect(-23,-19,46,11,'#aa9b79');
-      rect(-17,-31,34,11,'#a69b84');rect(-9,-42,18,11,'#bdb090');
-    }
-    ctx.restore();
-  }
-}
-
-function drawWonderTree(rect,item){
-  const tone=item.style;
-  rect(-4,-75,8,75,'#645340');
-  for(let i=0;i<4;i++){
-    const w=33-i*5,y=-38-i*21;
-    scenePoly([[-w+tone,y],[0,y-48],[w+tone,y-3],[15,y+9],[-15,y+6]],i%2?'#435943':'#4a6149');
-  }
-}
-
-function drawWonderGate(rect){
-  for(const x of [-156,124]){
-    rect(x,-132,33,132,'#d7c6a9');rect(x,-137,33,34,'#9b5549');rect(x-4,-13,41,13,'#9e7d61');
-  }
-  rect(-161,-138,324,37,'#a3594a');rect(-165,-143,331,8,'#d4ab72');
-  rect(-155,-106,310,8,'#6d403c');rect(-34,-131,68,17,'#e1bd83');
-  for(let i=-135;i<=135;i+=27)rect(i,-126,8,15,'#643c3e');
-  scenePoly([[-174,-144],[-164,-157],[-117,-157],[-102,-172],[102,-172],[117,-157],[164,-157],[174,-144]],'#9f584c');
-  rect(-169,-146,338,4,'#e0b778');
-  rect(-101,-173,202,4,'#d7ad71');
-  const crest=[[-13,-172],[-6,-181],[0,-190],[6,-181],[13,-172]];
-  scenePoly(crest,'#e4b75e');
-}
-
-function drawWonderFlags(rect,phase,time){
-  for(const x of [-146,140]){rect(x,-139,5,139,'#7f6148');rect(x-1,-143,7,5,'#d2aa70');}
-  const colors=['#4f81a8','#ece0be','#b94d48','#6f9257','#d9a759'];
-  const line=x=>-137+20*(1-(x/143)**2);
-  for(let i=0;i<20;i++){
-    const x=-143+i*14.3,next=x+14.3,y=line(x);
-    scenePoly([[x,y],[next,line(next)],[next,line(next)+1.4],[x,y+1.4]],'#d6c6ab');
-    const flick=Math.sin(time*3+i*.83+phase)*1.8;
-    scenePoly([[x+2,y+2],[next-1,line(next)+2],[next-3+flick,line(next)+14],[x+4+flick,y+13]],colors[(i+phase)%5]);
-  }
-}
-
-function drawWonderTemple(rect,style){
-  if(style===1){
-    rect(-64,-14,128,14,'#b3a78a');rect(-54,-30,108,16,'#d3c7b0');rect(-43,-46,86,16,'#e2d4b7');
-    ctx.fillStyle='#eee1c5';ctx.beginPath();ctx.ellipse(0,-47,43,41,0,Math.PI,0);ctx.fill();
-    rect(-16,-96,32,14,'#c99455');rect(-3,-119,6,25,'#d8ae5b');
-    for(let i=0;i<5;i++)rect(-13+i*2,-95-i*4,26-i*4,3,'#e0b56d');
-    rect(-13,-90,26,6,'#fbedd3');rect(-10,-88,5,2,'#2c5359');rect(5,-88,5,2,'#2c5359');
-    return;
-  }
-  const cream=style===2,wall=cream?'#e3cfaf':'#b47457',dark=cream?'#aa574c':'#885048';
-  rect(-98,-19,196,19,'#aa9276');
-  for(let floor=0;floor<3;floor++){
-    const half=88-21*floor,y=-19-39*floor;
-    rect(-half,y-39,half*2,39,wall);
-    for(let x=-half+10;x<half-9;x+=21){rect(x,y-27,10,18,'#463c40');rect(x-2,y-30,14,3,'#d6b283');}
-    rect(-half-3,y-38,(half+3)*2,9,dark);
-    if(cream){
-      rect(-half-5,y-42,(half+5)*2,4,'#e4bb82');
-      rect(-half-7,y-44,(half+7)*2,2,'#5e4442');
-    }else{
-      scenePoly([[-half-17,y-34],[-half-10,y-38],[-half*.51,y-52],[half*.51,y-52],[half+10,y-38],[half+17,y-34]],'#665246');
-      rect(-half-16,y-34,(half+16)*2,3,'#d1a26d');
-    }
-  }
-  rect(-13,-68,26,49,dark);rect(-9,-65,18,46,'#52423d');
-}
-
 function drawRoadSegment(x1, y1, w1, x2, y2, w2, isAlt, isStart, isBridge, p1Scale, p2Scale, isPillar, segIdx, isVisible = true) {
     if(currentLevel===LEVEL_ORBITAL){drawOrbitalRoad(x1,y1,w1,x2,y2,w2,p1Scale,p2Scale,segIdx,isVisible);return;}
     if(currentLevel===LEVEL_PARADISE){if(isVisible)drawParadiseRoad(x1,y1,w1,x2,y2,w2,p1Scale,p2Scale,segIdx);return;}
@@ -25411,7 +25170,6 @@ function render(ts) {
   if(currentLevel===LEVEL_BLACKOUT){ctx.fillStyle=blackoutBackground;ctx.fillRect(0,0,W,H);}
   else if(currentLevel===LEVEL_COAST){drawCoastBackdrop(horizonY,startSegIdx);}
   else if(currentLevel===LEVEL_ORBITAL){drawOrbitalBackdrop(horizonY);}
-  else if(isWonderProjectedCourse()){drawWonderBackdrop(horizonY,startSegIdx);}
   else {
   const sunBuffer = sunR * 2, sunLoopW = W + sunBuffer * 2;
   let sunX = (W / 2) - (bgOffset * 0.15);
@@ -26137,7 +25895,7 @@ function render(ts) {
     const lapOffset = (!isPointToPoint() && segIdx < startSegIdx) ? TRACK_LENGTH : 0; const segWorldZ = seg.worldZ + lapOffset;
     
     // Die Projektion muss gemacht werden
-    const coastal=currentLevel===2, clippedRoad=coastal||currentLevel===LEVEL_HILLS||currentLevel===LEVEL_PARADISE||currentLevel===LEVEL_ORBITAL||currentLevel===LEVEL_COAST||currentLevel===LEVEL_BLACKOUT||isWonderProjectedCourse(), nearZ=camZ+64;
+    const coastal=currentLevel===2, clippedRoad=coastal||currentLevel===LEVEL_HILLS||currentLevel===LEVEL_PARADISE||currentLevel===LEVEL_ORBITAL||currentLevel===LEVEL_COAST||currentLevel===LEVEL_BLACKOUT, nearZ=camZ+64;
     if(clippedRoad && segWorldZ+SEGMENT_LENGTH<=nearZ){
       const step=(currentLevel===LEVEL_HILLS||currentLevel===LEVEL_PARADISE||currentLevel===LEVEL_ORBITAL||currentLevel===LEVEL_COAST||currentLevel===LEVEL_BLACKOUT)&&n===0?1-percent:1;
       curveDX+=seg.curve*5*step;curveOffset+=curveDX*step;curveDX*=Math.pow(.85,step);
@@ -26803,11 +26561,9 @@ function render(ts) {
     }else if(currentLevel===LEVEL_ORBITAL){
       const end=roadSeg.orbitalEnd;
       if(end)drawOrbitalRoad(roadSeg.rx1,roadSeg.y1,roadSeg.w1,end.rx2,end.y2,end.w2,roadSeg.p1Scale,end.p2Scale,roadSeg.segIdx,roadSeg.isVisible||end.isVisible,end.segIdx+1);
-    }else if(isWonderProjectedCourse())drawWonderRoad(roadSeg);
-    else if(currentLevel!==LEVEL_BLACKOUT)drawRoadSegment(roadSeg.rx1, roadSeg.y1, roadSeg.w1, roadSeg.rx2, roadSeg.y2, roadSeg.w2, roadSeg.color, roadSeg.isStart, roadSeg.isBridge, roadSeg.p1Scale, roadSeg.p2Scale, roadSeg.isPillar, roadSeg.segIdx, roadSeg.isVisible);
+    }else if(currentLevel!==LEVEL_BLACKOUT)drawRoadSegment(roadSeg.rx1, roadSeg.y1, roadSeg.w1, roadSeg.rx2, roadSeg.y2, roadSeg.w2, roadSeg.color, roadSeg.isStart, roadSeg.isBridge, roadSeg.p1Scale, roadSeg.p2Scale, roadSeg.isPillar, roadSeg.segIdx, roadSeg.isVisible);
     
     drawProjectedFinishRow(roadSeg);
-    if(isWonderProjectedCourse())drawWonderScenery(roadSeg,ts*.001);
     if(roadSeg.isVisible)drawDreamSurfaces(roadSeg.rx1,roadSeg.y1,roadSeg.w1,roadSeg.rx2,roadSeg.y2,roadSeg.w2,roadSeg.segIdx);
     if(pierAnchor && roadSeg.segIdx>=OCEAN_PIER_INDEX && roadSeg.segIdx<OCEAN_PIER_INDEX+OCEAN_PIER_LENGTH){
       ctx.save();ctx.beginPath();ctx.rect(0,0,W,segments[roadSeg.segIdx].clipY);ctx.clip();

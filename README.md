@@ -1,6 +1,6 @@
 # Dash Racer
 
-Ein Arcade-Rennspiel im Retro-Neonstil mit 18 Strecken, fünf Gegnern und
+Ein Arcade-Rennspiel im Retro-Neonstil mit 17 Strecken, fünf Gegnern und
 Boosts. Es läuft im Browser mit WebGL und Canvas 2D. Vite dient zum
 Entwickeln und Erstellen der statischen Ausgabe. Es gibt aktuell keinen
 Anwendungsserver und keine Gemini-Integration.
@@ -49,12 +49,12 @@ die Rockies, den Grand Canyon und Las Vegas bis zum Pazifik. Die Fahrt dauert
 mit Turbo etwa 2:10 Minuten. [Strecke](docs/level-concepts/coast-to-coast.md).
 
 Auf **Blackout**, **Redline Rush**, **Backyard Blast** und **Concrete River**
-folgen die fünf Strecken von **World Wonders** (Level 14 bis 18).
-Die Auswahl umfasst Venice Carnival, Kyoto, Andes, Himalaya Crossing und
+folgen die vier Strecken von **World Wonders**.
+Die Auswahl umfasst Venice Carnival, Kyoto, Andes und
 [Egypt](docs/level-concepts/egypt.md). In Egypt führen drei Runden vom Tal
 der Könige durch die Pyramide bis ans Nilufer. Die Fahrt dauert rund 2:10 Minuten.
 
-Alle 18 Strecken sind frei auswählbar. Medaillen, gespeicherter Fortschritt
+Alle 17 Strecken sind frei auswählbar. Medaillen, gespeicherter Fortschritt
 und Freischaltschwellen sind noch nicht implementiert. Der Entwurf für
 **Macondo / Hundert Jahre Einsamkeit** steht in den
 [Levelkonzepten](docs/level-concepts/README.md).
