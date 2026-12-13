@@ -48,7 +48,13 @@ Level 9 **Coast to Coast** führt von New York über den Mississippi, Cedar Fall
 die Rockies, den Grand Canyon und Las Vegas bis zum Pazifik. Die Fahrt dauert
 mit Turbo etwa 2:10 Minuten. [Strecke](docs/level-concepts/coast-to-coast.md).
 
-Auf **Blackout**, **Redline Rush**, **Backyard Blast** und **Concrete River**
+**Drive-In Dreams** schließt Dreamland mit einer rund 2:10 Minuten langen
+Fahrt ab. Im Autokino von 1987 führen zwei Leinwanddurchfahrten in ein
+Filmprogramm mit Dampflok, Schwarz-Weiß-Monster und fliegenden Untertassen
+und wieder zurück. Die Rekorde für die frühere Strecke Blackout bleiben
+getrennt im Browser gespeichert.
+
+Auf **Redline Rush**, **Backyard Blast** und **Concrete River**
 folgen die vier Strecken von **World Wonders**.
 Die Auswahl umfasst Venice Carnival, Kyoto, Andes und
 [Egypt](docs/level-concepts/egypt.md). In Egypt führen drei Runden vom Tal
