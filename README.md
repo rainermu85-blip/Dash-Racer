@@ -56,7 +56,7 @@ getrennt im Browser gespeichert.
 
 Auf **Redline Rush**, **Backyard Blast** und **Concrete River**
 folgen die vier Strecken von **World Wonders**.
-Die Auswahl umfasst Venice Carnival, Kyoto, Andes und
+Die Auswahl umfasst Venice, Kyoto, Andes und
 [Egypt](docs/level-concepts/egypt.md). In Egypt führen drei Runden vom Tal
 der Könige durch die Pyramide bis ans Nilufer. Die Fahrt dauert rund 2:10 Minuten.
 

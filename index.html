@@ -74,7 +74,7 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
 #overlay{overflow-y:auto;touch-action:pan-y;justify-content:flex-start;padding:0 8px;background:radial-gradient(ellipse at 50% 35%,rgba(59,15,89,.97),rgba(5,2,13,.98));}
 .menu-panel .otitle,#pauseOverlay .otitle{font-size:clamp(19px,5vw,25px);color:#f8e7ff;text-shadow:3px 3px 0 #7c2db2,0 0 20px #ff4fd8;letter-spacing:2px}
 #overlay:has(>.menu-panel,>.course-menu){background:radial-gradient(ellipse at 50% 40%,#341449,#0a0614)}
-.campaign-select{display:grid;gap:14px;width:100%}
+.campaign-select{display:grid;gap:22px;width:100%}
 .world-heading{
   display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 10px;
   padding:8px 10px;margin-bottom:6px;border-left:3px solid var(--world-accent);border-radius:3px;
@@ -84,7 +84,7 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
 .world-track-count{font:600 11px/1.25 system-ui,sans-serif;letter-spacing:.6px;color:#ded0ec;white-space:nowrap}
 .level-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .level-card{
-  min-height:51px;padding:8px 10px;background:#130c21;border:1px solid #574067;border-radius:4px;
+  min-height:48px;padding:6px 10px;background:#130c21;border:1px solid #574067;border-radius:4px;
   text-align:left;color:#f5eafa;font-family:inherit;cursor:pointer;
 }
 .level-card.selected{
@@ -269,23 +269,23 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
 <audio id="menuMusic" src="./assets/audio/menu-theme.mp3" preload="none"></audio>
 <template id="resultsMusic"><audio src="./assets/audio/results-theme.mp3"></audio></template>
 <template id="coursePictures">
-  <img data-course="1" src="./assets/courses/neon-city.webp" alt="Blue suspension cables frame the night skyline." width="760" height="430">
-  <img data-course="2" src="./assets/courses/ocean-drive.webp" alt="Sailboats and a beach hut beside the coastal road." width="760" height="430">
-  <img data-course="3" src="./assets/courses/sunset-hills.webp" alt="A palm-lined boulevard beneath the Sunset Hills sign." width="760" height="430">
-  <img data-course="4" src="./assets/courses/midnight-highway.webp" alt="Illuminated signs line the violet city expressway." width="760" height="430">
-  <img data-course="5" src="./assets/courses/dream-odyssey.webp" alt="A low red sun lights a road between surreal stone arches." width="760" height="430">
-  <img data-course="6" src="./assets/courses/space-wave.webp" alt="The road curves through space beneath Saturn-like rings and a distant Earth." width="760" height="430">
-  <img data-course="7" src="./assets/courses/paradise-circuit.webp" alt="A palm leans over the beach road near the island harbor." width="760" height="430">
-  <img data-course="8" src="./assets/courses/orbital-passage.webp" alt="Earth appears beyond the glass of the station observation deck." width="760" height="430">
-  <img data-course="9" src="./assets/courses/coast-to-coast.webp" alt="The highway passes desert rock formations on the way west." width="760" height="430">
-  <img data-course="10" src="./assets/courses/drive-in-dreams.webp" alt="The illuminated Starlight marquee at the entrance to a drive-in cinema." width="768" height="576">
-  <img data-course="11" src="./assets/courses/redline-rush.webp" alt="Red steel track drops toward a fairground and its Ferris wheel." width="768" height="576">
-  <img data-course="12" src="./assets/courses/backyard-blast.webp" alt="Orange toy track curves past a boost pad in a suburban backyard." width="768" height="576">
-  <img data-course="14" src="./assets/courses/venice.webp" alt="A gondolier rows past the illuminated palazzi of Venice Carnival." width="768" height="576">
-  <img data-course="15" src="./assets/courses/kyoto.webp" alt="A five-storey pagoda against the moon at the end of the torii tunnel." width="768" height="576">
+  <img data-course="1" src="./assets/courses/neon-city.webp" alt="Blue suspension cables frame the sunset and city skyline." width="768" height="576">
+  <img data-course="2" src="./assets/courses/ocean-drive.webp" alt="The coastal road passes a beach at sunset." width="768" height="576">
+  <img data-course="3" src="./assets/courses/sunset-hills.webp" alt="A pink hotel overlooks the boulevard beneath the Sunset Hills sign." width="768" height="576">
+  <img data-course="4" src="./assets/courses/midnight-highway.webp" alt="Illuminated signs line the violet city expressway." width="768" height="576">
+  <img data-course="5" src="./assets/courses/dream-odyssey.webp" alt="A red sun lights a road between surreal stone arches." width="768" height="576">
+  <img data-course="6" src="./assets/courses/space-wave.webp" alt="The road curves through space beneath a ringed planet and a distant Earth." width="768" height="576">
+  <img data-course="7" src="./assets/courses/paradise-circuit.webp" alt="Palms and beach houses line the island road at sunset." width="768" height="576">
+  <img data-course="8" src="./assets/courses/orbital-passage.webp" alt="Earth appears beyond a satellite dish on the station observation deck." width="768" height="576">
+  <img data-course="9" src="./assets/courses/coast-to-coast.webp" alt="The highway passes desert rock formations on the way west." width="768" height="576">
+  <img data-course="10" src="./assets/courses/drive-in-dreams.webp" alt="The illuminated Starlight marquee marks the entrance to a drive-in cinema." width="768" height="576">
+  <img data-course="11" src="./assets/courses/redline-rush.webp" alt="The red track drops toward a fairground and its Ferris wheel." width="768" height="576">
+  <img data-course="12" src="./assets/courses/backyard-blast.webp" alt="An orange toy track curves around a suburban backyard." width="768" height="576">
+  <img data-course="14" src="./assets/courses/venice.webp" alt="Palazzi and carnival lights frame the moonlit canal and an arched bridge." width="768" height="576">
+  <img data-course="15" src="./assets/courses/kyoto.webp" alt="Lanterns frame a five-storey pagoda against the moon at the end of the torii tunnel." width="768" height="576">
   <img data-course="16" src="./assets/courses/andes.webp" alt="A condor glides over a suspension bridge beside a waterfall in the Andes." width="768" height="576">
   <img data-course="18" src="./assets/courses/egypt.webp" alt="The Sphinx watches over the sandstone raceway at sunset." width="768" height="576">
-  <img data-course="13" src="./assets/courses/concrete-river.webp" alt="Neon-lit concrete banks climb on both sides of the flood channel toward a bridge with three passages." width="768" height="576">
+  <img data-course="13" src="./assets/courses/concrete-river.webp" alt="Sloping concrete banks lead toward a flood channel bridge with three passages." width="768" height="576">
 </template>
 <template id="veniceGalleryArt"><img src="./assets/art/venice-gallery.webp" alt=""></template>
 <script>
@@ -4759,7 +4759,7 @@ const LEVELS = [
     description: "Someone snapped an orange track together across the lawn. Duck under the laundry and climb to the treehouse porch. Hit the last set of arrows and blast under the picnic table." },
   { id: LEVEL_RIVER, name: 'CONCRETE RIVER', tag: 'L.A. FLOOD CHANNEL', color: '#65f3e1', segments: RIVER_LENGTH,
     description: "Cross the industrial junction and break through the flood district gate. Ride the painted banks beneath the viaducts, then take the ramp out on the right. The feeder leads straight toward the Los Angeles skyline." },
-  { id: LEVEL_VENICE, name:'VENICE CARNIVAL', tag:'MASQUERADE / GRAND CANAL', color:'#ffc681', segments:VENICE_LENGTH,
+  { id: LEVEL_VENICE, name:'VENICE', tag:'MASQUERADE / GRAND CANAL', color:'#ffc681', segments:VENICE_LENGTH,
     description:"Burst through the palace gates beyond the Rialto. Line up for the narrow planks and race through the gallery, or take the wide path through the roses on the right. Cross the floating masked ball, then race through the arcades and send water flying across Piazza San Marco under the final-lap fireworks." },
   { id: LEVEL_KYOTO, name:'KYOTO', tag:'SAMURAI ERA / LANTERN FESTIVAL', color:'#ff9d9a', segments:KYOTO_LENGTH,
     description:"Race past mounted samurai into the shogun’s golden hall. Follow the lanterns through the bamboo grove and a tunnel of vermilion gates to the moonlit river. Watch the skies on the final lap." },
@@ -13303,7 +13303,7 @@ function wonderGround(course,x0,z0,x1,z1,y,color){
   mesh.faces.push([[[x0,y,z0],[x1,y,z0],[x1,y,z1],[x0,y,z1]],color]);
 }
 
-// Venice Carnival. The road follows the edge of two islands before crossing
+// Venice. The road follows the edge of two islands before crossing
 // the Grand Canal twice. Buildings, steps and boats share these shorelines.
 const VENICE_SHORE=[
   [-239,-10,43,-68],[-189,-12,43,-65],[-165,-12,43,-63],[-128,-6,39,-60],[-98,-12.1,43,-60],[-70,-7,38,-58],

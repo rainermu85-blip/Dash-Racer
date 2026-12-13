@@ -3,7 +3,7 @@
 Level 18 ist der fünfte Kurs in **World Wonders**. Das Rennen geht über drei
 Runden und dauert ohne Turbo bei freier Fahrt rund 2 Minuten und 10 Sekunden.
 Eine Runde hat 1.600 Segmente. Kamera, Lenkung und Grundtempo entsprechen
-Venice Carnival.
+Venice.
 
 ## Eine Runde
 
