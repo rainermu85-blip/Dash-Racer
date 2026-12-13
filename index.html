@@ -76,12 +76,10 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
 #overlay:has(>.menu-panel,>.course-menu){background:radial-gradient(ellipse at 50% 40%,#341449,#0a0614)}
 .campaign-select{display:grid;gap:22px;width:100%}
 .world-heading{
-  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 10px;
   padding:8px 10px;margin-bottom:6px;border-left:3px solid var(--world-accent);border-radius:3px;
   background:linear-gradient(95deg,color-mix(in srgb,var(--world-accent) 17%,#1e102d),#1a1029);
 }
 .world-heading h2{font-size:clamp(13px,3.65vw,16px);line-height:1.25;color:var(--world-accent)}
-.world-track-count{font:600 11px/1.25 system-ui,sans-serif;letter-spacing:.6px;color:#ded0ec;white-space:nowrap}
 .level-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 .level-card{
   min-height:48px;padding:6px 10px;background:#130c21;border:1px solid #574067;border-radius:4px;
@@ -4769,7 +4767,6 @@ const LEVELS = [
     description:"Race through Cleopatra’s palace and sweep past the paws of the Sphinx. Climb the outer face of the Great Pyramid, dive into Tutankhamun’s chamber and chase the setting sun along the Nile." }
 ];
 
-const TRACKS_PER_WORLD = 4;
 const LEVEL_WORLDS = [
   { id: 'night-run', name: 'NIGHT RUN', color: '#ff9dde', levels: [1, LEVEL_RIVER, LEVEL_HIGHWAY] },
   { id: 'road-trip', name: 'ROAD TRIP', color: '#ffbd85', levels: [2, LEVEL_HILLS, LEVEL_PARADISE, LEVEL_COAST] },
@@ -28080,7 +28077,6 @@ function renderLevelSelection() {
     return `<section class="track-world" aria-labelledby="${world.id}-heading" style="--world-accent:${world.color}">
       <header class="world-heading">
         <h2 id="${world.id}-heading">${world.name}</h2>
-        <span class="world-track-count">${world.levels.length} / ${Math.max(TRACKS_PER_WORLD, world.levels.length)} TRACKS</span>
       </header>
       <div class="level-grid">${cards}</div>
     </section>`;
