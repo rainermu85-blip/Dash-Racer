@@ -161,30 +161,40 @@ module.exports = async function runCollisions(browser, baseUrl) {
         player.z += 30 - getPlayerContactDistance(); tick(4);
         record('near-miss-leaves-pickup', player.boosts === 0 && segments[300].lightning.active, { x: player.x, charges: player.boosts });
 
+        // Only the trailing car absorbs the closing speed. The lead car
+        // keeps its own velocity and must not receive an impact cooldown.
         const rears = [];
         for (const frameRate of [30, 60, 120]) {
           setup(1, frameRate); const opponent = addOpponent();
           tick(frameRate / 30);
           rears.push({ fps: frameRate, playerSpeed: player.speed, opponentSpeed: opponent.speed,
-            gap: getRaceDistance(opponent) - getRaceDistance(player) - getPlayerContactDistance(), cooldown: player.collisionCooldown });
+            gap: getRaceDistance(opponent) - getRaceDistance(player) - getPlayerContactDistance(),
+            cooldown: player.collisionCooldown, frontCooldown: opponent.collisionCooldown });
         }
-        record('rear-end-transfers-speed-without-overlap', rears.every(sample => sample.playerSpeed > 1600 && sample.playerSpeed < 1900 && sample.opponentSpeed > 1600 && sample.gap >= 90 - 1e-6 && sample.cooldown > 0), rears);
+        record('rear-end-stops-at-stationary-car-without-overlap', rears.every(sample =>
+          sample.playerSpeed === 0 && sample.opponentSpeed === 0 && Math.abs(sample.gap - COLLISION_Z_RANGE) < 1e-6 &&
+          sample.cooldown > 0 && sample.frontCooldown === 0), rears);
         record('rear-end-similar-at-all-frame-rates', ['playerSpeed', 'opponentSpeed', 'gap'].every(field => Math.max(...rears.map(sample => sample[field])) - Math.min(...rears.map(sample => sample[field])) < 1), rears);
 
-        setup(); const slowingFront = addOpponent(); tick();
+        setup(); const slowingFront = addOpponent({ speed: 1800 }); tick();
         const impactCooldown = player.collisionCooldown;
         tick(6);
-        record('protected-rear-contact-keeps-speeds-consistent', Math.abs(player.speed - slowingFront.speed) < 1 && player.speed > 0 && player.collisionCooldown < impactCooldown && player.collisionCooldown > 0, { speed: player.speed, opponentSpeed: slowingFront.speed, cooldown: player.collisionCooldown, impactCooldown });
+        record('protected-rear-contact-keeps-speeds-consistent', player.speed === 1800 && slowingFront.speed === 1800 &&
+          player.collisionCooldown < impactCooldown && player.collisionCooldown > 0 && slowingFront.collisionCooldown === 0,
+          { speed: player.speed, opponentSpeed: slowingFront.speed, cooldown: player.collisionCooldown, impactCooldown });
 
         setup(); const gentle = addOpponent({ relZ: 91, speed: 3480 }); tick();
         const gentleLoss = player.maxSpeed - player.speed;
-        record('gentle-rear-end-is-mild', gentleLoss > 0 && gentleLoss < 100 && gentle.speed > 3480, { loss: gentleLoss, opponentSpeed: gentle.speed });
+        record('gentle-rear-end-only-removes-closing-speed', gentleLoss === player.maxSpeed - 3480 && gentle.speed === 3480 &&
+          player.collisionCooldown > 0 && gentle.collisionCooldown === 0, { loss: gentleLoss, opponentSpeed: gentle.speed });
 
         setup(); const side = addOpponent({ x: 0, relZ: 0, speed: player.speed });
         side.x=side.baseX=side.targetX=getCarCollisionRange(player,side)+.01;
         keys.right = true; tick();
         const sideLoss = player.maxSpeed - player.speed;
-        record('sideswipe-is-milder-than-hard-rear-end', sideLoss > 0 && sideLoss < player.maxSpeed * 0.15 && side.x - player.x >= getCarCollisionRange(player,side) - 1e-6 && side.contactAxis === 'x', { loss: sideLoss, gap: side.x - player.x, axis: side.contactAxis });
+        const sideGap = side.x - getPlayerCollisionX();
+        record('sideswipe-is-milder-than-hard-rear-end', sideLoss > 0 && sideLoss < player.maxSpeed * 0.15 &&
+          sideGap >= getCarCollisionRange(player,side) - 1e-6 && side.contactAxis === 'x', { loss: sideLoss, gap: sideGap, axis: side.contactAxis });
         const firstImpactSpeed = player.speed; tick(4);
         record('sustained-contact-does-not-repeat-impact', player.speed === firstImpactSpeed && player.collisionCooldown > 0, { firstImpactSpeed, speed: player.speed, cooldown: player.collisionCooldown });
         keys.right = false; keys.left = true; tick(24);
@@ -206,7 +216,9 @@ module.exports = async function runCollisions(browser, baseUrl) {
 
         setup(); player.speed = 1800;
         const fasterBehind = addOpponent({ relZ: -100, speed: 3600 }); tick(2);
-        record('opponent-rear-end-pushes-player', player.speed > 2500 && fasterBehind.speed < 3000 && player.collisionCooldown > 0, { speed: player.speed, opponentSpeed: fasterBehind.speed });
+        record('opponent-rear-end-leaves-player-unpenalized', player.speed === 1800 && fasterBehind.speed === 1800 &&
+          player.collisionCooldown === 0 && player.hitFlash === 0 && fasterBehind.collisionCooldown > 0,
+          { speed: player.speed, opponentSpeed: fasterBehind.speed, cooldown: player.collisionCooldown, hitFlash: player.hitFlash });
 
         const pinned = [];
         for (const direction of [-1, 1]) {
