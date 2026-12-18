@@ -44,3 +44,29 @@ Die Filmkulissen überzeugen. Die sanften Links-rechts-Bögen fahren sich
 über weite Strecken fast wie eine Gerade. Prüfe zuerst, an welchen Stellen
 eine Kurvenfolge die Wahl der Einfahrt, den Spurwechsel oder ein Überholen
 am Ausgang interessant machen kann.
+
+### Bei der nächsten Überarbeitung von Neon City
+
+**Optischer Feinschliff am Straßenrand.** Die Spielhalle und das Motel
+geben den Stil vor. Bewahre die niedrigen Silhouetten, klaren Pixelkonturen
+und leuchtenden Farbakzente der Synthwave-Stadt von 1989. Sonne, Skyline
+und Brücke behalten ihren Platz im Bild.
+
+Die drei Pyramiden (Segmente 140, 365 und 820) und die beiden Ringplaneten
+(565 und 1090) wirken blass und austauschbar. Nimm sie zunächst aus der
+Szene. Verwende ein Motiv nur wieder, wenn es als Teil der Stadt funktioniert.
+Die Pyramiden bei 365 und 820 liegen nahe an Spielhalle und Motel. Prüfe
+dort zuerst, wie die Anfahrt mit freiem Blick wirkt.
+
+Erprobe wenige neue Motive mit Abstand zueinander. Zwei Ideen dafür sind
+ein Plattenladen namens **Orbit Records** mit einer Schallplatte im Neonring
+und ein **Prism Club** mit einem niedrigen, dreieckigen Glasdach über dem
+Eingang. Falls der Bezug zu den alten Formen erzwungen wirkt, darf er
+entfallen. Auch eine kleine UKW-Station mit einer leuchtenden Senderskala
+passt als eigenständiges Motiv.
+
+**Schwierigkeit beibehalten.** Neon City hält das Rennen bis ins Ziel spannend
+und liegt bereits an der oberen Grenze für einen Einstieg. Lass Streckenverlauf,
+Kamera, Steuerung, Tempo, Gegner, Hindernisse und Turbos unverändert. Vergleiche
+die Anfahrten im schmalen Handyformat mit und ohne Turbo. Die Kurven, Autos
+und Blitze müssen weiterhin auf den ersten Blick zu erkennen sein.
