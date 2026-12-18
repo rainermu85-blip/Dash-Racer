@@ -5088,7 +5088,7 @@ function initBackground() {
 
 function drawTile(offset, y, drawFn) {
   ctx.save(); let shift = offset % BG_W; if (shift < 0) shift += BG_W;
-  ctx.translate(-shift, y); for (let x = 0; x < shift + W; x += BG_W) { drawFn(); ctx.translate(BG_W, 0); }
+  ctx.translate(-shift, y); for (let x = 0; x < shift + W; x += BG_W) { drawFn(x - shift); ctx.translate(BG_W, 0); }
   ctx.restore();
 }
 
@@ -6076,6 +6076,13 @@ function updateCurveCamera(dt){
   curveCamera.look+=(target-curveCamera.look)*(1-Math.exp(-dt*3));
 }
 
+// Use the remaining fraction of the first bend in both the renderer and
+// contact projection. A full step would move the entire verge at each seam.
+function firstCurveStep(fraction){
+  const continuous=currentLevel===1||currentLevel===LEVEL_HILLS||currentLevel===LEVEL_PARADISE||currentLevel===LEVEL_ORBITAL||currentLevel===LEVEL_COAST;
+  return continuous?1-fraction:1;
+}
+
 function project(worldZ, worldX, worldY, camZ, camX, camY, projY, rawY = false, fovOffset = player.fovOffset) {
   const tz = worldZ - camZ; if (tz <= 0) return null;
   const scale = (CAMERA_DEPTH + fovOffset) / tz;
@@ -6544,6 +6551,15 @@ function addPolishScenery(){
   }
   if(currentLevel===1){
     for(const [i,kind,x,size]of[[140,'neon_pyramid',-2.5,1.2],[365,'neon_pyramid',2.55,1.0],[565,'chrome_orbit',-2.2,1.1],[820,'neon_pyramid',2.6,1.35],[1090,'chrome_orbit',-2.3,1.0]])add(i,kind,x,size);
+    for(const [index,kind,side] of [[374,'neon_arcade',-1],[782,'neon_motel',1]]){
+      // A low frontage on the outside of each bend. Leave the opposite verge alone.
+      for(let i=index-36;i<=index+6;i++){
+        const s=segments[i];
+        if(s.sprite==='tree'&&s.spriteX*side>0)s.sprite=null;
+      }
+      add(index,kind,side*2.6,2,{roadScaled:true});
+      getNeonFrontage(kind);
+    }
   }
   if(currentLevel===LEVEL_SPACE){
     for(const [i,x,size]of[[265,-2.7,1.3],[430,3.2,1.1],[745,-3.1,1.6],[1030,2.7,1.25]])add(i,'asteroid_cluster',x,size);
@@ -6712,6 +6728,97 @@ function drawAsteroidCluster(seed,time){
     sceneEllipse(-r*.3,-r*.1,r*.2,r*.15,'#19192e');ctx.restore();
   }
 }
+// Two low, static 1989 shopfronts. Bake the sign glow, glass and tiny details
+// once so each passing building costs a single sprite, even on a phone.
+const neonFrontages=new Map();
+function getNeonFrontage(kind){
+  if(neonFrontages.has(kind))return neonFrontages.get(kind);
+  const tile=document.createElement('canvas');tile.width=248;tile.height=124;
+  const g=tile.getContext('2d');
+  const box=(x,y,w,h,ink)=>{g.fillStyle=ink;g.fillRect(x,y,w,h);};
+  const poly=(ink,...xy)=>{
+    g.fillStyle=ink;g.beginPath();g.moveTo(xy[0],xy[1]);
+    for(let i=2;i<xy.length;i+=2)g.lineTo(xy[i],xy[i+1]);
+    g.fill();
+  };
+  const night='#0c0821',plum='#271642',pink='#ff51ba',ice='#52e6f4',gold='#ffd483';
+  // Five columns per letter, independent of browser fonts and loading order.
+  const letters={
+    A:[14,17,17,31,17,17,17],C:[15,16,16,16,16,16,15],D:[30,17,17,17,17,17,30],
+    E:[31,16,16,30,16,16,31],L:[16,16,16,16,16,16,31],M:[17,27,21,21,17,17,17],
+    O:[14,17,17,17,17,17,14],R:[30,17,17,30,20,18,17],T:[31,4,4,4,4,4,4]
+  };
+  function sign(word,x,y,ink,glow){
+    g.save();g.translate(x,y);g.transform(1,0,-.17,1,0,0);
+    g.beginPath();
+    for(let i=0;i<word.length;i++)letters[word[i]].forEach((row,j)=>{
+      for(let k=0;k<5;k++)if(row&(16>>k))g.rect(i*18+k*3,j*3,3,3);
+    });
+    g.shadowColor=glow;g.shadowBlur=6;g.fillStyle=ink;g.fill();g.restore();
+  }
+  poly('#150d2b',0,121,43,105,227,107,248,121,209,124,18,124);
+  poly('#37204b',6,121,20,115,221,115,241,121);
+  box(6,121,235,2,'#241739');
+  if(kind==='neon_arcade'){
+    // Recessed glass doors, banks of cabinets and a stepped canopy.
+    box(11,63,193,55,plum);poly('#181230',204,65,238,77,238,112,204,118);
+    for(let x=19;x<194;x+=20){
+      box(x,78,17,35,'#51276b');box(x,79,17,9,'#984386');
+      if(x===99||x===119){
+        box(x,81,17,31,'#28618a');box(x,103,17,2,ice);
+        poly('#4995a1',x,92,x+9,81,x+16,81,x,100);
+      }else{
+        box(x+1,88,15,24,night);box(x+2,89,13,2,x%3?pink:ice);
+        box(x+4,94,9,7,x%3?'#3ca2ca':'#d85299');box(x+2,104,13,1,gold);
+      }
+    }
+    for(const x of [13,96,137,198])box(x,76,3,40,'#4ab6cf');
+    for(let j=0;j<3;j++){
+      box(5+j*3,67+j*5,202-j*3,4,j===0?ice:j===1?'#3f4887':night);
+      poly(j===0?ice:plum,207,67+j*5,241,76+j*4,241,79+j*4,207,71+j*5);
+    }
+    poly(night,6,67,6,46,26,46,39,34,168,34,182,46,207,46,207,67);
+    box(39,34,129,2,pink);
+    for(let i=0;i<3;i++){
+      box(8+i*5,51+i*5,32-i*5,2,pink);box(167,51+i*5,37-i*5,2,pink);
+    }
+    sign('ARCADE',54,41,'#a8ffff','#04caff');
+    // Red ball-top joystick and two buttons on the roof.
+    box(79,24,55,10,night);box(79,24,55,2,'#9475f1');
+    box(84,29,44,2,'#46b8e4');box(110,20,8,4,pink);box(122,20,8,4,gold);
+    poly('#dfd4ff',94,25,87,11,92,10,100,25);
+    for(const [x,y,w,h,ink]of[[81,6,15,10,'#c02169'],[84,3,9,16,'#c02169'],[82,6,12,8,'#ff496c'],[85,4,7,10,'#ff496c'],[85,6,4,3,'#ffdcac']])box(x,y,w,h,ink);
+    box(14,117,188,1,'#933673');
+    poly('#425488',89,121,98,116,137,116,142,121);box(89,121,53,1,'#6d60a1');
+  }else{
+    // Open-air motel gallery with warm windows and a cantilevered roof.
+    box(26,65,209,52,plum);
+    for(const y of [71,96])for(let i=0;i<6;i++){
+      const x=34+i*33;
+      box(x,y,10,18,'#174567');box(x+2,y+7,2,2,ice);
+      box(x+12,y,16,13,(i+y)%4?'#d47566':'#3e2f5c');
+      if((i+y)%4)box(x+15,y,8,10,gold);
+      box(x+19,y,1,13,plum);box(x-3,y-3,2,22,'#974879');
+    }
+    box(18,61,225,9,night);box(18,61,225,3,pink);box(22,66,217,1,'#dd556f');
+    box(21,88,218,6,night);box(21,88,218,2,ice);box(25,82,210,1,'#c992a7');
+    box(25,115,208,3,night);box(31,118,180,1,'#884174');box(40,120,62,1,'#633263');
+    // Googie sign with a single four-point flash.
+    poly('#3a3771',63,65,74,65,49,116,43,116);box(141,44,5,20,'#458797');
+    poly('#3fa7b8',32,25,165,10,153,57,38,61);
+    poly(pink,18,21,158,8,147,51,30,58);
+    poly('#36133d',22,24,154,11,144,48,32,55);
+    g.save();g.translate(44,29);g.rotate(-.07);sign('MOTEL',0,0,'#ffd3c1','#ff2260');g.restore();
+    poly(gold,28,2,32,17,49,20,32,23,28,39,25,23,8,20,25,17);
+    // Parked wedge coupe, well off the track.
+    poly('#9f3884',154,116,155,111,170,107,180,101,197,101,205,107,218,108,218,117);
+    poly(night,174,107,181,102,196,102,201,107);
+    box(155,111,60,2,'#f77aa5');box(155,111,7,2,gold);box(214,105,6,3,pink);
+    for(const x of [165,202]){box(x,113,9,7,night);box(x+2,114,5,4,'#7362a3');}
+  }
+  neonFrontages.set(kind,tile);
+  return tile;
+}
 function drawNeonPyramid(){
   scenePoly([[-110,0],[0,-205],[112,0]],'#18102e','#ff60d1');scenePoly([[0,-205],[112,0],[10,-15]],'#2c1b48','#8f72e2');
   for(let k=1;k<8;k++)sceneLine([[-110*k/8,-205+205*k/8],[112*k/8,-205+205*k/8]],k%2?'#9858b9':'#44c4df',1.4);
@@ -6728,6 +6835,8 @@ function drawChromeOrbit(time){
 function drawPolishScene(s){
   if(s.sc<.025)return;
   if(s.kind==='hills_estate'&&(s.x+200*s.sc<0||s.x-200*s.sc>W))return;
+  const frontage=s.kind==='neon_arcade'||s.kind==='neon_motel';
+  if(frontage&&(s.depth>=90||s.x+124*s.sc<0||s.x-124*s.sc>W))return;
   ctx.save();if(s.clipY!==undefined){ctx.beginPath();ctx.rect(0,0,W,s.clipY);ctx.clip();}
   ctx.translate(s.x,s.y);ctx.scale(s.sc,s.sc);
   const k=s.kind,t=chapterTime,idx=s.segIdx;
@@ -6754,7 +6863,13 @@ function drawPolishScene(s){
     sceneLine([[-170,-3],[-230,-1],[-270,-12]],'#865259',3);
   }else if(k==='dripping_clock')drawDrippingClock(s.side||1,t,s.dripReach);
   else if(k==='asteroid_cluster')drawAsteroidCluster(idx,t);
-  else if(k==='neon_pyramid')drawNeonPyramid();
+  else if(frontage){
+    // Use actual distance so changing the turbo field of view cannot dim the signs.
+    const distance=s.depth+1-(player.z%SEGMENT_LENGTH)/SEGMENT_LENGTH;
+    ctx.globalAlpha*=clamp((90-distance)/30,0,1);
+    const tile=getNeonFrontage(k);
+    ctx.drawImage(tile,-tile.width/2,-tile.height);
+  }else if(k==='neon_pyramid')drawNeonPyramid();
   else if(k==='chrome_orbit')drawChromeOrbit(t);
   else drawSunsetScene(k,idx,t);
   ctx.restore();
@@ -27165,8 +27280,11 @@ function render(ts) {
 
   // Buildings (Only in Level 1)
   if (currentLevel === 1) {
-    drawTile(bgOffset * 0.7, horizonY, () => {
+    drawTile(bgOffset * 0.7, horizonY, tileX => {
       for (const b of bgBuildings) {
+        // Keep the outline at the screen edges, skip entire offscreen window grids.
+        if (tileX + b.x > W + 1) break;
+        if (tileX + b.x + b.w < -1) continue;
         ctx.fillStyle = b.color;
         ctx.fillRect(b.x, -b.h, b.w, b.h);
         ctx.strokeStyle = '#0d0a1c';
@@ -27361,7 +27479,7 @@ function render(ts) {
     // Die Projektion muss gemacht werden
     const coastal=currentLevel===2, clippedRoad=coastal||currentLevel===LEVEL_HILLS||currentLevel===LEVEL_PARADISE||currentLevel===LEVEL_ORBITAL||currentLevel===LEVEL_COAST, nearZ=camZ+64;
     if(clippedRoad && segWorldZ+SEGMENT_LENGTH<=nearZ){
-      const step=(currentLevel===LEVEL_HILLS||currentLevel===LEVEL_PARADISE||currentLevel===LEVEL_ORBITAL||currentLevel===LEVEL_COAST)&&n===0?1-percent:1;
+      const step=n===0?firstCurveStep(percent):1;
       curveDX+=seg.curve*5*step;curveOffset+=curveDX*step;curveDX*=Math.pow(.85,step);
       continue;
     }
@@ -27382,7 +27500,7 @@ function render(ts) {
     seg.curveOffset = curveOffset;
     
     // Immer Kurven-Mathematik fortführen
-    const curveStep=(currentLevel===LEVEL_HILLS||currentLevel===LEVEL_PARADISE||currentLevel===LEVEL_ORBITAL||currentLevel===LEVEL_COAST)&&n===0?1-percent:1;
+    const curveStep=n===0?firstCurveStep(percent):1;
     curveDX+=seg.curve*5*curveStep;curveOffset+=curveDX*curveStep;curveDX*=Math.pow(.85,curveStep);
     seg.curveOffsetEnd=curveOffset;
 
@@ -27514,7 +27632,7 @@ function render(ts) {
         s.estateStyle=scene.estateStyle;s.estatePalette=scene.estatePalette;s.estateGrand=scene.estateGrand;
         const groundY=scene.estateBaseY??(currentLevel===LEVEL_HILLS?getHillsPropertyGround(segIdx,scene.x):undefined);
         s.x=rx2+scene.x*p2.w;s.y=groundY===undefined?p2.y:horizonY-(groundY-camY)*p2.scale*H/2;
-        s.sc=scene.estateBaseY!==undefined?p2.w*scene.size/200:Math.min(1.25,p2.scale*2800)*responsiveFactor*scene.size;
+        s.sc=(scene.estateBaseY!==undefined||scene.roadScaled)?p2.w*scene.size/200:Math.min(1.25,p2.scale*2800)*responsiveFactor*scene.size;
         s.side=scene.x<0?1:-1;s.roadHalf=p2.w;s.segIdx=segIdx;s.depth=n;s.clipY=segmentClipY;
         if(scene.dropX!==undefined)s.dripReach=Math.abs(scene.dropX-scene.x)*p2.w/s.sc;
     }
@@ -29023,7 +29141,7 @@ function getPlayerCollisionX(){
   // Match the renderer's continuous road bend at the car's contact plane.
   for(let n=0;n<=Math.ceil(distance/SEGMENT_LENGTH)+1;n++){
     const z=first+n*SEGMENT_LENGTH,seg=getSeg(z),before=offset;
-    const step=(currentLevel===LEVEL_HILLS||currentLevel===LEVEL_PARADISE||currentLevel===LEVEL_ORBITAL||currentLevel===LEVEL_COAST)&&n===0?1-player.z%SEGMENT_LENGTH/SEGMENT_LENGTH:1;
+    const step=n===0?firstCurveStep(player.z%SEGMENT_LENGTH/SEGMENT_LENGTH):1;
     delta+=seg.curve*5*step;offset+=delta*step;delta*=Math.pow(.85,step);
     if(z+SEGMENT_LENGTH>=worldZ){
       const bend=before+(offset-before)*clamp((worldZ-z)/SEGMENT_LENGTH,0,1);

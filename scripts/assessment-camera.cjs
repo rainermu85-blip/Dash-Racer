@@ -10,6 +10,21 @@ module.exports=async function runCamera(browser,baseUrl){
       const checks=[],record=(name,pass,actual)=>checks.push({name,pass,actual});
       selectLevel(1);startRace();state='playing';opponents.length=0;
       player.speed=4320;player.z=100*SEGMENT_LENGTH;
+      // Crossing one segment boundary must not displace Neon City's verge
+      // or the contact point of a car that is stationary relative to the camera.
+      const bendSamples=[];
+      for(const index of [120,246,365,393,550,657,688,807]){
+        const sample=offset=>{
+          player.z=(index+offset)*SEGMENT_LENGTH;
+          render(1000);
+          const ahead=segments[index+21];
+          return {edge:ahead.proj_rx2+ahead.proj_w2,contact:getPlayerCollisionX()};
+        };
+        const a=sample(-.000001),b=sample(.000001);
+        bendSamples.push({index,pixels:Math.abs(a.edge-b.edge),contact:Math.abs(a.contact-b.contact)});
+      }
+      record('neon-bends-stay-continuous',bendSamples.every(s=>s.pixels<.01&&s.contact<.00001),bendSamples);
+      player.z=100*SEGMENT_LENGTH;
       const flatten=()=>{for(const s of segments)s.curve=s.hillDelta=s.worldY=0;};
       for(const side of[-1,1]){
         flatten();curveCamera.look=0;
