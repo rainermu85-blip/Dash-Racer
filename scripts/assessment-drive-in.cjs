@@ -43,6 +43,9 @@ module.exports = async function assessDriveIn(browser, baseUrl) {
         record('renderer', !!getWorldDepthRenderer() !== canvas, !!getWorldDepthRenderer());
         record('grid', state === 'countdown' && opponents.length === 5 &&
           racePaceMultiplier(slot) === racePaceMultiplier(LEVEL_KYOTO), state);
+        const metres = Math.hypot(...c.frames[1].point.map((v,j)=>v-c.frames[0].point[j]));
+        record('scenery-speed', Math.abs(metres/.48-1.30)<1e-6 &&
+          c.track[600].curve===circuitBend(c.frames[592],c.frames[608],.48*16), metres);
         const steer = x => {
           keys.left = player.x > x + .036;
           keys.right = player.x < x - .036;
@@ -73,6 +76,10 @@ module.exports = async function assessDriveIn(browser, baseUrl) {
           };
         }
         const sink = {face(){}, beam(){}, sprite(){}};
+        const rods = [];
+        steamTrain(c,{...sink,beam:(a,b)=>rods.push([a,b])},0,1080);
+        record('only-locomotive-has-rods', rods.length===2 &&
+          rods.every(([a,b])=>Math.abs(Math.hypot(...a.map((v,j)=>v-b[j]))-5.79)<.01), rods.length);
         let previousFeet, slip = 0, steps = 0, lastPhase = 0;
         const stamps = [];
         let maxRate = 0, framing = 0, boost = false, hits = 0, yaw = getWorldRaceCamera(c).yaw;
@@ -138,6 +145,47 @@ module.exports = async function assessDriveIn(browser, baseUrl) {
         startRace();
         render(0);
         record('restart', c.screens.every(s => !s.mark.hidden) && player.z === 0, player.z);
+        // The second projection follows the actual field, including changes
+        // of lane and race order, and drops cars once they pass the glass.
+        state = 'playing';
+        const at = k.return-50;
+        player.z = at*SEGMENT_LENGTH;
+        player.x = -.52;
+        opponents.forEach((car,n)=>{
+          car.z = (at-34*(n+1))*SEGMENT_LENGTH;
+          car.x = (n%2 ? -1 : 1)*.52;
+        });
+        const poses = driveMirrorPoses(at);
+        const own = poses.at(-1), mirror = c.screens[1].mark;
+        record('mirror-field', mirror.live && !c.screens[0].mark.live &&
+          poses.length===6 && own.car===player && own.color==='#ffc521' &&
+          poses.slice(0,-1).every((p,n)=>p.color===p.car.color && p.width<poses[n+1].width &&
+            Math.sign(p.x-512)===Math.sign(p.car.x)), poses.map(p=>p.color));
+        record('headlight-sequence', worldReducedMotion.matches ||
+          (driveMirrorPoses(k.iris).every(p=>p.lift===0) &&
+          driveMirrorPoses(k.iris+25).some(p=>p.lift>0 && p.lift<1) &&
+          driveMirrorPoses(k.return-30).every(p=>p.lift===1)), poses.map(p=>p.lift));
+        const yellow = pose=>{
+          const x = Math.round(pose.x*mirror.image.width/1024);
+          const y = Math.round((pose.y-pose.width*.18)*mirror.image.height/512);
+          const [r,g,b] = mirror.image.getContext('2d').getImageData(x,y,1,1).data;
+          return r>180 && g>115 && b<110;
+        };
+        render(0);
+        const left = yellow(own);
+        player.x = .52;
+        // Check the paint while the player is still in front. A nearer
+        // opponent in the same lane will correctly cover the reflected hood.
+        render(0);
+        const right = driveMirrorPoses(at).find(p=>p.car===player);
+        record('mirror-repaints', left && !yellow(own) && yellow(right) && right.x>own.x,
+          [own.x,right.x]);
+        opponents[0].z = (at+22)*SEGMENT_LENGTH;
+        opponents[1].z = (k.return+1)*SEGMENT_LENGTH;
+        render(0);
+        const changed = driveMirrorPoses(at);
+        record('mirror-pass-and-exit', changed.length===5 && changed.at(-1).car===opponents[0] &&
+          !changed.some(p=>p.car===opponents[1]), changed.map(p=>p.color));
         for (const entry of ['screen','trestle','tunnel','monster','beam','ring','ship','iris','return']) {
           const gate = k[entry];
           for (const lane of [-.61, .61]) {
