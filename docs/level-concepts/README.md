@@ -11,6 +11,19 @@ Der Katalog enthält drei spielbare Strecken. Die Daten in
 
 Orbital Passage und Coast to Coast sind lineare Rennen mit Zeitnahme und Ergebnisliste.
 
+## Deep Space
+
+Nach **Space Wave** und **Orbital Passage** stehen die Themen und die
+Reihenfolge der beiden noch offenen Strecken fest. Die Namen sind Arbeitstitel.
+
+- [ ] **3. Mars Colony** – Eine raue, staubige Marskolonie mit menschlicher
+  Industrie im Stil der Zukunftsvisionen der 1980er. Mögliche Motive sind
+  rostrote Canyons, riesige Bergbaumaschinen und ein langer Erzzug.
+- [ ] **4. Alien Paradise** – Zum Finale entdecken die Fahrer eine fremde,
+  fantastische Welt voller außerirdischen Lebens. Denkbar sind schwebende
+  Wesen und eine Sonnenfinsternis, bei der die leuchtende Pflanzenwelt
+  sichtbar wird.
+
 ## Leitlinien für neue Strecken und Überarbeitungen
 
 **Das Rennen gibt die Gestaltung vor.** Entwirf zuerst die Fahrlinie,
