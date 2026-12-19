@@ -1,28 +1,7 @@
 {
   "schemaVersion": 1,
-  "status": "mixed",
+  "status": "implemented",
   "levels": [
-    {
-      "key": "macondo",
-      "workingTitle": "Macondo — One Hundred Summers",
-      "inspiration": "Hundert Jahre Einsamkeit / One Hundred Years of Solitude",
-      "layout": "point-to-point",
-      "targetSecondsWithoutTurbo": [
-        120,
-        130
-      ],
-      "proposedSegments": 3550,
-      "document": "macondo.md",
-      "scenes": [
-        "Gründung am Fluss",
-        "Melquíades und das Eis",
-        "Buendía-Haus und Goldfische",
-        "Bananenbahn",
-        "Langer Regen",
-        "Wind und Manuskripte"
-      ],
-      "status": "concept"
-    },
     {
       "key": "orbital-passage",
       "workingTitle": "Orbital Passage",

@@ -67,9 +67,7 @@ Die Auswahl umfasst Venice, Kyoto, Andes und
 der Könige durch die Pyramide bis ans Nilufer. Die Fahrt dauert rund 2:10 Minuten.
 
 Alle 18 Strecken sind frei auswählbar. Medaillen, gespeicherter Fortschritt
-und Freischaltschwellen sind noch nicht implementiert. Der Entwurf für
-**Macondo / Hundert Jahre Einsamkeit** steht in den
-[Levelkonzepten](docs/level-concepts/README.md).
+und Freischaltschwellen sind noch nicht implementiert.
 
 Der Highway hat eine getrennte Gegenfahrbahn und Leitplanken auf der Rennstrecke.
 Autos fahren über zwei Hochstraßen, und Schnellzüge werden bei der Annäherung

@@ -83,10 +83,6 @@ Rennende, Gegenverkehr, Pause, Levelwechsel und die unveränderte statische
 Grafikablage geprüft. Leistungsproben schließen die erste Insel, Einfahrt
 und Thai-Bucht ein. Screenshots ergänzen die Messungen.
 
-Die drei neuen Streckenideen stehen getrennt als
-[ausgearbeitete Konzepte](level-concepts/README.md) bereit: Macondo,
-Orbital Passage und Coast to Coast. Sie sind noch keine spielbaren Level.
-
 Die Nachweise liegen in `docs/evidence/paradise-inhabited-*.json`: Rennen,
 Gegenverkehr, Levelwechsel, Szenenansichten und Leistungsproben. Die zwölf
 allgemeinen Leistungsproben vor der Draht-Bündelung und zwei gezielte
