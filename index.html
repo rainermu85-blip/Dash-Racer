@@ -23332,12 +23332,11 @@ function makeClassicRear(paint,braking){
   }
   box(20,6,280,14,deep);
   box(20,6,280,11,paint);box(20,7,280,2,lit);box(20,17,280,2,shade);
-  // Blank rear panel, offset fog lamp and a small mesh diffuser. The
+  // Blank rear panel and a small mesh diffuser. The
   // exhaust ports themselves are drawn live at the original jet origins.
   shape('M73 165L79 141L86 136V123H234V136L241 141L247 165Z',ink);
   box(87,125,146,11,'#181728');box(119,126,82,10,'#0e0d1b');
   box(81,137,158,2,'#4d5061');
-  box(91,119,28,21,ink);box(93,121,24,17,'#b40018');box(96,123,19,12,braking?'#ff8585':'#f21823');
   box(137,141,46,26,'#333346');box(139,141,42,24,ink);
   for(let y=144;y<164;y+=4)for(let x=141+y%8/2;x<179;x+=5)box(x,y,2,2,'#494c60');
   return tile;
