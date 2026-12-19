@@ -1,6 +1,6 @@
 # Dash Racer
 
-Ein Arcade-Rennspiel im Retro-Neonstil mit 17 Strecken, fünf Gegnern und
+Ein Arcade-Rennspiel im Retro-Neonstil mit 18 Strecken, fünf Gegnern und
 Boosts. Es läuft im Browser mit WebGL und Canvas 2D. Vite dient zum
 Entwickeln und Erstellen der statischen Ausgabe. Es gibt aktuell keinen
 Anwendungsserver und keine Gemini-Integration.
@@ -48,6 +48,12 @@ Level 9 **Coast to Coast** führt von New York über den Mississippi, Cedar Fall
 die Rockies, den Grand Canyon und Las Vegas bis zum Pazifik. Die Fahrt dauert
 mit Turbo etwa 2:10 Minuten. [Strecke](docs/level-concepts/coast-to-coast.md).
 
+**Onyx Lake** ist die vierte Strecke in Night Run. Das Rennen führt vom
+Sommerfestival 1989 über den Salzsee, durch einen blauen Rastertunnel und
+zwischen Spiegelwänden zurück zur Hauptbühne. Die Fahrt dauert rund
+2:10 Minuten. Vier Turbos sind frei zugänglich, sechs weitere liegen
+zwischen Pylonen vor einer Absperrung.
+
 **Drive-In Dreams** schließt Dreamland mit einer rund 2:10 Minuten langen
 Fahrt ab. Im Autokino von 1987 führen zwei Leinwanddurchfahrten in ein
 Filmprogramm mit Dampflok, Schwarz-Weiß-Monster und fliegenden Untertassen
@@ -60,7 +66,7 @@ Die Auswahl umfasst Venice, Kyoto, Andes und
 [Egypt](docs/level-concepts/egypt.md). In Egypt führen drei Runden vom Tal
 der Könige durch die Pyramide bis ans Nilufer. Die Fahrt dauert rund 2:10 Minuten.
 
-Alle 17 Strecken sind frei auswählbar. Medaillen, gespeicherter Fortschritt
+Alle 18 Strecken sind frei auswählbar. Medaillen, gespeicherter Fortschritt
 und Freischaltschwellen sind noch nicht implementiert. Der Entwurf für
 **Macondo / Hundert Jahre Einsamkeit** steht in den
 [Levelkonzepten](docs/level-concepts/README.md).

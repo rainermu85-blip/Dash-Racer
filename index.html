@@ -288,6 +288,7 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
   <img data-course="2" src="./assets/courses/ocean-drive.webp" alt="The coastal road passes a beach at sunset." width="768" height="576">
   <img data-course="3" src="./assets/courses/sunset-hills.webp" alt="A pink hotel overlooks the boulevard beneath the Sunset Hills sign." width="768" height="576">
   <img data-course="4" src="./assets/courses/midnight-highway.webp" alt="Illuminated signs line the violet city expressway." width="768" height="576">
+  <img data-course="19" src="./assets/courses/onyx-lake.webp" alt="The striped festival sun lights a cobalt grid on Onyx Lake." width="768" height="576">
   <img data-course="5" src="./assets/courses/dream-odyssey.webp" alt="A red sun lights a road between surreal stone arches." width="768" height="576">
   <img data-course="6" src="./assets/courses/space-wave.webp" alt="The road curves through space beneath a ringed planet and a distant Earth." width="768" height="576">
   <img data-course="7" src="./assets/courses/paradise-circuit.webp" alt="Palms and beach houses line the island road at sunset." width="768" height="576">
@@ -304,6 +305,744 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
 </template>
 <template id="veniceGalleryArt"><img src="./assets/art/venice-gallery.webp" alt=""></template>
 <script>
+// ONYX LAKE · 89.9 FM, Summer 1989. One run across the salt flats.
+// The six sections share the normal cars, road camera and swept contacts.
+const LEVEL_ONYX=19, ONYX_LENGTH=3630, ONYX_VIEW=215;
+const ONYX_LAKE=520, ONYX_PEAKS=1230, ONYX_TUNNEL=1935, ONYX_CHROME=2355, ONYX_OPEN=3050, ONYX_STAGE=3500;
+
+function onyxEase(a,b,x){
+  const t=clamp((x-a)/(b-a),0,1);
+  return t*t*(3-2*t);
+}
+function buildOnyxRoute(){
+  // Ease both ends of each corner. Some turns overlap to form a continuous S.
+  const bends=[
+    [84,167,.52],[187,290,-.65],[285,360,.32],[411,526,.63],
+    [549,694,-.45],[705,799,.66],[786,870,-.58],[958,1104,.49],[1116,1212,-.63],
+    [1218,1303,.35],[1332,1434,-.78],[1428,1537,.64],[1560,1638,-.4],
+    [1672,1790,-.7],[1782,1878,.73],
+    [1974,2062,.35],[2063,2155,-.4],[2225,2315,.39],
+    [2395,2484,-.55],[2480,2553,.62],[2580,2681,-.38],[2698,2785,-.68],
+    [2780,2871,.57],[2910,3025,-.58],[3022,3091,.41],
+    [3100,3190,-.68],[3187,3274,.62],[3510,3578,-.38]
+  ];
+  const route=Array.from({length:ONYX_LENGTH},()=>({curve:0,hill:0}));
+  for(const [a,b,k] of bends){
+    const ease=Math.min(32,(b-a)*.37);
+    for(let i=a;i<b;i++)route[i].curve+=k*onyxEase(a,a+ease,i)*onyxEase(b,b-ease,i);
+  }
+  // Integrate elevations by differences so the lake and the home straight stay flat.
+  for(const [a,b,h] of [[292,402,460],[405,520,-460],[825,926,660],[948,1060,-660],
+      [1150,1325,2550],[1330,1476,1450],[1480,1610,-2110],[1620,1745,1650],[1750,1922,-3540],
+      [2380,2530,-1020],[2645,2745,760],[2770,2910,-920],[2920,3052,1180]]){
+    for(let i=a;i<b;i++)route[i].hill+=h*(onyxEase(a,b,i+1)-onyxEase(a,b,i));
+  }
+  return route;
+}
+
+function buildOnyxFestival(){
+  for(const [i,x] of [[158,.53],[608,-.55],[1400,.48],[2744,-.55]])segments[i].lightning={x,active:true};
+  // Two staggered rows make a passable slot. After the pickup, leave a
+  // turbo-speed exit to the open half of the road before the same-side gate.
+  for(const [i,side] of [[364,1],[883,-1],[1126,1],[1625,-1],[2170,1],[3278,-1]]){
+    for(let j=0;j<8;j++)segments[i-21+3*j].pylon={active:true,x:side*(j%2?.97:.28)};
+    segments[i].lightning={active:true,x:side*.625};
+    segments[i+27].barrier={active:true,x:side*.61,state:'idle',timer:0,blinkCount:0};
+  }
+  seedOnyxSet();
+}
+
+// Cache only the static painted layers. Lights, the crowd and the route are
+// driven by the race clock so that pause freezes the whole festival.
+const onyxArt=new Map();
+function onyxTile(name,w,h,paint){
+  if(!onyxArt.has(name)){
+    const c=document.createElement('canvas');
+    c.width=w;c.height=h;
+    paint(c.getContext('2d'));
+    onyxArt.set(name,c);
+  }
+  return onyxArt.get(name);
+}
+function onyxGradient(y,h,stops,g=ctx){
+  const fill=g.createLinearGradient(0,y,0,y+h);
+  for(const [t,color] of stops)fill.addColorStop(t,color);
+  return fill;
+}
+function onyxGlow(x,y,rx,ry,rgb){
+  const c=onyxTile('halo'+rgb,128,128,g=>{
+    const f=g.createRadialGradient(64,64,0,64,64,64);
+    f.addColorStop(0,rgb);f.addColorStop(.38,rgb+'65');f.addColorStop(1,rgb+'00');
+    g.fillStyle=f;g.fillRect(0,0,128,128);
+  });
+  ctx.drawImage(c,x-rx,y-ry,rx*2,ry*2);
+}
+function onyxSpark(x,y,size,ink){
+  const s=size;
+  scenePoly([[x,y-s*1.35],[x+s*.16,y-s*.17],[x+s,y],[x+s*.16,y+s*.17],
+    [x,y+s*1.35],[x-s*.16,y+s*.17],[x-s,y],[x-s*.16,y-s*.17]],ink);
+}
+function onyxSun(x,y,r){
+  if(r<=0||y+r<0)return;
+  ctx.save();
+  ctx.globalAlpha*=.78;onyxGlow(x,y,2.1*r,2.1*r,'#ff625e');
+  ctx.globalAlpha=1;
+  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.clip();
+  const paint=onyxGradient(y-r,r*2,[[0,'#ffbd68'],[.38,'#ffa451'],[.66,'#ff7860'],[1,'#ff3199']]);
+  sceneRect(x-r,y-r,r*2,r*1.03,paint);
+  for(let i=0;i<8;i++)sceneRect(x-r,y+(.052+i*.124)*r,2*r,r*(.098-.008*i),paint);
+  ctx.restore();
+}
+function onyxSkyline(g){
+  for(let j=0;j<68;j++){
+    const x=j*22,w=Math.round(12+polishHash(j+8)*21),h=Math.floor(15+polishHash(j)*72);
+    g.fillStyle=j%3?'#390f3e':'#501441';g.fillRect(x,100-h,w,h);
+    g.fillStyle=j%4?'#fc5d81':'#51ceff';g.fillRect(x+2,100-h,1,h);
+    if(j%5===1)g.fillRect(x,100-h,w,2);
+    for(let i=0;i<18;i++){
+      const n=j*100+i;
+      g.fillStyle=i%3?'#ffa878a0':'#b8abff91';
+      g.fillRect(x+4+Math.floor(polishHash(n)*((w-6)/5))*5,103-h+Math.floor(polishHash(n+39)*(h/6))*6,2,2);
+    }
+  }
+}
+function onyxRange(g,wire){
+  // The mesh shares a single crest with its silhouette. Scroll a continuous
+  // panorama instead of changing individual vertex heights every frame.
+  const peaks=[80,142,88,105,62,136,188,88,77,105,84,159,83,49,139,112,185,130,86,120,80];
+  const row=(i,t)=>{
+    const a=Math.floor(i/6),f=(i%6)/6;
+    const h=peaks[a]+(peaks[a+1]-peaks[a])*f+9*Math.sin(i*1.57);
+    return [12*i+Math.sin(i*.47)*29*t,200-h*(1-t)*(1-t*.37)];
+  };
+  g.fillStyle=onyxGradient(0,200,wire?[[0,'#531465'],[.5,'#2d145f'],[1,'#140c39']]:
+    [[0,'#952476'],[1,'#6c185e']],g);
+  g.beginPath();g.moveTo(0,200);
+  for(let i=0;i<120;i++)g.lineTo(...row(i,0));
+  g.lineTo(1440,120);g.lineTo(1440,200);g.fill();
+  g.lineWidth=1.6;
+  for(let j=0;j<(wire?12:1);j++){
+    g.beginPath();
+    for(let i=0;i<120;i++)g.lineTo(...row(i,j/12));
+    g.strokeStyle=j===0?'#ff7ca9':j%2?'#813dcc':'#b240cc';g.stroke();
+  }
+  if(!wire)return;
+  g.beginPath();
+  for(let i=0;i<120;i++){
+    g.moveTo(...row(i,0));g.lineTo(...row(i,1));
+  }
+  g.lineWidth=1.25;g.strokeStyle='#974ddd';g.stroke();
+}
+function onyxAirship(x,y,scale,t){
+  ctx.save();ctx.translate(x,y+3*Math.sin(t*.56));ctx.scale(scale,scale);ctx.rotate(-.07);
+  scenePoly([[54,-8],[82,-27],[92,-25],[87,-2],[94,21],[83,22],[55,10]],'#321245','#ff6dad');
+  sceneRect(-29,21,49,10,'#180b30');sceneRect(-24,23,39,3,'#ffb96f');
+  sceneEllipse(0,0,79,26,onyxGradient(-26,52,[[0,'#ffcf92'],[.12,'#fd7f9b'],[.38,'#ab3a87'],[.53,'#552464'],[.72,'#1f1043'],[1,'#fd54a3']]));
+  sceneEllipse(-5,0,62,19,'#250d3f');
+  sceneLine([[-59,-12],[-36,-19],[16,-20],[52,-15]],'#ff98b1',1.6);
+  ctx.font='italic 900 25px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle='#ffdc9a';ctx.fillText('89.9 FM',-5,1);
+  sceneEllipse(83,-25,2.2,2.2,'#ff484c');
+  if(Math.sin(t*3)>.5)onyxSpark(83,-25,8,'#fff5b9');
+  onyxSpark(-68,-11,5,'#fffede');ctx.restore();
+}
+function onyxBeams(x,y,h,t,side){
+  ctx.save();ctx.translate(x,y);ctx.scale(side,1);
+  const a=.33+.22*Math.sin(t*.85+side);
+  for(let i=-2;i<=2;i++){
+    const p=(a+i*.245)*h,tip=i%2?'#5effff':'#ff73da';
+    const fill=onyxGradient(0,-h,[[0,tip+'b0'],[1,tip+'00']]);
+    scenePoly([[0,0],[p-h*.08,-h],[p+h*.08,-h]],fill);
+    sceneLine([[0,0],[p,-h]],fill,1.4);
+  }
+  ctx.restore();
+}
+function onyxFireworks(t){
+  for(let i=0;i<4;i++){
+    const n=(t*.42+i*.25),age=n%1;
+    const x=W*(.1+.8*polishHash(Math.floor(n)*33+i*7+1)),y=H*(.15+.19*polishHash(i+77+Math.floor(n)));
+    const color=['#ffe19b','#ff85eb','#92feff','#ffbf9b'][i];
+    ctx.save();ctx.globalAlpha*=1-onyxEase(.4,.96,age);
+    const r=W*.17*(1-(1-age)**3);
+    for(let j=0;j<24;j++){
+      const a=j*Math.PI/12,u=r*Math.cos(a)*(j%2?.72:1),v=r*Math.sin(a)*(j%2?.72:1);
+      const drop=age*age*W*.13;
+      sceneLine([[x+u*.79,y+v*.79+drop*.86],[x+u,y+v+drop]],color,1.25);
+      if(j%3===0)onyxSpark(x+u,y+v+drop,2.6,'#fff');
+    }
+    ctx.restore();
+  }
+}
+function drawOnyxSky(horizon,index){
+  const t=raceElapsed*.001,drift=Math.sin(bgOffset*.00067),span=Math.min(W,H*.57);
+  const enclosed=onyxEase(1855,1930,index)*onyxEase(2308,2235,index);
+  // Distant geometry ends beyond the draw range inside the tunnel. Keep
+  // its vanishing point dark until the opening is actually within view.
+  if(enclosed===1){sceneRect(0,0,W,H,'#0c1037');return;}
+  const peaks=onyxEase(1040,1380,index)*onyxEase(2010,1840,index);
+  const party=Math.max(onyxEase(650,375,index),onyxEase(2990,3210,index));
+  const approach=onyxEase(3275,3385,index),d=ONYX_STAGE-index;
+  sceneRect(0,0,W,H,onyxGradient(0,horizon,[[0,'#451346'],[.28,'#761d68'],[.61,'#a52680'],[.89,'#ea4b98'],[1,'#ff907a']]));
+  const stars=onyxTile('stars',1024,680,g=>{
+    for(let i=0;i<340;i++){
+      g.fillStyle=i%4?'#ffdde898':'#fff4cf';
+      const size=i%7===1?2.3:1.4;
+      g.fillRect(polishHash(i+7)*1024,polishHash(i+50)*680,size,size);
+    }
+  });
+  ctx.drawImage(stars,-W*(.18+.08*drift),0,W*1.36,horizon*.93);
+  for(let i=0;i<13;i++){
+    const x=W*(polishHash(i+3)*1.12-.06-drift*.08),y=horizon*(.13+.59*polishHash(i+40));
+    onyxSpark(x,y,(i%3===1?6:3)*(1+.37*Math.sin(t*1.8+i)),'#ffdbbd');
+  }
+  // The distant sun resolves into the festival's circular LED wall on the
+  // flat final straight. Its base and the suspended booth use one projection.
+  const half=(CAMERA_DEPTH+player.fovOffset)*W*ROAD_WIDTH/(2*SEGMENT_LENGTH*Math.max(1,d));
+  const sy=horizon-span*(.282+.05*peaks);
+  const sx=W*(.52-.178*drift+.08*Math.sin(index*.003+1));
+  const x=sx+(W*.5-curveCamera.look*W-onyxCameraLane()*half-sx)*approach;
+  const y=sy+(horizon+(CAMERA_HEIGHT*H/(ROAD_WIDTH*W)-6.75)*half-sy)*approach;
+  const radius=span*.228*(1-approach)+half*5.15*approach;
+  if(d>0)onyxSun(x,y,radius);
+  const rangeH=span*(.20+peaks*.135);
+  ctx.drawImage(onyxTile('ridge',1440,200,g=>onyxRange(g,false)),-W*(.59+drift*.25),horizon-rangeH*1.32,W*2.35,rangeH*1.32+1);
+  if(peaks>0){
+    ctx.save();ctx.globalAlpha=peaks*.86;
+    const pitch=W/48;
+    for(let i=0;i<49;i++){
+      const a=.55+.19*Math.sin(i*.29+t*2)+.18*Math.cos(t*3.2-i*.47)+.08*Math.sin(t*6+i);
+      const h=span*(.16+.26*a);
+      const col=i%8<4?'#ff8499':'#fdb5ca';
+      sceneRect(i*pitch,horizon-h,pitch*.68,h,col);sceneRect(i*pitch,horizon-h-5,pitch*.68,2,'#ffe9b2');
+    }
+    ctx.restore();
+  }
+  ctx.drawImage(onyxTile('mesh',1440,200,g=>onyxRange(g,true)),-W*(.63+drift*.47),horizon-rangeH,W*2.45,rangeH+1);
+  const city=onyxEase(925,360,index);
+  if(city>0){
+    ctx.save();ctx.globalAlpha=city;
+    const h=span*(.205-.07*index/925);
+    ctx.drawImage(onyxTile('city',1500,100,onyxSkyline),-W*(.67+drift*.53),horizon-h,W*2.5,h+1);ctx.restore();
+  }
+  if(index<1380||index>2800){
+    const u=index<1380?index/1350:(index-2800)/610;
+    onyxAirship(W*(-.23+1.5*u+(index<1380?.38*(1-onyxEase(0,.64,u)):0)-.085*drift),horizon*.385,.92*span/570,t);
+  }
+  if(party>0){
+    ctx.save();ctx.globalAlpha=party*(.84-.5*onyxEase(3340,3420,index)*onyxEase(3550,3500,index));
+    for(const side of [-1,1])onyxBeams(W*(.5-side*.37),horizon-4,span*.7,t,side);
+    ctx.restore();
+  }
+  if(index>3360){
+    ctx.save();ctx.globalAlpha=onyxEase(3360,3420,index);onyxFireworks(t);ctx.restore();
+  }
+  sceneRect(0,horizon,W,H-horizon,onyxGradient(horizon,H*.36,[[0,'#682579'],[.25,'#271443'],[.65,'#100e31'],[1,'#080926']]));
+  if(d>0)onyxGlow(x,horizon,Math.min(W,radius),.225*H,'#ff537d');
+  // Fine, broken reflections at the far salt shore, before the first
+  // individually resolved grid rows. Keep them fixed to the scenery.
+  const shore=onyxTile('shore',1080,152,g=>{
+    for(let i=0;i<216;i++){
+      const u=polishHash(i+52),v=polishHash(i*17);
+      g.fillStyle=i%4?'#ec68c037':'#64caff4e';
+      g.fillRect(u*1080,v*v*150,10+28*polishHash(i),1.2);
+    }
+  });
+  ctx.drawImage(shore,-W*(.18+.1*drift),horizon,W*1.42,span*.21);
+  if(enclosed>0){
+    ctx.save();ctx.globalAlpha=enclosed;sceneRect(0,0,W,H,'#0c1037');ctx.restore();
+  }
+}
+
+// Give the grid a world-space pitch. Only the bright outside rails mark the
+// drivable width. The transverse lines attenuate as they become subpixel.
+function drawOnyxDeck(roads,horizon){
+  if(!roads.length)return;
+  // Distant return bends above a crest disappear in the same haze as
+  // their signs and grates. Keep the much taller stage visible beyond it.
+  for(const r of roads){
+    if(r.distance>98&&r.segIdx<ONYX_OPEN)r.visibility=onyxEase(161,98,r.distance);
+  }
+  const slices=coastDeckSlices(roads);
+  const surface=onyxGradient(horizon-60,H*.42,[[0,'#2d1950'],[.24,'#171237'],[.49,'#0c0d28'],[1,'#060818']]);
+  for(let i=0;i<slices.length;){
+    if(!slices[i].isVisible){i++;continue;}
+    const start=i;
+    while(i+1<slices.length&&slices[i+1].isVisible)i++;
+    const end=i++,far=slices[end].y2,near=slices[start].y1;
+    if(far<horizon){
+      const blend=onyxGradient(far,horizon-far,[[0,'#68257940'],[1,'#682579']]);
+      sceneRect(0,far,W,Math.min(horizon+1,near)-far,blend);
+    }
+    if(!slices[start].visibility)continue;
+    const strip=(a,b,color)=>{
+      ctx.beginPath();traceCoastRibbon(ctx,slices,start,end,a,b);
+      ctx.fillStyle=color;ctx.fill();
+    };
+    strip(-1,1,surface);
+    // Long continuous strokes meet the same vertices as the transverse grid.
+    for(const outside of [true,false]){
+      ctx.beginPath();
+      for(let k=-15;k<=15;k++){
+        if((Math.abs(k)>3)!==outside||Math.abs(k)===3)continue;
+        const m=k/3,a=slices[start];
+        ctx.moveTo(a.rx1+m*a.w1,a.y1);
+        for(let j=start;j<=end;j++){
+          const r=slices[j];if(r.distance>94)break;
+          ctx.lineTo(r.rx2+m*r.w2,r.y2);
+        }
+      }
+      ctx.strokeStyle=outside?'#5c39aa':'#1b3971';ctx.lineWidth=outside?1:1.55;ctx.stroke();
+    }
+    for(let j=start;j<=end;j++){
+      const r=slices[j];
+      if(r.distance>86)break;
+      if(r.segIdx%3===0){
+        const h=Math.min(2.35,(r.y1-r.y2)*.31);
+        sceneRect(0,r.y2,W,h,'#6846b4');
+        sceneRect(r.rx2-r.w2,r.y2,2*r.w2,h,'#224782');
+      }
+    }
+    for(const side of [-1,1]){
+      const rail=(a,b,c)=>strip(a*side,b*side,c);
+      const light=side<0?'#ff45c4':'#56e8ff';
+      rail(.83,1.08,light+'0b');rail(.91,1.05,light+'16');
+      rail(.965,1.026,light+'50');rail(.986,1.008,light);
+      rail(.991,1,'#fef5ff');rail(1.055,1.065,light+'bc');
+    }
+    for(let j=start;j<=end;j++){
+      const r=slices[j];
+      if(r.distance>90)break;
+      if(r.segIdx%6===0){
+        for(const side of [-1,1]){
+          ctx.beginPath();traceCoastRibbon(ctx,slices,j,j,side*1.019,side*1.06);
+          ctx.fillStyle=side<0?'#ffe5f1':'#deffff';ctx.fill();
+        }
+      }
+    }
+    if(slices[end].visibility<1){
+      let j=end;
+      while(j>start&&slices[j].visibility<1)j--;
+      const fog=onyxGradient(far,Math.max(.5,slices[j].y1-far),[[0,'#762d88'],[1,'#61246100']]);
+      ctx.save();ctx.globalAlpha*=1-slices[end].visibility;
+      sceneRect(0,far,W,slices[j].y1-far,fog);ctx.restore();
+    }
+  }
+  prepareOnyxShell(roads);
+  prepareOnyxChrome(roads,horizon);
+}
+function onyxTailReflection(x,y,w,h,lean){
+  if(w<17)return;
+  ctx.save();ctx.translate(x,y-h*.045);ctx.rotate(-lean);
+  ctx.globalAlpha*=.64;
+  onyxGlow(0,h*.09,w*.54,h*.42,'#99216b');
+  for(const s of [-1,1]){
+    const a=s*w*.29;
+    const c=onyxGradient(0,h*.87,[[0,'#ff314dcd'],[.46,'#ff225966'],[1,'#cb136c00']]);
+    scenePoly([[a-w*.112,0],[a+w*.112,0],[a*1.15+w*.06,h*.87],[a*1.15-w*.06,h*.87]],c);
+    sceneRect(a-w*.078,h*.035,w*.156,h*.036,'#ff856d');
+  }
+  ctx.restore();
+}
+
+// On this reflective surface the rail and its reflection make even small
+// offsets visible. Pivot the pan about the car at its contact depth so the
+// view down the bend doesn't shift the lane out from under the rear wheels.
+function onyxCameraLane(){
+  const half=(CAMERA_DEPTH+player.fovOffset)*ROAD_WIDTH*W/(2*getPlayerContactDistance());
+  return player.x-(getPlayerRenderPose().x-W*.5+curveCamera.look*W)/half;
+}
+
+function seedOnyxSet(){
+  for(let i=ONYX_PEAKS-70;i<=ONYX_CHROME;i++)segments[i].onyxProfile=onyxProfile(i);
+  const place=(index,kind,lane,size=1)=>{
+    const segment=segments[index-1];
+    if(segment)(segment.onyx??=[]).push({kind,lane,size});
+  };
+  // Festival gates, two satellite dance tents and a quieter lake shore.
+  for(const [a,b] of [[0,ONYX_LAKE],[ONYX_OPEN,3385],[3524,ONYX_LENGTH+100]]){
+    for(let i=a+21;i<b;i+=54){
+      const alternate=Math.floor(i/54)%2?1:-1;
+      place(i,'palm',-alternate*1.72,1.08);place(i+7,'palm',alternate*2.35,.93);
+      place(i+16,'stack',alternate*1.48,.93);place(i+31,'flag',-alternate*1.33);
+      place(i+41,'crowd',alternate*2.14);place(i+44,'crowd',-alternate*2.06,.88);
+    }
+  }
+  for(const [i,s] of [[68,-1],[249,1],[453,-1],[3145,1],[3268,-1],[3578,1]]){
+    place(i,'tent',s*3.48);place(i-12,'crowd',s*2.65,1.25);
+  }
+  for(const [i,s] of [[630,1],[786,-1],[1015,1],[1183,-1]]){
+    place(i,'palm',s*2.62);place(i+10,'palm',s*3.27,.82);
+    place(i-8,'flag',s*1.54);
+  }
+  for(let i=ONYX_LAKE+8;i<ONYX_TUNNEL-28;i+=31){
+    const side=i%2?1:-1;
+    place(i,'marker',side*1.15);place(i,'marker',-side*1.15);
+  }
+  for(let i=3380;i<=3510;i+=22){
+    for(const s of [-1,1]){
+      place(i,'crowd',s*2.12);
+      if((i-3380)%44===0)place(i+6,'stack',s*1.95,1.18);
+    }
+  }
+  for(const s of [-1,1]){
+    place(ONYX_STAGE,'stack',s*1.88,1.64);
+    place(ONYX_STAGE,'stack',s*2.97,1.82);
+    place(ONYX_LENGTH,'stack',s*1.62,1.22);
+    place(ONYX_LENGTH,'flag',s*2.31,1.52);
+  }
+}
+function onyxPalm(seed){
+  return onyxTile('palm'+seed,420,560,g=>{
+    drawMiamiPalm(210,551,1.82,seed,0,1,false,{
+      leaves:['#16091f','#140926','#2d1042','#671445'],outline:'#ff489d',rib:'#b22084',glow:'#ff218c',tip:'#ff8ac4'
+    },g);
+  });
+}
+function onyxStack(t){
+  const c=onyxTile('speaker',144,448,g=>{
+    const f=g.createLinearGradient(0,0,144,0);
+    for(const [k,col] of [[0,'#faf4ff'],[.04,'#b53492'],[.1,'#371947'],[.5,'#19152e'],[.89,'#282147'],[.98,'#a996fd'],[1,'#fff']])f.addColorStop(k,col);
+    g.fillStyle=f;g.fillRect(0,0,144,448);
+    for(const y of [76,224,372]){
+      g.fillStyle='#100b22';g.fillRect(9,y-72,126,144);
+      g.fillStyle='#493067';
+      for(const x of [16,126])for(const dy of [-64,64])g.fillRect(x,y+dy,4,4);
+      const cone=g.createRadialGradient(72,y,10,72,y,58);
+      for(const [u,col] of [[0,'#18112d'],[.64,'#482663'],[.77,'#0b0921'],[.92,'#563c81'],[1,'#0b0a15']])cone.addColorStop(u,col);
+      g.fillStyle=cone;g.beginPath();g.arc(72,y,58,0,Math.PI*2);g.fill();
+      g.lineWidth=2;g.strokeStyle=y===224?'#3dcaff':'#f749b7';g.stroke();
+    }
+  });
+  ctx.drawImage(c,-36,-224,72,224);
+  const pulse=Math.pow((1+Math.cos(t*14.45))*.5,4);
+  for(const y of [-38,-112,-186]){
+    sceneEllipse(0,y,11+3*pulse,11+3*pulse,y===-112?'#50cfff':'#fc42a7');
+    sceneEllipse(0,y,10+2*pulse,10+2*pulse,'#110e23');
+    sceneEllipse(-2,y-2,7,5,'#483559');
+  }
+  sceneRect(-29,-224,58,2,'#fff3ca');
+}
+function onyxFlag(s){
+  ctx.scale(s,1);
+  sceneRect(-2,-169,4,169,'#241435');
+  scenePoly([[0,-169],[59,-152],[52,-48],[0,-67]],'#24143e','#ff5298');
+  scenePoly([[3,-167],[57,-151],[56,-137],[3,-153]],'#ff6ba1');
+  sceneLine([[3,-83],[28,-66],[51,-72]],'#53ebff',3);
+  ctx.save();ctx.translate(29,-112);ctx.rotate(-s*Math.PI*.5);ctx.scale(1,s);
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='italic 900 25px sans-serif';ctx.fillStyle='#ffe2c4';ctx.fillText('89.9',0,0);
+  ctx.restore();
+}
+function onyxCrowd(t,seed){
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  for(let j=0;j<14;j++){
+    const x=(j*31%14-6.5)*12,phase=seed+j*13.4;
+    const wave=Math.sin(t*7.22+phase),s=j%2?1:-1;
+    const h=32+6*Math.cos(phase)+3*wave;
+    const col=j<6?'#541251':'#110c29',shirt=['#741064','#1c3970','#20103e','#e12482'][j%4];
+    sceneLine([[x-5,-2],[x,-h*.5],[x+5,-2]],col,5);
+    sceneLine([[x,-h*.42],[x+s*2,-h]],shirt,10);
+    for(const k of [-1,1]){
+      const up=(j+k)%3!==0;
+      const arm=[[x+s*2,-h+3],[x+k*10,-h+(up?-5:10)],[x+k*10+wave*5,-h+(up?-16:6)+wave*4]];
+      sceneLine(arm,col,4);
+      if(j%3===0)sceneEllipse(arm[2][0],arm[2][1],2,2,k<0?'#62f6ff':'#ffb950');
+    }
+    sceneEllipse(x+s*2,-h-5,5,6,col);
+    if(j%4===0)sceneRect(x-4,-h-8,11,2,'#ffb37d');
+  }
+  sceneRect(-89,-11,178,11,'#21143d');sceneRect(-89,-12,178,2,'#e430a7');
+  ctx.restore();
+}
+function onyxMirrorBall(t){
+  const disco=onyxTile('disco',256,256,g=>{
+    g.beginPath();g.arc(128,128,127,0,Math.PI*2);g.clip();
+    g.fillStyle='#190e42';g.fillRect(0,0,256,256);
+    for(let j=-10;j<10;j++){
+      const lat=Math.PI*j/20,next=Math.PI*(j+1)/20;
+      const ry=128*Math.sin(lat),r=128*Math.cos((lat+next)*.5);
+      for(let i=-12;i<12;i++){
+        const a=i*Math.PI/24,b=(i+1)*Math.PI/24;
+        const ink=['#ffebc1','#f66ca6','#7c3bb6','#c88ede','#66208a','#282163','#87e7ff','#fe467c'];
+        const u=(j+10)*24+i+12;
+        g.fillStyle=ink[Math.floor(polishHash(u)*8)];
+        g.fillRect(128+r*Math.sin(a),128+ry,r*(Math.sin(b)-Math.sin(a))-1,128*Math.sin(next)-ry-1);
+      }
+    }
+    const glow=g.createRadialGradient(96,74,0,121,125,133);
+    glow.addColorStop(0,'#ffffeeed');glow.addColorStop(.4,'#ffeebc20');glow.addColorStop(.8,'#150c554f');glow.addColorStop(1,'#9bfeffb5');
+    g.fillStyle=glow;g.fillRect(0,0,256,256);
+  });
+  ctx.drawImage(disco,-60,-60,120,120);
+  for(let j=0;j<4;j++){
+    const a=t*1.9+j*Math.PI*.5;
+    onyxSpark(50*Math.cos(a),(j-1.6)*23,11+8*Math.sin(a*2),'#fffdfd');
+  }
+}
+function onyxTent(t){
+  scenePoly([[-206,0],[0,-286],[206,0]],'#2a103f');
+  for(const s of [-1,1]){
+    sceneLine([[s*201,0],[0,-286]],'#ff328e',12);
+    sceneLine([[s*201,0],[0,-286]],'#fff4d1',3);
+    sceneLine([[s*166,0],[0,-239]],'#6affff',5);
+    for(let k=0;k<8;k++)sceneLine([[s*(173-k*21),-k*30],[s*(178-k*21),-34-k*30]],'#ff77de',3);
+    onyxBeams(s*144,-25,373,t,-s);
+  }
+  sceneRect(-3,-266,6,83,'#ffd7fd');
+  onyxGlow(0,-120,146,153,'#ff49d2');
+  ctx.save();ctx.translate(0,-122);onyxMirrorBall(t);ctx.restore();
+  for(let i=0;i<5;i++)sceneRect(-145+i*7,-35+i*7,290-i*14,4,i%2?'#ff7ede':'#6addff');
+  ctx.save();ctx.scale(1.44,.94);onyxCrowd(t,10);ctx.restore();
+}
+function drawOnyxBooth(t){
+  // The driver passes between the truss legs, directly below the decks.
+  for(const s of [-1,1]){
+    sceneRect(s*112,0,s*21,-177,'#160d32');
+    sceneRect(s*112,0,s*3,-177,'#ff9bdf');sceneRect(s*128,0,s*3,-177,'#59f7ff');
+    for(let k=0;k<5;k++)sceneLine([[s*128,-k*29],[s*113,-14-k*29],[s*128,-29-k*29]],'#6378fb',3);
+    onyxBeams(s*146,-159,455,t,-s);
+    sceneLine([[s*358,-161],[s*198,-244],[s*48,-181]],'#ff3499',10);
+    sceneLine([[s*358,-161],[s*198,-244],[s*48,-181]],'#fffad3',3);
+  }
+  const bounce=4*Math.sin(t*7.22);
+  scenePoly([[-33,-181],[-24,-225+bounce],[10,-230+bounce],[34,-181]],'#190d2f');
+  sceneLine([[-16,-218+bounce],[-36,-233+bounce],[-53+8*Math.sin(t*3),-274+bounce]],'#140e2c',11);
+  sceneLine([[11,-219+bounce],[29,-208],[48,-192]],'#140e2c',11);
+  sceneEllipse(-7,-242+bounce,16,19,'#110d27');
+  sceneLine([[-25,-240+bounce],[-20,-259+bounce],[-6,-264+bounce],[7,-258+bounce],[11,-242+bounce]],'#313057',4);
+  for(const s of [-1,1]){
+    sceneRect(s*17-11,-249+bounce,8,15,'#47efff');
+    sceneRect(s*76-28,-195,56,8,'#140822');
+    sceneEllipse(s*76,-195,22,3,'#7bf7fb');
+  }
+  scenePoly([[-182,-186],[182,-186],[150,-129],[-150,-129]],'#151032','#ff5bb6');
+  sceneRect(-153,-133,306,4,'#e0fffd');sceneRect(-164,-186,328,4,'#ff6bad');
+  for(const s of [-1,1])for(let i=0;i<10;i++){
+    const h=8+24*(.5+.5*Math.sin(i*.72+t*7.22));
+    sceneRect(s*(83+7*i)-2,-141-h,5,h,i<5?'#44efff':'#fd52c6');
+  }
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='italic 900 37px sans-serif';
+  ctx.fillStyle=onyxGradient(-179,37,[[0,'#a5eaff'],[.46,'#fff'],[.5,'#8e67db'],[1,'#ffd4ef']]);
+  ctx.fillText('89.9 FM',0,-157);
+}
+function drawOnyxProps(r){
+  const items=segments[r.segIdx].onyx,stage=r.segIdx===ONYX_STAGE-1,finish=r.segIdx===ONYX_LENGTH-1;
+  if(!items&&!stage)return;
+  const w=r.w2,t=raceElapsed*.001;
+  ctx.save();
+  ctx.beginPath();ctx.rect(0,0,W,r.clipY);ctx.clip();
+  for(const item of items||[]){
+    const {kind,lane,size}=item,x=r.rx2+w*lane,k=w*size/100,s=Math.sign(lane);
+    const reach=kind==='tent'?415:kind==='marker'?10:138;
+    const alpha=onyxEase(kind==='crowd'?86:183,kind==='crowd'?49:110,r.distance);
+    if(alpha<=0||x+reach*k<0||x-reach*k>W||r.y2-350*k>r.clipY)continue;
+    ctx.save();ctx.globalAlpha*=alpha;ctx.translate(x,r.y2);ctx.scale(k,k);
+    if(kind==='stack'||kind==='tent'||kind==='crowd'){
+      const width=kind==='stack'?64:165;
+      sceneEllipse(0,-2,width,6,'#0d091fb5');
+      onyxGlow(0,-8,width,16,s<0?'#802380':'#1f5598');
+    }
+    if(kind==='palm'){
+      ctx.scale(s,1);ctx.drawImage(onyxPalm(r.segIdx%4),-115,-301,230,306);
+    }else if(kind==='flag')onyxFlag(s);
+    else if(kind==='stack')onyxStack(t);
+    else if(kind==='tent')onyxTent(t);
+    else if(kind==='crowd')onyxCrowd(t,r.segIdx);
+    else if(kind==='marker'){
+      sceneRect(-3,-23,6,23,'#0b0925');sceneRect(-3,-23,6,6,s<0?'#ff80d2':'#82faff');
+    }
+    ctx.restore();
+  }
+  if(stage||finish){
+    ctx.translate(r.rx2,r.y2);ctx.scale(w/100,w/100);
+    ctx.globalAlpha*=onyxEase(212,141,r.distance);
+    if(stage)drawOnyxBooth(t);else onyxFinish();
+  }
+  ctx.restore();
+}
+
+function onyxFinish(){
+  for(const s of [-1,1]){
+    sceneRect(111*s,0,13*s,-155,'#180d35');sceneRect(111*s,0,3*s,-155,s<0?'#ff8fd9':'#7af4ff');
+    for(let i=0;i<9;i++)sceneLine([[113*s,-i*14],[124*s,-7-i*14],[113*s,-14-i*14]],'#bb75ce',2);
+  }
+  scenePoly([[-138,-163],[138,-163],[121,-121],[-121,-121]],'#251238','#ff6ada');
+  for(const s of [-1,1])for(let i=0;i<3;i++)for(let j=0;j<3;j++)
+    sceneRect(s*(91+i*10),-157+j*10,s*10,10,(i+j)%2?'#171332':'#fff');
+  ctx.font='italic 900 29px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle=onyxGradient(-156,28,[[0,'#83ecff'],[.47,'#ffffff'],[.51,'#aa7bd4'],[1,'#ffb8ec']]);
+  ctx.fillText('ONYX LAKE',0,-141,172);
+}
+function onyxRail(r){
+  // Low slatted barricades separate the dancers from the racing line.
+  const i=r.segIdx,taper=k=>k<ONYX_LAKE?onyxEase(ONYX_LAKE,ONYX_LAKE-17,k):onyxEase(ONYX_OPEN,ONYX_OPEN+17,k);
+  for(const s of [-1,1]){
+    const x=r.rx1+s*r.w1*1.13,u=r.rx2+s*r.w2*1.13;
+    if(Math.min(x,u)>W||Math.max(x,u)<0)continue;
+    const h=r.w1*.103*taper(i),k=r.w2*.103*taper(i+1);
+    scenePoly([[x,r.y1],[u,r.y2],[u,r.y2-k],[x,r.y1-h]],i%4?'#211033':'#472055');
+    sceneLine([[x,r.y1-h],[u,r.y2-k]],s<0?'#ff68c2':'#58ebff',clamp(k*.17,1,3));
+  }
+}
+
+// Both sides of the lake fold up along the same grid that becomes the roof.
+// Points are in road half-widths. A shared section at each seam keeps the
+// tunnel attached through the corners, even while the turbo is zooming out.
+function onyxProfile(i){
+  const fold=onyxEase(ONYX_TUNNEL-99,ONYX_TUNNEL+10,i)*onyxEase(ONYX_CHROME,ONYX_CHROME-49,i);
+  const height=onyxEase(ONYX_PEAKS-70,ONYX_PEAKS+60,i)*onyxEase(ONYX_CHROME,ONYX_CHROME-48,i);
+  const wave=.5+.3*Math.cos(.067*i)+.2*Math.sin(.126*i);
+  const peak=height*(1.16+1.7*wave);
+  const slope=[1.11,0,1.56,peak*.16,2.2,peak*.49,3.55,peak,5.08,peak*.69,7,peak*.46];
+  const arch=[1.11,0,1.32,.56,1.31,1.25,1.06,1.89,.63,2.18,0,2.18];
+  return slope.map((v,k)=>v+(arch[k]-v)*fold);
+}
+function prepareOnyxShell(roads){
+  for(let i=0;i<roads.length;i++){
+    const r=roads[i],idx=r.segIdx;
+    if(r.distance>143)break;
+    if(idx<ONYX_PEAKS-70||idx>=ONYX_CHROME)continue;
+    const stride=r.distance<36?3:6;
+    let j=i;
+    while(j+1<roads.length&&(roads[j].segIdx+1)%stride!==0&&roads[j].segIdx+1<ONYX_CHROME)j++;
+    r.shellEnd=roads[j];i=j;
+  }
+}
+function onyxArch(start,end){
+  const a=segments[start.segIdx].onyxProfile,b=segments[end.segIdx+1].onyxProfile;
+  const i=end.segIdx+1,inside=i>=ONYX_TUNNEL-35&&i<ONYX_CHROME-24;
+  const front=inside?'#090e31':'#20104c';
+  const rim=inside?'#457aff':'#bc55ec',accent=inside?'#5fedff':'#ff72d9';
+  ctx.save();
+  ctx.globalAlpha*=onyxEase(144,83,start.distance)*onyxEase(ONYX_PEAKS-70,ONYX_PEAKS-15,i)*onyxEase(ONYX_CHROME,ONYX_CHROME-21,i);
+  // A crest may hide the feet of the hills. Leave the skyline above it.
+  if(start.y1>start.clipY+1&&start.clipY<H){
+    ctx.beginPath();ctx.rect(0,0,W,start.clipY);ctx.clip();
+  }
+  for(const s of [-1,1]){
+    const path=new Path2D(),mesh=new Path2D(),edge=new Path2D();
+    for(let k=0;k<a.length;k+=2){
+      const x=start.rx1+s*start.w1*a[k],y=start.y1-start.w1*a[k+1];
+      const u=end.rx2+s*end.w2*b[k],v=end.y2-end.w2*b[k+1];
+      if(k===0){path.moveTo(x,y);edge.moveTo(u,v);}
+      else{path.lineTo(x,y);edge.lineTo(u,v);}
+      if(k!==10||s===1){mesh.moveTo(x,y);mesh.lineTo(u,v);}
+    }
+    for(let k=b.length-2;k>=0;k-=2)path.lineTo(end.rx2+s*end.w2*b[k],end.y2-end.w2*b[k+1]);
+    path.closePath();
+    ctx.fillStyle=front;ctx.fill(path);
+    ctx.lineWidth=1.35;ctx.strokeStyle=front;ctx.stroke(path);
+    ctx.strokeStyle=rim;ctx.lineWidth=clamp(start.w1*.012,.7,2.65);ctx.stroke(mesh);
+    if(i%6===0){
+      const strong=i%24===0;
+      if(strong){
+        ctx.strokeStyle=inside?'#2a52c9':'#8c2bb6';ctx.lineWidth=clamp(end.w2*.073,1.4,14);ctx.stroke(edge);
+      }
+      ctx.strokeStyle=strong?accent:rim;ctx.lineWidth=clamp(end.w2*(strong?.023:.012),.7,4.2);ctx.stroke(edge);
+    }
+  }
+  ctx.restore();
+}
+
+// The mirrors show the actual field, with compressed depth like a convex
+// mirror. Render each reflection once, then mask it to the visible facets.
+function onyxReflection(s,horizon,roads){
+  const c=onyxTile('chrome'+s,W,H,()=>{});
+  if(c.width!==W||c.height!==H){c.width=W;c.height=H;}
+  const screen=ctx;
+  try{
+    ctx=c.getContext('2d');
+    const paint=onyxGradient(horizon-H*.55,H*.81,[
+      [0,'#1c1e57'],[.19,'#3853a0'],[.34,'#864eaa'],[.45,'#ff73b7'],[.58,'#ffbd91'],
+      [.64,'#fff1c8'],[.666,'#d7fafd'],[.677,'#838dec'],[.68,'#2a1c66'],[.74,'#150f38'],[.9,'#272757'],[1,'#655087']
+    ]);
+    sceneRect(0,0,W,H,paint);
+    const sunX=W*(.5+s*(.388+.106*Math.sin(player.z/SEGMENT_LENGTH*.011)))-curveCamera.look*W*.4;
+    ctx.save();ctx.translate(sunX,horizon-W*.222);ctx.scale(.59,1);
+    onyxSun(0,0,W*.228);ctx.restore();
+    // Inverted rows and pin lights along the reflected shore.
+    for(let j=0;j<7;j++){
+      const y=horizon+H*(.011+.006*j*j);
+      sceneRect(0,y,W,1.5,'#725cc0');
+    }
+    const ridge=onyxTile('mesh',1440,200,g=>onyxRange(g,true));
+    ctx.globalAlpha=.54;
+    ctx.drawImage(ridge,-W*.7-curveCamera.look*W*.4,horizon-W*.145,W*2.35,W*.145);
+    ctx.globalAlpha=1;
+    sceneRect(0,horizon-4,W,2,'#eeffff');
+    const cars=[...opponents,player];
+    for(const car of cars){
+      const z=car===player?0:(car.z-player.z)/SEGMENT_LENGTH;
+      if(z< -18||z>85)continue;
+      const distance=21.5+z*.52;
+      const r=roads.find(row=>row.distance>=distance);
+      if(!r)continue;
+      // Interpolate at the moving car's depth, not the nearest panel seam.
+      const a=1-(r.distance-distance),w=r.w1+(r.w2-r.w1)*a;
+      const x=r.rx1+(r.rx2-r.rx1)*a+(s*1.46-car.x*.27)*w;
+      const y=r.y1+(r.y2-r.y1)*a-.075*w;
+      ctx.save();ctx.globalAlpha*=.73*onyxEase(85,55,z)*onyxEase(-18,-5,z);
+      ctx.translate(x,y);ctx.scale(-.78,.93);
+      drawCarSprite(0,0,w*.0056,car===player?'#ffcd37':car.color,false,0);
+      ctx.restore();
+    }
+  }finally{ctx=screen;}
+  return c;
+}
+function prepareOnyxChrome(roads,horizon){
+  if(roads[0].segIdx>=ONYX_OPEN||roads[roads.length-1].segIdx<ONYX_CHROME)return;
+  // Split at vanishing points too. A back-facing section of the inside
+  // wall would otherwise paint across the road in an S bend.
+  for(const s of [-1,1]){
+    let image;
+    const edge=(x,w)=>x+1.135*s*w;
+    const visible=r=>s*(edge(r.rx1,r.w1)-edge(r.rx2,r.w2))>0;
+    for(let i=0;i<roads.length;i++){
+      const a=roads[i];
+      if(a.distance>112||a.segIdx>=ONYX_OPEN)break;
+      if(a.segIdx<ONYX_CHROME||!visible(a))continue;
+      const id=Math.floor(a.segIdx/16),top=3.12+.72*polishHash(id+s*67);
+      const x=edge(a.rx1,a.w1),path=new Path2D();
+      path.moveTo(x,a.y1);
+      let j=i;
+      while(j+1<roads.length&&roads[j].segIdx+1<ONYX_OPEN&&(roads[j].segIdx+1)%16&&visible(roads[j+1]))j++;
+      const b=roads[j],u=edge(b.rx2,b.w2);
+      if(Math.min(x,u)>W+1||Math.max(x,u)<-1){i=j;continue;}
+      for(let k=i;k<=j;k++){
+        const r=roads[k];path.lineTo(edge(r.rx2,r.w2),r.y2);
+      }
+      path.lineTo(u,b.y2-top*b.w2);
+      path.lineTo(x,a.y1-top*a.w1);path.closePath();
+      image??=onyxReflection(s,horizon,roads);
+      (a.mirrors??=[]).push({s,x,u,path,top,b,image});
+      i=j;
+    }
+  }
+}
+function onyxPanel(a,{s,x,u,path,top,b,image}){
+  ctx.save();
+  ctx.globalAlpha*=onyxEase(112,58,a.distance);
+  ctx.strokeStyle='#c2b9ee';ctx.lineWidth=1.6;ctx.stroke(path);
+  ctx.clip(path);ctx.drawImage(image,0,0);
+  const w=Math.min(170,b.w2*1.28,Math.abs(x-u));
+  sceneRect(u,0,s*w*.072,H,'#211736');
+  sceneRect(u+s*w*.078,0,s*w*.011,H,'#ffffff');
+  sceneRect(x,0,-s*w*.017,H,'#482457');
+  const v=b.y2-top*b.w2;
+  scenePoly([[u,b.y2],[u+s*w*.32,v],[u+s*w*.72,v],[u+s*w*.15,b.y2]],'#fbefff35');
+  sceneLine([[u+s*w*.21,b.y2],[u+s*w*.69,v]],'#ffffffb0',.85);
+  sceneLine([[x,a.y1-top*a.w1],[u,v]],'#f9ffff',3);
+  if(w>12)onyxSpark(u+s*w*.085,v+4,Math.min(w*.14,9),'#ffffff');
+  ctx.restore();
+}
+function drawOnyxSlice(r){
+  if(r.mirrors)for(const panel of r.mirrors)onyxPanel(r,panel);
+  if(r.shellEnd)onyxArch(r,r.shellEnd);
+  drawOnyxProps(r);
+  if(r.isVisible&&(r.segIdx<ONYX_LAKE||r.segIdx>=ONYX_OPEN)&&r.distance<105)onyxRail(r);
+}
+
 // Coast to Coast uses the shared race projection and point-to-point finish.
 const COAST_LENGTH=3830,COAST_DRAW_DISTANCE=215;
 const COAST_RIVER_START=535,COAST_RIVER_END=748,COAST_PASS_ARCH=1728;
@@ -4756,6 +5495,8 @@ const LEVELS = [
     description: "The sun catches the shop windows on the boulevard. Up the hill, party guests lean over a pool terrace to watch the cars go by. A row of cones sends you down a lane barely wider than the villa gates." },
   { id: LEVEL_HIGHWAY, name: 'MIDNIGHT HIGHWAY', tag: 'VIOLET / AFTER HOURS', color: '#b88cff', segments: 1200,
     description: "Signs burn all night above the expressway. A bullet train cuts across the rooftops and is gone before the traffic below has cleared the bend. Beyond the tunnel, the apartment lights give way to the glow of the switchyard." },
+  { id: LEVEL_ONYX, name: 'ONYX LAKE', tag: '89.9 FM / SUMMER 1989', color: '#ff73b7', segments: ONYX_LENGTH,
+    description: "89.9 FM is broadcasting live from the salt flats. Chase the sunset through wireframe peaks and a canyon of chrome. Race beneath the DJ booth as the sun fills the sky." },
   { id: LEVEL_DREAM, name: 'DREAM ODYSSEY', tag: 'SURREAL WORLDS', color: '#00ffd2', segments: 2875,
     description: "Loose stones give way to snow and dark pines. On the far side of the mountain, a clock drips from a branch onto the road. The last tunnel takes you down where the daylight runs out." },
   { id: LEVEL_SPACE, name: 'SPACE WAVE', tag: 'COSMIC SPEED', color: '#ff00ff', segments: 1350,
@@ -4785,7 +5526,7 @@ const LEVELS = [
 ];
 
 const LEVEL_WORLDS = [
-  { id: 'night-run', name: 'NIGHT RUN', color: '#ff9dde', levels: [1, LEVEL_RIVER, LEVEL_HIGHWAY] },
+  { id: 'night-run', name: 'NIGHT RUN', color: '#ff9dde', levels: [1, LEVEL_RIVER, LEVEL_HIGHWAY, LEVEL_ONYX] },
   { id: 'road-trip', name: 'ROAD TRIP', color: '#ffbd85', levels: [2, LEVEL_HILLS, LEVEL_PARADISE, LEVEL_COAST] },
   { id: 'dreamland', name: 'DREAMLAND', color: '#cbb4ff', levels: [LEVEL_BACKYARD, LEVEL_COASTER, LEVEL_DREAM, LEVEL_DRIVE_IN] },
   { id: 'deep-space', name: 'DEEP SPACE', color: '#8ae7fb', levels: [LEVEL_SPACE, LEVEL_ORBITAL] },
@@ -4794,7 +5535,7 @@ const LEVEL_WORLDS = [
 function isFestivalCircuit(level){
   return level===LEVEL_VENICE||level===LEVEL_EGYPT||level===LEVEL_KYOTO;
 }
-function isPointToPoint(level=currentLevel){return level===LEVEL_DREAM||level===LEVEL_ORBITAL||level===LEVEL_COAST||level===LEVEL_RIVER||level===LEVEL_DRIVE_IN;}
+function isPointToPoint(level=currentLevel){return level===LEVEL_ONYX||level===LEVEL_DREAM||level===LEVEL_ORBITAL||level===LEVEL_COAST||level===LEVEL_RIVER||level===LEVEL_DRIVE_IN;}
 function usesRoadCamera(level){return level===LEVEL_DRIVE_IN||isWonderWorldCourse(level);}
 function isWorldCourse(level=currentLevel){return level===LEVEL_COASTER||level===LEVEL_BACKYARD||level===LEVEL_RIVER||usesRoadCamera(level);}
 function raceLapCount(level=currentLevel){
@@ -5210,6 +5951,8 @@ function buildSegments() {
         trackDef = buildDriveIn().track;
     } else if (currentLevel === LEVEL_COAST) {
         trackDef=buildCoastRoute();
+    } else if (currentLevel===LEVEL_ONYX) {
+        trackDef=buildOnyxRoute();
     } else if (currentLevel === LEVEL_ORBITAL) {
         trackDef=buildOrbitalRoute();
     } else if (currentLevel === LEVEL_PARADISE) {
@@ -5433,7 +6176,7 @@ function buildSegments() {
                     }
                 }
             }
-        } else if (currentLevel === LEVEL_SPACE || currentLevel===LEVEL_PARADISE || currentLevel===LEVEL_ORBITAL || currentLevel===LEVEL_COAST || isWorldCourse()) {
+        } else if (currentLevel === LEVEL_SPACE || currentLevel===LEVEL_PARADISE || currentLevel===LEVEL_ORBITAL || currentLevel===LEVEL_COAST || currentLevel===LEVEL_ONYX || isWorldCourse()) {
             // Space Wave keeps the track edges free of floating crystal spires.
         } else {
             // Level 1: Standard tree distribution
@@ -5484,6 +6227,7 @@ function buildSegments() {
     if(currentLevel===LEVEL_PARADISE)buildParadiseScenery();
     if(currentLevel===LEVEL_ORBITAL)buildOrbitalScenery();
     if(currentLevel===LEVEL_COAST)buildCoastScenery();
+    if(currentLevel===LEVEL_ONYX){buildOnyxFestival();return;}
     const laneOffsets = [-0.65, 0.65];
     
     // Adaptive Baustellen und Blitz-Items für die verschiedenen Strecken
@@ -6067,7 +6811,7 @@ function updateCurveCamera(dt){
   }else{
     let center=0,heading=0;
     for(let i=0;i<Math.ceil(lookAhead);i++){
-      heading+=getSeg(player.z+i*SEGMENT_LENGTH).curve*5;
+      heading+=roadBend(getSeg(player.z+i*SEGMENT_LENGTH));
       center+=heading;heading*=.85;
     }
     // Aim toward the upcoming road centre, with a bounded, gradual pan.
@@ -6078,8 +6822,9 @@ function updateCurveCamera(dt){
 
 // Use the remaining fraction of the first bend in both the renderer and
 // contact projection. A full step would move the entire verge at each seam.
+function roadBend(seg){return seg.curve*(currentLevel===LEVEL_ONYX?2.2:5);}
 function firstCurveStep(fraction){
-  const continuous=currentLevel===1||currentLevel===LEVEL_HILLS||currentLevel===LEVEL_PARADISE||currentLevel===LEVEL_ORBITAL||currentLevel===LEVEL_COAST;
+  const continuous=currentLevel===1||currentLevel===LEVEL_ONYX||currentLevel===LEVEL_HILLS||currentLevel===LEVEL_PARADISE||currentLevel===LEVEL_ORBITAL||currentLevel===LEVEL_COAST;
   return continuous?1-fraction:1;
 }
 
@@ -6253,7 +6998,7 @@ function drawProjectedFinishRow(road){
       currentLevel===LEVEL_HILLS?hillsRoadHalfWidth(segIdx+t):1;
     return {x,y,w:(road.w1+(road.w2-road.w1)*mix)*width};
   };
-  const columns=currentLevel===LEVEL_PARADISE||currentLevel===LEVEL_ORBITAL||currentLevel===LEVEL_COAST?12:10;
+  const columns=currentLevel===LEVEL_PARADISE||currentLevel===LEVEL_ORBITAL||currentLevel===LEVEL_COAST||currentLevel===LEVEL_ONYX?12:10;
   const a=at(start),b=at(end);
   ctx.save();
   ctx.beginPath();ctx.rect(0,0,W,clipY);ctx.clip();
@@ -22506,6 +23251,7 @@ function drawCarSprite(cx,cy,sc,color,isPlayer,lean=0,thrust=0,hit=0,isBoosting=
   const {bw,bh,px,py,pivotY}=getCarGeometry(cx,cy,sc,isPlayer);if(bw<8)return;
   const body=hit>0?'#ffd7d7':isPlayer?'#ffc521':color;
   const bumper=hit>0?'#ffffff':isPlayer?'#efa619':shadeColor(color,-18);
+  if(currentLevel===LEVEL_ONYX)onyxTailReflection(cx,cy,bw,bh,lean);
   const ports=getCarExhausts(cx,cy,sc,isPlayer);
   const screenPorts=getCarExhausts(cx,cy,sc,isPlayer,lean);
   const rect=(x,y,w,h)=>ctx.fillRect(px+bw*x,py+bh*y,bw*w,bh*h);
@@ -26835,7 +27581,8 @@ function render(ts) {
 
   if(isWorldCourse()){renderWorldCourse(activeWorldCourse());return;}
   worldDepthRenderer?.hide();
-  if(currentLevel===LEVEL_COAST){drawCoastBackdrop(horizonY,startSegIdx);}
+  if(currentLevel===LEVEL_ONYX)drawOnyxSky(horizonY,startSegIdx+percent);
+  else if(currentLevel===LEVEL_COAST){drawCoastBackdrop(horizonY,startSegIdx);}
   else if(currentLevel===LEVEL_ORBITAL){drawOrbitalBackdrop(horizonY);}
   else {
   const sunBuffer = sunR * 2, sunLoopW = W + sunBuffer * 2;
@@ -27480,7 +28227,7 @@ function render(ts) {
 
   }
 
-  const camZ = player.z, camX = player.x * ROAD_WIDTH * 0.82, camY = CAMERA_HEIGHT + playerY; 
+  const camZ = player.z, camX = currentLevel===LEVEL_ONYX ? onyxCameraLane()*ROAD_WIDTH : player.x*ROAD_WIDTH*.82, camY = CAMERA_HEIGHT + playerY;
   let curveOffset = 0, curveDX = 0, maxY = H, spriteCount = 0;
 
   const getCleanSpriteFromPool = () => {
@@ -27548,7 +28295,7 @@ function render(ts) {
   // A distant return bend cannot be represented as an isolated road ribbon
   // above this hilly panorama. Fade its terrain and scenery together, before
   // that remote section, with a world-distance fade rather than a hard cutoff.
-  const currentDrawDistance = currentLevel === LEVEL_SPACE ? 450 : currentLevel===LEVEL_HILLS?155:currentLevel===LEVEL_PARADISE?210:currentLevel===LEVEL_ORBITAL?ORBITAL_DRAW_DISTANCE:currentLevel===LEVEL_COAST?COAST_DRAW_DISTANCE:DRAW_DISTANCE;
+  const currentDrawDistance = currentLevel === LEVEL_SPACE ? 450 : currentLevel===LEVEL_HILLS?155:currentLevel===LEVEL_PARADISE?210:currentLevel===LEVEL_ORBITAL?ORBITAL_DRAW_DISTANCE:currentLevel===LEVEL_COAST?COAST_DRAW_DISTANCE:currentLevel===LEVEL_ONYX?ONYX_VIEW:DRAW_DISTANCE;
   const orbitalActors=currentLevel===LEVEL_ORBITAL?orbitalMovingActors(camZ/SEGMENT_LENGTH):null;
   const visibleHighwayTraffic = highwayPolice ? [...highwayTraffic, highwayPolice] : highwayTraffic;
   const projectVehicle = (worldZ, laneX, seg, segmentZ, curveStart, curveEnd) => {
@@ -27565,10 +28312,10 @@ function render(ts) {
     const lapOffset = (!isPointToPoint() && segIdx < startSegIdx) ? TRACK_LENGTH : 0; const segWorldZ = seg.worldZ + lapOffset;
     
     // Die Projektion muss gemacht werden
-    const coastal=currentLevel===2, clippedRoad=coastal||currentLevel===LEVEL_HILLS||currentLevel===LEVEL_PARADISE||currentLevel===LEVEL_ORBITAL||currentLevel===LEVEL_COAST, nearZ=camZ+64;
+    const coastal=currentLevel===2, clippedRoad=currentLevel===LEVEL_ONYX||coastal||currentLevel===LEVEL_HILLS||currentLevel===LEVEL_PARADISE||currentLevel===LEVEL_ORBITAL||currentLevel===LEVEL_COAST, nearZ=camZ+64;
     if(clippedRoad && segWorldZ+SEGMENT_LENGTH<=nearZ){
       const step=n===0?firstCurveStep(percent):1;
-      curveDX+=seg.curve*5*step;curveOffset+=curveDX*step;curveDX*=Math.pow(.85,step);
+      curveDX+=roadBend(seg)*step;curveOffset+=curveDX*step;curveDX*=Math.pow(.85,step);
       continue;
     }
     const firstZ=clippedRoad?Math.max(segWorldZ,nearZ):segWorldZ;
@@ -27589,7 +28336,7 @@ function render(ts) {
     
     // Immer Kurven-Mathematik fortführen
     const curveStep=n===0?firstCurveStep(percent):1;
-    curveDX+=seg.curve*5*curveStep;curveOffset+=curveDX*curveStep;curveDX*=Math.pow(.85,curveStep);
+    curveDX+=roadBend(seg)*curveStep;curveOffset+=curveDX*curveStep;curveDX*=Math.pow(.85,curveStep);
     seg.curveOffsetEnd=curveOffset;
 
     const rx2 = p2.x + curveOffset - lookOffset;
@@ -28168,6 +28915,7 @@ function render(ts) {
     }
   }
 
+  if(currentLevel===LEVEL_ONYX)drawOnyxDeck(segmentsToDraw,horizonY);
   if(currentLevel===LEVEL_ORBITAL)drawOrbitalDeck(segmentsToDraw);
   const coastSnowShed=currentLevel===LEVEL_COAST?segmentsToDraw.filter(road=>road.segIdx>=1510&&road.segIdx<1552):null;
   if(currentLevel===LEVEL_COAST){
@@ -28215,7 +28963,9 @@ function render(ts) {
     if(roadSeg.visibility<1){ctx.save();ctx.globalAlpha*=roadSeg.visibility;}
     
     // 1. Draw the road segment (underlying pavement, barriers, cliffs, ocean, flora etc.)
-    if(currentLevel===LEVEL_COAST){
+    if(currentLevel===LEVEL_ONYX){
+      drawOnyxSlice(roadSeg);
+    }else if(currentLevel===LEVEL_COAST){
       if(roadSeg===coastSnowShed[0])drawCoastSnowShed(coastSnowShed);
       drawCoastStructure(roadSeg);
     }else if(currentLevel===LEVEL_ORBITAL){
@@ -28573,6 +29323,7 @@ let currentLevel = 1;
 function selectLevel(lvl) {
   const level = LEVELS.find(item => item.id === lvl);
   if (!level) return;
+  if(currentLevel===LEVEL_ONYX&&lvl!==LEVEL_ONYX)onyxArt.clear();
   currentLevel = lvl;
   SEGMENT_COUNT = level.segments;
   panelStarts = lvl === LEVEL_SPACE ? [180, 360, 540, 720, 900, 1080, 1260] : [180, 380, 540, 700, 840, 1020];
@@ -29230,10 +29981,11 @@ function getPlayerCollisionX(){
   for(let n=0;n<=Math.ceil(distance/SEGMENT_LENGTH)+1;n++){
     const z=first+n*SEGMENT_LENGTH,seg=getSeg(z),before=offset;
     const step=n===0?firstCurveStep(player.z%SEGMENT_LENGTH/SEGMENT_LENGTH):1;
-    delta+=seg.curve*5*step;offset+=delta*step;delta*=Math.pow(.85,step);
+    delta+=roadBend(seg)*step;offset+=delta*step;delta*=Math.pow(.85,step);
     if(z+SEGMENT_LENGTH>=worldZ){
       const bend=before+(offset-before)*clamp((worldZ-z)/SEGMENT_LENGTH,0,1);
-      return player.x*.82+(getPlayerRenderPose().x-W/2+curveCamera.look*W-bend)/roadHalf;
+      const lane=currentLevel===LEVEL_ONYX?onyxCameraLane():player.x*.82;
+      return lane+(getPlayerRenderPose().x-W/2+curveCamera.look*W-bend)/roadHalf;
     }
   }
   return player.x;
@@ -29296,6 +30048,7 @@ function getRoadLimits(z,car=player) {
   if (currentLevel === 2) left = 1.05;
   if (currentLevel === LEVEL_HIGHWAY) left = right = 0.88;
   if (currentLevel === LEVEL_SPACE) left = right = 0.98;
+  if(currentLevel===LEVEL_ONYX)left=right=1.02;
   if(currentLevel===LEVEL_ORBITAL)left=right=orbitalProfile(segment.index).key==='glass'?.86:.92;
   if(currentLevel===LEVEL_PARADISE){
     const extra=paradiseRoadScale(z/150)-1;
