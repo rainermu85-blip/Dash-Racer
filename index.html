@@ -6550,8 +6550,10 @@ function addPolishScenery(){
     add(2450,'deep_diver',2.1,.82);// Nautilus crosses the open water in the final passage.
   }
   if(currentLevel===1){
-    for(const [i,kind,x,size]of[[140,'neon_pyramid',-2.5,1.2],[365,'neon_pyramid',2.55,1.0],[565,'chrome_orbit',-2.2,1.1],[820,'neon_pyramid',2.6,1.35],[1090,'chrome_orbit',-2.3,1.0]])add(i,kind,x,size);
-    for(const [index,kind,side] of [[374,'neon_arcade',-1],[782,'neon_motel',1]]){
+    for(const [index,kind,side] of [
+      [120,'neon_records',-1],[374,'neon_arcade',-1],[550,'neon_radio',1],
+      [782,'neon_motel',1],[1104,'neon_prism',-1]
+    ]){
       // A low frontage on the outside of each bend. Leave the opposite verge alone.
       for(let i=index-36;i<=index+6;i++){
         const s=segments[i];
@@ -6728,7 +6730,7 @@ function drawAsteroidCluster(seed,time){
     sceneEllipse(-r*.3,-r*.1,r*.2,r*.15,'#19192e');ctx.restore();
   }
 }
-// Two low, static 1989 shopfronts. Bake the sign glow, glass and tiny details
+// Low, static 1989 shopfronts. Bake the sign glow, glass and tiny details
 // once so each passing building costs a single sprite, even on a phone.
 const neonFrontages=new Map();
 function getNeonFrontage(kind){
@@ -6742,8 +6744,12 @@ function getNeonFrontage(kind){
     g.fill();
   };
   const night='#0c0821',plum='#271642',pink='#ff51ba',ice='#52e6f4',gold='#ffd483';
+  const disc=(x,y,r,ink)=>{g.fillStyle=ink;g.beginPath();g.arc(x,y,r,0,2*Math.PI);g.fill();};
   // Five columns per letter, independent of browser fonts and loading order.
   const letters={
+    B:[30,17,17,30,17,17,30],F:[31,16,16,30,16,16,16],I:[31,4,4,4,4,4,31],
+    P:[30,17,17,30,16,16,16],S:[15,16,16,14,1,1,30],
+    8:[14,17,17,14,17,17,14],9:[14,17,17,15,1,1,14],
     A:[14,17,17,31,17,17,17],C:[15,16,16,16,16,16,15],D:[30,17,17,17,17,17,30],
     E:[31,16,16,30,16,16,31],L:[16,16,16,16,16,16,31],M:[17,27,21,21,17,17,17],
     O:[14,17,17,17,17,17,14],R:[30,17,17,30,20,18,17],T:[31,4,4,4,4,4,4]
@@ -6759,7 +6765,101 @@ function getNeonFrontage(kind){
   poly('#150d2b',0,121,43,105,227,107,248,121,209,124,18,124);
   poly('#37204b',6,121,20,115,221,115,241,121);
   box(6,121,235,2,'#241739');
-  if(kind==='neon_arcade'){
+  if(kind==='neon_records'){
+    // The vinyl is part of the shop sign. Its centre label repeats in the FM studio.
+    box(12,39,200,78,plum);poly('#16112c',212,39,237,61,237,111,212,117);
+    box(12,39,200,3,pink);box(12,42,200,27,night);
+    box(20,77,184,35,'#824379');box(20,78,184,5,'#ffac80');
+    for(let i=0;i<10;i++){
+      const x=22+18*i;
+      if(i===6||i===7){
+        box(x,77,17,40,'#225079');poly('#4884aa',x,92,x+12,77,x+17,77,x,100);
+        box(x,99,16,2,ice);continue;
+      }
+      // Individual sleeves behind the window and bins of LPs below them.
+      const color=[ice,'#fa788d',gold,'#be89ff'][i%4];
+      box(x,84,15,15,night);box(x+1,85,13,13,color);disc(x+8,92,5,plum);disc(x+8,92,2,pink);
+      box(x,101,17,12,night);
+      for(let j=0;j<5;j++)box(x+j*3,103+j%3,2,6,j%2?'#724488':color);
+    }
+    for(const x of [16,73,127,164,203])box(x,77,3,40,'#5da3be');
+    box(7,68,210,10,night);box(7,68,210,3,ice);box(10,75,204,2,'#ee6ca0');
+    poly('#447fa9',217,68,241,78,241,80,217,71);
+    box(13,114,193,3,night);box(118,118,55,2,'#956a92');
+    box(93,20,104,23,night);box(90,18,110,2,pink);
+    sign('ORBIT',103,24,'#ffe79d','#ff4c74');
+    sign('RECORDS',85,45,'#a9ffff','#18a8df');
+    g.save();g.translate(49,39);g.rotate(-.30);
+    disc(0,0,35,pink);disc(0,0,33,night);
+    for(const r of [29,24,18]){
+      g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.strokeStyle='#493573';g.lineWidth=1;g.stroke();
+    }
+    poly('#8766c9',-6,-30,-16,-26,-21,-22,-9,-10,-4,-12);
+    poly('#644da1',7,29,18,24,10,10,5,13);
+    disc(0,0,12,'#ff5995');box(-10,-5,20,3,gold);disc(0,0,3,night);
+    g.strokeStyle=ice;g.lineWidth=3;g.beginPath();g.ellipse(0,0,46,10,0,-.7,Math.PI+.7);g.stroke();g.restore();
+  }else if(kind==='neon_radio'){
+    // A broadcast mast rises behind the studio. The window looks into the DJ booth.
+    for(const side of [-1,1]){
+      poly('#8762ae',44,5,46,5,45+side*16,90,42+side*15,90);
+      for(let i=0;i<5;i++){
+        const d=4+i*2,y=22+i*12;
+        poly('#73598b',45+side*d,y,45-side*(d+2),y+12,45-side*(d+2),y+14,45+side*d,y+2);
+      }
+    }
+    for(const y of [14,27]){box(26,y,38,2,'#bd91ca');box(26,y-3,2,8,pink);box(62,y-3,2,8,pink);}
+    box(43,2,5,5,'#ff5e7a');box(44,3,3,2,gold);
+    poly('#211338',10,94,58,77,222,77,238,88,238,116,10,116);
+    box(62,43,168,71,night);box(66,48,160,63,'#184670');
+    box(58,41,176,3,ice);box(62,45,168,2,'#9263cf');
+    box(62,107,168,3,ice);box(68,111,156,3,'#454287');
+    // Backlit radio dial across the eaves.
+    box(66,48,160,32,'#201139');
+    sign('89',77,51,gold,'#ff6921');box(114,68,5,4,gold);
+    sign('9',124,51,gold,'#ff6921');sign('FM',161,51,'#aaffff','#00bbec');
+    for(let i=0;i<38;i++)box(70+4*i,75,2,i%5?2:4,'#ca7f86');
+    box(143,71,2,9,'#ff6864');
+    box(71,81,148,24,'#4279a1');box(76,82,82,21,'#b0608e');
+    box(75,99,140,6,night);box(82,96,23,3,ice);
+    disc(115,89,6,night);box(108,88,3,5,ice);box(119,88,3,5,ice);
+    poly(night,105,100,112,92,118,92,128,100);
+    poly(night,125,91,139,84,141,86,127,93);box(137,84,2,17,night);
+    disc(151,90,8,night);disc(151,90,4,'#ff5995');box(148,88,6,1,gold);
+    for(let j=0;j<9;j++){
+      const h=[2,4,3,2,5,4,3,1,2][j];
+      for(let k=0;k<h;k++)box(165+j*6,97-3*k,4,2,k>3?pink:k>1?gold:ice);
+    }
+    for(const x of [71,159,216])box(x,80,3,26,night);
+    box(17,85,38,31,night);box(19,87,34,3,pink);box(24,92,24,23,'#29567a');box(35,92,2,23,night);
+    box(26,118,180,1,'#33618b');
+  }else if(kind==='neon_prism'){
+    // A glass canopy above the club doors, a lit stair and a queue behind ropes.
+    box(13,64,218,52,'#1c1335');box(24,73,193,39,night);
+    for(let i=0;i<3;i++){
+      box(9+i*5,65+i*5,228-i*10,2,i===0?pink:'#9b52c1');
+      box(23,87+i*7,197,2,'#472264');
+    }
+    poly('#662c83',42,82,120,7,199,82);poly('#272057',50,78,120,14,190,78);
+    poly('#37437e',55,76,120,16,98,76);poly('#953790',140,76,120,16,187,76);
+    for(const x of [49,81,120,159,191])poly('#8d7adc',119,14,x-1,78,x+1,78,121,14);
+    for(let j=1;j<=3;j++)box(120-16*j,14+j*15,32*j,1,'#b870ca');
+    poly(ice,40,81,120,5,200,81,194,81,120,12,46,81);
+    poly(pink,50,79,120,14,190,79,184,79,120,20,56,79);
+    box(62,49,116,34,night);box(62,49,116,2,'#db4cb8');
+    sign('PRISM',78,55,'#ffb7ee','#ff1687');
+    box(53,78,134,5,'#4e256d');box(53,78,134,2,ice);
+    box(92,83,56,24,'#ae4886');box(101,83,38,24,'#ff998c');box(118,83,4,24,night);
+    for(let j=0;j<4;j++)box(96-6*j,106+4*j,48+12*j,2,j%2?'#c86cb2':'#9382d6');
+    // Door staff and guests, in silhouette against the warm entry.
+    for(const [x,y,shirt] of [[97,106,night],[151,111,'#454495'],[166,115,'#a23683'],[179,115,'#357190'],[199,117,plum]]){
+      disc(x,y-23,4,night);box(x-4,y-19,9,10,shirt);box(x-4,y-9,3,9,night);box(x+2,y-9,3,9,night);
+      box(x-4,y-19,2,7,'#e37db6');
+    }
+    for(const x of [148,176,204]){
+      box(x,106,2,14,'#bb7695');disc(x+1,106,2,gold);
+      if(x<204)poly('#ec568d',x+1,107,x+14,110,x+28,107,x+28,109,x+14,112,x+1,109);
+    }
+  }else if(kind==='neon_arcade'){
     // Recessed glass doors, banks of cabinets and a stepped canopy.
     box(11,63,193,55,plum);poly('#181230',204,65,238,77,238,112,204,118);
     for(let x=19;x<194;x+=20){
@@ -6819,24 +6919,11 @@ function getNeonFrontage(kind){
   neonFrontages.set(kind,tile);
   return tile;
 }
-function drawNeonPyramid(){
-  scenePoly([[-110,0],[0,-205],[112,0]],'#18102e','#ff60d1');scenePoly([[0,-205],[112,0],[10,-15]],'#2c1b48','#8f72e2');
-  for(let k=1;k<8;k++)sceneLine([[-110*k/8,-205+205*k/8],[112*k/8,-205+205*k/8]],k%2?'#9858b9':'#44c4df',1.4);
-  sceneLine([[0,-205],[10,-15]],'#ffb0e9',2);
-}
-function drawChromeOrbit(time){
-  sceneRect(-40,-13,80,13,'#332747');scenePoly([[-29,-13],[-18,-68],[18,-68],[29,-13]],'#574367');
-  const grad=ctx.createLinearGradient(0,-201,0,-68);grad.addColorStop(0,'#f0d7ff');grad.addColorStop(.4,'#8072bd');grad.addColorStop(.52,'#24153e');grad.addColorStop(.7,'#e78bda');grad.addColorStop(1,'#49568b');
-  const ring=(from,to)=>{ctx.strokeStyle='#41dfeb';ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(0,-131,95,24,-.35,from,to);ctx.stroke();};
-  ring(Math.PI,Math.PI*2); // Far half is occluded by the opaque sphere.
-  sceneEllipse(0,-133,65,65,grad);
-  ring(0,Math.PI);
-}
 function drawPolishScene(s){
   if(s.sc<.025)return;
   if(s.kind==='hills_estate'&&(s.x+200*s.sc<0||s.x-200*s.sc>W))return;
-  const frontage=s.kind==='neon_arcade'||s.kind==='neon_motel';
-  if(frontage&&(s.depth>=90||s.x+124*s.sc<0||s.x-124*s.sc>W))return;
+  const frontage=neonFrontages.get(s.kind);
+  if(frontage&&(s.depth>=90||s.x+frontage.width*s.sc/2<0||s.x-frontage.width*s.sc/2>W))return;
   ctx.save();if(s.clipY!==undefined){ctx.beginPath();ctx.rect(0,0,W,s.clipY);ctx.clip();}
   ctx.translate(s.x,s.y);ctx.scale(s.sc,s.sc);
   const k=s.kind,t=chapterTime,idx=s.segIdx;
@@ -6867,10 +6954,8 @@ function drawPolishScene(s){
     // Use actual distance so changing the turbo field of view cannot dim the signs.
     const distance=s.depth+1-(player.z%SEGMENT_LENGTH)/SEGMENT_LENGTH;
     ctx.globalAlpha*=clamp((90-distance)/30,0,1);
-    const tile=getNeonFrontage(k);
-    ctx.drawImage(tile,-tile.width/2,-tile.height);
-  }else if(k==='neon_pyramid')drawNeonPyramid();
-  else if(k==='chrome_orbit')drawChromeOrbit(t);
+    ctx.drawImage(frontage,-frontage.width/2,-frontage.height);
+  }
   else drawSunsetScene(k,idx,t);
   ctx.restore();
 }
@@ -9878,6 +9963,9 @@ function buildGhostTrainSign(mesh,frame,marque) {
   const glyphs={
     G:[14,17,16,23,17,17,14],H:[17,17,17,31,17,17,17],O:[14,17,17,17,17,17,14],
     S:[15,16,16,14,1,1,30],T:[31,4,4,4,4,4,4],R:[30,17,17,30,20,18,17],
+    B:[30,17,17,30,17,17,30],F:[31,16,16,30,16,16,16],I:[31,4,4,4,4,4,31],
+    P:[30,17,17,30,16,16,16],S:[15,16,16,14,1,1,30],
+    8:[14,17,17,14,17,17,14],9:[14,17,17,15,1,1,14],
     A:[14,17,17,31,17,17,17],I:[14,4,4,4,4,4,14],N:[17,25,25,21,19,19,17]
   };
   const title='GHOST TRAIN',cell=.153;

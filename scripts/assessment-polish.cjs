@@ -95,7 +95,7 @@ module.exports=async function runPolish(browser,baseUrl){
    const checks=[],record=(name,pass,actual)=>checks.push({name,pass,actual});
    const difference=(a,b)=>{let count=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2])count++;return count;};
    const pixels=()=>ctx.getImageData(0,0,W,H).data;
-   for(const [level,kind,index]of[[4,'substation',918],[5,'observatory',802],[5,'forest_deer',1005],[5,'reindeer_crossing',1215],[5,'deep_diver',2450],[3,'hotel',135],[3,'tennis',325],[3,'hill_mansion',490],[1,'neon_pyramid',140],[1,'neon_arcade',374],[1,'neon_motel',782],[6,'asteroid_cluster',745]]){
+   for(const [level,kind,index]of[[4,'substation',918],[5,'observatory',802],[5,'forest_deer',1005],[5,'reindeer_crossing',1215],[5,'deep_diver',2450],[3,'hotel',135],[3,'tennis',325],[3,'hill_mansion',490],[1,'neon_records',120],[1,'neon_arcade',374],[1,'neon_radio',550],[1,'neon_motel',782],[1,'neon_prism',1104],[6,'asteroid_cluster',745]]){
     selectLevel(level);startRace();state='playing';opponents.length=0;player.speed=4320;player.pitch=0;chapterTime=5000;weatherParticles=[];
     const draw=drawPolishScene,random=Math.random;Math.random=()=>.5;const samples=[];
     try{for(const distance of[85,65,45,30,20,12]){
