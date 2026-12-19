@@ -23388,19 +23388,26 @@ function drawCarSprite(cx,cy,sc,color,isPlayer,lean=0,thrust=0,hit=0,isBoosting=
     }
   }
 
-  // Draw the three outer edges at their original coordinates, including
-  // under rotation, without resampling them through the detail tile.
+  // The tires and outer bumper edges keep their original footprint.
   ctx.fillStyle='#06060d';rect(.055,.64,.17,.30);rect(.775,.64,.17,.30);
   ctx.fillStyle='#242432';rect(.055,.64,.024,.30);rect(.921,.64,.024,.30);
+  ctx.fillStyle='#06050b';rect(.025,.645,.21,.118);rect(.765,.645,.21,.118);
+
+  // Lower just the body and wing around the exhaust line in car-local space.
+  // Leave the steering pivot, ground contact and round outlets untouched.
+  ctx.save();
+  ctx.translate(0,ports[0].y);
+  ctx.scale(1,.92);
+  ctx.translate(0,-ports[0].y);
   ctx.fillStyle=body;rect(.065,.015,.026,.085);rect(.909,.015,.026,.085);
   ctx.fillStyle='#fff3c9';rect(.065,.015,.026,.009);rect(.909,.015,.026,.009);
-  ctx.fillStyle='#06050b';rect(.025,.645,.21,.118);rect(.765,.645,.21,.118);
   const width=2*CAR_OUTLINE_HALF_WIDTH*bw;
   const rear=classicRearTile(body,isBraking,width);
   ctx.drawImage(rear,cx-width/2,py+.015*bh,width,.925*bh);
   if(isBraking&&bw>24){
     for(const side of [-1,1])drawGlowRect(cx+(side*.30-.085)*width,py+.455*bh,.17*width,.05*bh,'#ff172a',12,.42);
   }
+  ctx.restore();
 
   // Four round outlets, grouped 2 + 2 inside the tires.
   for(const port of ports){

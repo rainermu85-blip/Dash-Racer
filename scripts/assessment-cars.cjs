@@ -26,14 +26,22 @@ module.exports=async function runCars(browser,baseUrl){
             ctx.clearRect(0,0,tile.width,tile.height);
             drawCarSprite(200,200,scale,car.color,isPlayer);
             const pixels=ctx.getImageData(0,0,tile.width,tile.height).data;
-            let left=tile.width,right=0;
+            let left=tile.width,right=0,top=tile.height,bottom=0;
             for(let i=3;i<pixels.length;i+=4)if(pixels[i]>=128){
-              const x=(i>>2)%tile.width;
+              const x=(i>>2)%tile.width,y=Math.floor((i>>2)/tile.width);
               left=Math.min(left,x);right=Math.max(right,x+1);
+              top=Math.min(top,y);bottom=Math.max(bottom,y+1);
             }
             const half=scale*(isPlayer?164:136)*.94*.475;
             record(`painted-width-${isPlayer?'player':car.color}-${scale}`,
               Math.abs(left-(200-half))<=.5&&Math.abs(right-(200+half))<=.5,{left,right,expectedWidth:2*half});
+            // The wing sits lower, while the tires still touch the same ground line.
+            // At a distance the wing tips are smaller than a single pixel.
+            if(scale>=.7){
+              const h=scale*(isPlayer?92:76);
+              record(`rear-profile-${isPlayer?'player':car.color}-${scale}`,
+                Math.abs(top-(200-.919*h))<=1&&Math.abs(bottom-(200-.06*h))<=1,{top,bottom});
+            }
           }
         }
       }finally{ctx=screen;}
