@@ -38,6 +38,14 @@ zu machen. Lass an ruhigen Stellen Zeit für den Blick auf die Umgebung.
   Großteil des Rennens ohne Konkurrenz verbringt, hat zu wenig zu tun.
   Prüfe dabei Streckenführung, Turboverteilung und Gegnerabstände zusammen.
 
+### Offene Aufgabe für alle Strecken
+
+- [ ] **Gegnerverhalten überarbeiten.** Vergleichen, wie sich das Feld
+  beim Start und im Rennverlauf verteilt, wie oft Positionskämpfe entstehen
+  und wie lange man allein fährt. Überholmanöver und Turboeinsatz der
+  Gegner prüfen. Das aktuelle Renntempo von Onyx Lake fühlt sich gut an
+  und soll erhalten bleiben.
+
 ### Bei der nächsten Überarbeitung von Drive-In Dreams
 
 Die Filmkulissen überzeugen. Die sanften Links-rechts-Bögen fahren sich
