@@ -14,6 +14,29 @@ module.exports=async function runCars(browser,baseUrl){
     const checks=await page.evaluate(()=>{
       const checks=[],record=(name,pass,actual)=>checks.push({name,pass,actual});
       selectLevel(1);startRace();state='playing';
+      // Measure the actual opaque pixels (without the faint glow and shadow).
+      // Geometry-only checks would miss a sprite spilling past its collider.
+      const screen=ctx,tile=document.createElement('canvas');
+      tile.width=400;tile.height=240;
+      try{
+        ctx=tile.getContext('2d',{willReadFrequently:true});
+        for(const car of [player,...opponents]){
+          const isPlayer=car===player;
+          for(const scale of isPlayer?[getPlayerRenderPose().scale,1.64]:[.18,.7,1.3]){
+            ctx.clearRect(0,0,tile.width,tile.height);
+            drawCarSprite(200,200,scale,car.color,isPlayer);
+            const pixels=ctx.getImageData(0,0,tile.width,tile.height).data;
+            let left=tile.width,right=0;
+            for(let i=3;i<pixels.length;i+=4)if(pixels[i]>=128){
+              const x=(i>>2)%tile.width;
+              left=Math.min(left,x);right=Math.max(right,x+1);
+            }
+            const half=scale*(isPlayer?164:136)*.94*.475;
+            record(`painted-width-${isPlayer?'player':car.color}-${scale}`,
+              Math.abs(left-(200-half))<=.5&&Math.abs(right-(200+half))<=.5,{left,right,expectedWidth:2*half});
+          }
+        }
+      }finally{ctx=screen;}
       for(const isPlayer of[true,false])for(const sc of[.18,.7,1.3])for(const lean of[-.12,0,.12]){
         ctx.resetTransform();ctx.clearRect(0,0,W,H);smokeParticles.length=0;
         const painted=[],arc=ctx.arc;
@@ -51,7 +74,7 @@ module.exports=async function runCars(browser,baseUrl){
     await page.evaluate(()=>{
       for(const id of['hud','progBar','timeBoard','segmentBoard','turboGauge','pauseButton','btns','energyBoard','cntNum'])document.getElementById(id).style.display='none';
       ctx.fillStyle='#10091e';ctx.fillRect(0,0,W,H);ctx.textAlign='center';ctx.fillStyle='#dfcdee';ctx.font="12px 'Gravity Pixel'";
-      ctx.fillText('YOUR COUNTACH',W/2,100);drawCarSprite(W/2,275,1.5,'#ffc521',true);
+      ctx.fillText('YOUR CAR',W/2,100);drawCarSprite(W/2,275,1.5,'#ffc521',true);
       ctx.fillStyle='#dfcdee';ctx.fillText('THE RACING FIELD',W/2,380);
       opponents.forEach((o,i)=>drawCarSprite(i<3?65+i*130:130+(i-3)*130,i<3?505:650,.8,o.color,false));
       ctx.fillStyle='#dfcdee';ctx.fillText('BRAKING / TURBO',W/2,710);
@@ -72,7 +95,7 @@ module.exports=async function runCars(browser,baseUrl){
       checks.push({name:`road-view-level-${level}`,pass:Number.isFinite(actual.carX)&&actual.carX>39&&actual.carX<351,actual});
     }
     await page.setViewportSize({width:320,height:640});
-    await page.evaluate(()=>{selectLevel(4);startRace();state='playing';player.z=120*SEGMENT_LENGTH;keys.left=true;player.steerLean=-1;render(1000);});
+    await page.evaluate(()=>{resize();selectLevel(4);startRace();state='playing';player.z=120*SEGMENT_LENGTH;keys.left=true;player.steerLean=-1;render(1000);});
     await page.screenshot({path:'/tmp/countach-road-320.png'});
     return checks.map(c=>({...c,errors,pass:c.pass&&errors.length===0}));
   }finally{await page.close();}

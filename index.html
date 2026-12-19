@@ -23247,18 +23247,123 @@ function getCarExhausts(cx,cy,sc,isPlayer,lean=0){
     return{x:cx+dx*cos-dy*sin,y:g.pivotY+dx*sin+dy*cos,radius:g.bw*.031};
   });
 }
+// Classic rear artwork. All design coordinates live in a 320 x 180 tile,
+// independent of the contact model, steering pivot and world projection.
+const classicRearTiles=new Map();
+function makeClassicRear(paint,braking){
+  const tile=document.createElement('canvas');
+  tile.width=320;tile.height=180;
+  const g=tile.getContext('2d');
+  const box=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h);};
+  const shape=(d,color)=>{g.fillStyle=color;g.fill(new Path2D(d));};
+  const lit=interpolateColor(paint,'#fff7dd',.52);
+  const mid=interpolateColor(paint,'#38092f',.13),shade=interpolateColor(paint,'#35062b',.33);
+  const deep=interpolateColor(paint,'#16061e',.59),ink='#090813';
+  // The center panel and the slats on the stepped engine cover.
+  box(65,49,190,92,paint);
+  box(76,112,168,29,mid);
+  box(89,119,142,10,shade);
+  shape('M98 67L133 26H187L222 67Z',mid);
+  shape('M102 66L134 29H186L218 66Z',paint);
+  for(const [x,y] of [[128,30],[119,41],[110,53]]){
+    shape('M'+x+' '+y+'h'+(320-2*x)+'l5 8H'+(x-5)+'Z',ink);
+    box(x+1,y,318-2*x,2,'#536073');
+    box(x-5,y+7,330-2*x,2,'#040309');
+    box(x,y+9,320-2*x,1,lit);
+  }
+  box(133,26,54,2,lit);
+  box(88,72,144,6,deep);box(90,74,140,3,ink);
+  box(94,71,132,2,lit);
+
+  // Mirror the same half, including the three lenses, for every livery.
+  for(const right of [false,true]){
+    g.save();
+    if(right){g.translate(320,0);g.scale(-1,1);}
+    for(const x of [13,24,49,58]){
+      box(x,123,6,55,'#1c1c2a');box(x,130,2,45,'#424956');
+    }
+    box(13,136,3,15,'#8bd2ef');
+    shape('M11 43L14 40H29L33 43V58H14L11 55Z',ink);
+    shape('M12 44L15 41H28L31 44V55H14L12 53Z','#b6c1d5');
+    shape('M14 44L16 42H28L21 50H14Z','#edf9ff');
+    box(15,53,15,2,'#8c91ab');
+
+    // Faceted arch, shoulder line and sill.
+    shape('M5 80L16 68V60L30 44V36L86 23H109L123 39L98 72H103V136L80 154H57L24 148L13 139L5 116Z',deep);
+    shape('M5 81L16 69L18 60L32 44V37L86 24H107L121 39L93 73L103 77V130L80 151H55L25 145L14 137L5 111Z',paint);
+    shape('M5 104L24 111L16 133L5 116Z',mid);
+    shape('M16 65L24 76L27 102L35 123L23 143L14 137L24 111Z',mid);
+    shape('M16 131L23 141L36 123L78 132L83 145L75 153L49 150L24 145Z',shade);
+    shape('M30 109L80 111L99 104L99 137L77 137L34 124Z',mid);
+    shape('M34 123L78 135L78 137L35 125Z',shade);
+    shape('M6 80L15 71L15 75L7 84Z',lit);
+    shape('M19 61L29 47V53L21 64L26 72L25 77Z',lit);
+    shape('M31 37L83 24H102L83 28L31 40Z',lit);
+
+    // Recessed air intakes either side of the louvers.
+    shape('M31 47L79 36V59L31 66Z',ink);
+    for(let i=0;i<3;i++){
+      const y=49+5*i;
+      shape('M35 '+y+'l40 -8v2l-40 8Z','#35394a');
+    }
+    shape('M83 28L109 24L94 65L82 57Z',mid);
+    shape('M108 25L122 39L89 71Z',shade);
+    shape('M30 71L83 66L93 73L85 70L30 74Z',lit);
+
+    shape('M26 74L81 69L94 76H102V105L78 114L36 108L26 101Z','#21081a');
+    shape('M29 76L80 72L96 79V103L76 111L36 105L29 100Z',braking?'#ce0022':'#780914');
+    for(let j=0;j<3;j++){
+      const x=34+j*21;
+      const lens=braking?['#ff632b','#ff132e','#ff454b'][j]:['#ff8014','#ef0926','#ffeebe'][j];
+      box(x-2,80,21,21,'#420516');
+      box(x,82,17,17,lens);
+      box(x+3,85,11,11,interpolateColor(lens,'#4e0920',.25));
+      box(x+2,83,13,2,interpolateColor(lens,'#ffffff',.35));
+      if(braking){box(x+2,86,13,8,'#ffb1a3');box(x+3,87,11,4,'#fff4c2');}
+    }
+    box(57,103,17,4,braking?'#ff6462':'#da0928');
+
+    // Two short stanchions meet the wide, body-colored wing.
+    shape('M81 13H95L99 47L96 52H87L82 48Z',ink);
+    shape('M82 15H94L97 46L94 49H87Z',shade);
+    shape('M83 16H91L94 45L88 47Z',paint);
+    box(84,17,2,19,lit);
+    g.restore();
+  }
+  box(20,6,280,14,deep);
+  box(20,6,280,11,paint);box(20,7,280,2,lit);box(20,17,280,2,shade);
+  // Blank rear panel, offset fog lamp and a small mesh diffuser. The
+  // exhaust ports themselves are drawn live at the original jet origins.
+  shape('M73 165L79 141L86 136V123H234V136L241 141L247 165Z',ink);
+  box(87,125,146,11,'#181728');box(119,126,82,10,'#0e0d1b');
+  box(81,137,158,2,'#4d5061');
+  box(91,119,28,21,ink);box(93,121,24,17,'#b40018');box(96,123,19,12,braking?'#ff8585':'#f21823');
+  box(137,141,46,26,'#333346');box(139,141,42,24,ink);
+  for(let y=144;y<164;y+=4)for(let x=141+y%8/2;x<179;x+=5)box(x,y,2,2,'#494c60');
+  return tile;
+}
+function classicRearTile(paint,braking,width){
+  const key=paint+(braking?'/brake':'');
+  if(!classicRearTiles.has(key)){
+    // Pre-filter distant opponents once so vents and lens edges don't flicker.
+    const sizes=[makeClassicRear(paint,braking)];
+    for(const w of [160,80,40,20]){
+      const small=document.createElement('canvas');
+      small.width=w;small.height=Math.round(w*9/16);
+      small.getContext('2d').drawImage(sizes[sizes.length-1],0,0,w,small.height);
+      sizes.push(small);
+    }
+    classicRearTiles.set(key,sizes);
+  }
+  return classicRearTiles.get(key)[width>=160?0:width>=80?1:width>=40?2:width>=20?3:4];
+}
 function drawCarSprite(cx,cy,sc,color,isPlayer,lean=0,thrust=0,hit=0,isBoosting=false,isBraking=false,isChevronBoosting=false){
   const {bw,bh,px,py,pivotY}=getCarGeometry(cx,cy,sc,isPlayer);if(bw<8)return;
   const body=hit>0?'#ffd7d7':isPlayer?'#ffc521':color;
-  const bumper=hit>0?'#ffffff':isPlayer?'#efa619':shadeColor(color,-18);
   if(currentLevel===LEVEL_ONYX)onyxTailReflection(cx,cy,bw,bh,lean);
   const ports=getCarExhausts(cx,cy,sc,isPlayer);
   const screenPorts=getCarExhausts(cx,cy,sc,isPlayer,lean);
   const rect=(x,y,w,h)=>ctx.fillRect(px+bw*x,py+bh*y,bw*w,bh*h);
-  const polygon=points=>{
-    ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(px+bw*x,py+bh*y):ctx.moveTo(px+bw*x,py+bh*y));
-    ctx.closePath();ctx.fill();
-  };
   ctx.save();ctx.translate(cx,pivotY);ctx.rotate(lean);ctx.translate(-cx,-pivotY);
   ctx.fillStyle='rgba(0,0,0,.4)';rect(.045,.935,.91,.035);
   if(isPlayer)drawGlowRect(px+bw*.18,py+bh*.93,bw*.64,bh*.018,'#ff4fd8',4+thrust*4,.12);
@@ -23283,36 +23388,25 @@ function drawCarSprite(cx,cy,sc,color,isPlayer,lean=0,thrust=0,hit=0,isBoosting=
     }
   }
 
-  // Wide, plain rear tires remain exposed beneath the bumper.
-  ctx.fillStyle='#07060c';rect(.055,.64,.17,.30);rect(.775,.64,.17,.30);
-  ctx.fillStyle='#34333e';rect(.055,.64,.024,.30);rect(.201,.64,.024,.30);
-  rect(.775,.64,.024,.30);rect(.921,.64,.024,.30);
-
-  // The approved naive silhouette: one body polygon and one lower color strip.
-  ctx.fillStyle=body;polygon([[.18,.165],[.82,.165],[.96,.50],[.94,.66],[.06,.66],[.04,.50]]);
-  ctx.fillStyle='#191826';polygon([[.33,.225],[.67,.225],[.71,.405],[.29,.405]]);
-  ctx.fillStyle='#07060d';rect(.375,.265,.25,.041);rect(.365,.333,.27,.041);
-  ctx.fillStyle='#080611';rect(.09,.48,.24,.14);rect(.34,.48,.32,.14);rect(.67,.48,.24,.14);
-  for(const start of[.108,.688]){
-    for(let i=0;i<3;i++){
-      const x=start+i*.073,lampColor=isBraking?'#ff003c':i===1?'#ffb24a':'#ff66aa';
-      if(isBraking&&bw>24)drawGlowRect(px+bw*x,py+bh*.51,bw*.058,bh*.078,lampColor,12,.55);
-      ctx.fillStyle=lampColor;rect(x,.51,.058,.078);
-    }
-  }
-  ctx.fillStyle=bumper;rect(.235,.66,.53,.098);
+  // Draw the three outer edges at their original coordinates, including
+  // under rotation, without resampling them through the detail tile.
+  ctx.fillStyle='#06060d';rect(.055,.64,.17,.30);rect(.775,.64,.17,.30);
+  ctx.fillStyle='#242432';rect(.055,.64,.024,.30);rect(.921,.64,.024,.30);
+  ctx.fillStyle=body;rect(.065,.015,.026,.085);rect(.909,.015,.026,.085);
+  ctx.fillStyle='#fff3c9';rect(.065,.015,.026,.009);rect(.909,.015,.026,.009);
   ctx.fillStyle='#06050b';rect(.025,.645,.21,.118);rect(.765,.645,.21,.118);
-  ctx.fillStyle='#f20a29';rect(.125,.68,.078,.043);rect(.797,.68,.078,.043);
-  ctx.fillStyle='#292935';rect(.415,.80,.17,.087);
+  const width=2*CAR_OUTLINE_HALF_WIDTH*bw;
+  const rear=classicRearTile(body,isBraking,width);
+  ctx.drawImage(rear,cx-width/2,py+.015*bh,width,.925*bh);
+  if(isBraking&&bw>24){
+    for(const side of [-1,1])drawGlowRect(cx+(side*.30-.085)*width,py+.455*bh,.17*width,.05*bh,'#ff172a',12,.42);
+  }
 
   // Four round outlets, grouped 2 + 2 inside the tires.
   for(const port of ports){
     ctx.fillStyle='#c4c2d4';ctx.beginPath();ctx.arc(port.x,port.y,port.radius,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='#06050b';ctx.beginPath();ctx.arc(port.x,port.y,port.radius*.76,0,Math.PI*2);ctx.fill();
   }
-  // Wing is drawn last so the supports visibly meet the upper body.
-  ctx.fillStyle='#080713';rect(.20,.075,.045,.18);rect(.755,.075,.045,.18);rect(.065,.015,.87,.085);
-  ctx.fillStyle='#302c43';rect(.065,.015,.87,.009);
   ctx.restore();
 
   if(isChevronBoosting){
