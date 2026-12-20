@@ -48,11 +48,18 @@ Level 9 **Coast to Coast** führt von New York über den Mississippi, Cedar Fall
 die Rockies, den Grand Canyon und Las Vegas bis zum Pazifik. Die Fahrt dauert
 mit Turbo etwa 2:10 Minuten. [Strecke](docs/level-concepts/coast-to-coast.md).
 
+**Mars Colony** ist die dritte Strecke in Deep Space. In Ares 07 fahren
+sechs Autos heimlich drei Runden auf den Transportwegen der Mine. Hinter dem
+Schaufelradbagger führt der breite Erztunnel links weiter. Rechts ist der
+Wartungsstollen rund 34 Meter kürzer. Pro Runde gibt es einen freien Turbo,
+einen zwischen Pylonen und einen vor einer Absperrung. Die Fahrt dauert
+etwa 2:10 Minuten.
+
 **Onyx Lake** ist die vierte Strecke in Night Run. Das Rennen führt vom
 Sommerfestival 1989 über den Salzsee, durch einen blauen Rastertunnel und
-zwischen Spiegelwänden zurück zur Hauptbühne. Die Fahrt dauert rund
-2:10 Minuten. Vier Turbos sind frei zugänglich, sechs weitere liegen
-zwischen Pylonen vor einer Absperrung.
+zwischen Spiegelwänden zurück zur Hauptbühne. Die Ziellinie liegt direkt
+unter dem DJ-Pult. Die Fahrt dauert rund 2:10 Minuten. Vier Turbos sind frei zugänglich,
+sechs weitere liegen zwischen Pylonen vor einer Absperrung.
 
 **Drive-In Dreams** schließt Dreamland mit einer rund 2:10 Minuten langen
 Fahrt ab. Im Autokino von 1987 führen zwei Leinwanddurchfahrten in ein

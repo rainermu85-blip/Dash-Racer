@@ -44,6 +44,25 @@ module.exports = async function assessOnyxLake(browser, baseUrl) {
             stay.some(c => c.type === 'barrier') && !exit.length && !bypass.length &&
             25 * SEGMENT_LENGTH / (player.maxSpeed * 1.65) > .6, {x, hits: approach.map(c => c.type)});
         }
+        // With the old stage and finish both in view, only one booth should
+        // render and its foot must be on the timed finish line.
+        const booths = [], drawBooth = drawOnyxBooth;
+        drawOnyxBooth = t => {
+          const {e, f} = ctx.getTransform();
+          booths.push([e, f]);
+          drawBooth(t);
+        };
+        const before = player.z;
+        try {
+          player.z = (ONYX_LENGTH - 173) * SEGMENT_LENGTH;
+          render(raceElapsed);
+          const line = segments[SEGMENT_COUNT - 1];
+          record('single-dj-finish', booths.length === 1 && Math.abs(booths[0][0] - line.proj_rx2) < .1 &&
+            Math.abs(booths[0][1] - line.proj_y2) < .1, {booths, line:[line.proj_rx2, line.proj_y2]});
+        } finally {
+          player.z = before;
+          drawOnyxBooth = drawBooth;
+        }
         // Run from rest without editing race positions, including all five opponents.
         state = 'playing';
         const targets = takeRisks ? bolts : bolts.filter(s => !gated.includes(s));
