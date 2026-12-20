@@ -15511,7 +15511,7 @@ function buildAlienParadise(){
   planTunnelFork(c,(narrow,u)=>narrow?22+10.2*Math.sin(4*u):-96+6*Math.sin(2*u));
   k.free=at(102,160);k.gap=at(141,370);k.fence=at(450,568);
   c.boosts.set(k.free,.14);c.boosts.set(k.gap,-.39);c.boosts.set(k.fence,.56);
-  buildReefFloor(c);growParadise(c);buildCrystalHall(c);raiseSkyGardens(c);buildSurvey(c);
+  buildReefFloor(c);growParadise(c);buildCrystalHall(c);raiseSkyGardens(c);buildLagoonProbe(c);
   c.panelGroups.clear();
   return c;
 }
@@ -15619,7 +15619,10 @@ function buildReefFloor(c){
         const color=i%12===0?'#ffffcb':route?(route==='service'?'#ff8ab6':'#a3f8ff'):bridge?'#ffd3ab':'#41ffdf';
         band(-.19,.01,-.17,.23,'#0d3446');band(-.17,.23,.12,.19,color);
         band(.12,.19,.3,-.33,bridge?'#79559a':'#27607b');
-        band(.3,-.33,-.77,-2.61,'#17324b');
+        // The underside faces out. Otherwise Canvas can paint it over the
+        // road when the camera comes to rest close to the right curb.
+        const skirt=[edge(a,.3,-.33),edge(b,.3,-.33),edge(b,-.77,-2.61),edge(a,-.77,-2.61)];
+        m.faces.push([s>0?skirt:skirt.reverse(),'#17324b',true]);
         if(wood||meadow||i>=k.cliff&&i<k.divide){
           band(.04,-.14,9,-.24,meadow?'#235456':'#214552');
           band(9,-.24,20,-1.23,'#24425c');band(20,-1.23,18,-22,'#1b2c51');
@@ -15978,8 +15981,9 @@ function growParadise(c){
         if(j%2)plantReef(c,'fern',p(s*6.76,-.28,0),1.66,j,1);
       }else if(j%2===0){
         const shell=j%6===0,sz=shell?7+rand()*6:3+rand()*4;
-        plantReef(c,shell?'shell':j%8===2?'pod':'lily',p(s*(7+sz*.52),-1.63,0),sz,j,rand()>.53?0:1);
-        if(j%4===0)plantReef(c,'frond',p(s*6.48,-1.65,0),3.1,j,0);
+        const byProbe=s>0&&i===28;
+        plantReef(c,shell?'shell':j%8===2?'pod':'lily',p(s*(7+sz*.52)+(byProbe?3:0),-1.63,0),sz,j,rand()>.53?0:1);
+        if(j%4===0)plantReef(c,'frond',p(s*6.48,-1.65,0),byProbe?2.36:3.1,j,0);
         if(j%6===0)c.vents.push(p(s*7.83,-1.5,2));
       }
     }
@@ -16418,56 +16422,108 @@ function drawAlienLife(c,out,t,camera){
   drawReefCave(c,out,t,camera);
   drawMigration(c,out,t,camera);
   reefWake(c,out);
-  drawSurvey(c,out,t);
+  drawProbeLamp(c,out,t);
 }
 
-// The survey display belongs to the terrain, 11.84 m beyond the stopping
-// point. Nothing from this scene is submitted on the two earlier passes.
-const REEF_HOLD_MS=3000;
-function buildSurvey(c){
-  const p=c.survey=drivePose(marsWorld,0,3,c.frames[32].point[2]);
-  const art=reefArt('readout',1024,512,g=>{
-    const rect=(x,y,w,h,ink)=>{g.fillStyle=ink;g.fillRect(x,y,w,h);};
-    const rand=andesNoise(6308);
-    rect(0,0,1024,512,'#0e1624');
-    rect(7,7,1010,498,'#35424c');rect(11,11,1002,490,'#121823');
-    rect(18,18,988,194,'#d95929');
-    // Match the Ares enamel panels and mountain emblem back at the mine.
-    g.save();g.translate(13,-6);g.scale(1.7,1.56);
+// Fixed in the shallows on every lap. Only the small status lamp changes.
+function buildLagoonProbe(c){
+  const p=drivePose(veniceStation(c.frames[32]),7.76,.18,.27,.35),m=marsMesh(c,p,8);
+  const shell=['#b5b8ab','#737d83','#e0d9ba'],rim=['#35394a','#282c42','#676978'];
+  // Splayed legs disappear below the surface of the lagoon.
+  for(const s of [-1,1]){
+    for(const z of [.32,1.52]){
+      const knee=[s*2.03,-.35,z];
+      filmRod(m,p,[s*.78,.41,z],knee,.31,'#b48460');
+      filmRod(m,p,knee,[s*2.18,-1.86,z],.24,shell[0]);
+      filmOrb(m,p,...knee,.21,.23,.22,'#954635','#dc7848');
+    }
+    marsBox(m,p,s*2.09,.48,.86,.16,2.1,1.78,rim);
+    marsBox(m,p,s*2.19,.82,.86,.26,1.4,1.84,shell);
+    marsBox(m,p,s*2.23,1.01,.86,.27,.35,1.94,MARS_ORANGE);
+    // Finned clamps along the lower edge of the hull.
+    for(let i=0;i<4;i++)marsBox(m,p,s*(.42+.32*i),.08,.12,.19,.28,.37,['#727781']);
+  }
+  // The paint is the front face. Keep the rear casing well behind it so
+  // both triangles sort in front of the hull in the Canvas renderer.
+  marsBox(m,p,0,.39,1.49,4.14,2.29,1.41,shell);
+  marsBox(m,p,0,.05,.97,3.71,.41,2.03,rim);
+  marsBox(m,p,0,2.63,.93,4.14,.19,2.07,rim);
+  marsBox(m,p,0,2.82,.94,3.51,.21,1.96,shell);
+  // A weathered enamel stencil on the housing, using the Ares mark from Mars.
+  const art=reefArt('probe',1024,512,g=>{
+    g.scale(1,512/544);
+    g.fillStyle='#cecbb2';g.fillRect(0,0,1024,544);
+    g.fillStyle='#ae482d';g.fillRect(0,20,1024,189);
+    g.save();g.translate(7,-8);g.scale(1.7,1.57);
     veniceShape(g,'M18 127L69 25L120 127L68 95Z','#fff2c2');
     veniceShape(g,'M58 90L68 57L80 93Z','#bd4632');
     g.restore();
-    marsLetter(g,'ARES MINERALS',609,118,749,'1000 118px sans-serif','#fff2c2');
-    marsLetter(g,'EXPLORATION DIVISION',512,278,905,'900 70px monospace','#d7ecdf');
-    rect(48,337,928,4,'#59616a');rect(48,458,928,4,'#59616a');
-    g.shadowColor='#ff802c';g.shadowBlur=15;
-    marsLetter(g,'SURVEY IN PROGRESS',512,401,882,'bold 83px monospace','#ffcb65');
-    g.shadowBlur=0;
-    for(let i=0;i<512;i+=5)rect(17,i,990,1,'#02142338');
-    for(let i=0;i<2100;i++)rect(rand()*1024,rand()*512,rand()*6,rand()*2,'#b7d5cd22');
-    for(const x of [30,994])for(const y of [30,481]){
-      g.fillStyle='#242634';g.beginPath();g.arc(x,y,7,0,Math.PI*2);g.fill();rect(x-4,y-1,8,2,'#71686a');
+    marsLetter(g,'ARES MINERALS',607,119,780,'900 144px sans-serif','#fff2d6');
+    marsLetter(g,'EXPLORATION DIVISION',512,290,931,'900 125px sans-serif','#212838');
+    marsLetter(g,'SURVEY IN PROGRESS',512,435,901,'900 125px sans-serif','#212838');
+    const rand=andesNoise(6308);
+    for(let i=0;i<600;i++){
+      const side=i%2?0:1,x=side*1024+(1-2*side)*rand()**3*232;
+      g.fillStyle=i%3?'#3b5f6738':'#fff8c450';g.fillRect(x,rand()*544,rand()*12,rand()*8);
+    }
+    g.fillStyle='#4b4d51';g.fillRect(0,356,1024,6);
+    for(let i=0;i<2;i++){
+      g.fillRect(i*987,8,37,29);g.fillRect(i*987,501,37,29);
     }
   });
-  const w=6.98;
-  c.readout=venicePanel(c,art,[p(-w,12.58,0),p(w,12.58,0),p(w,3.54,0),p(-w,3.54,0)],4,3);
-  c.readout.hidden=true;
+  const label=filmPanel(c,p,art,0,.44,-.035,4.11,2.2);
+  // Angled receiver with a feed and three thin struts.
+  filmRod(m,p,[-.82,2.87,.8],[-.82,3.72,.8],.31,rim[0]);
+  const dish=(x,y,z)=>p(-.82+.74*x-.67*y,3.69+.67*x+.74*y-.19*z,.8+z+.19*y);
+  filmForm(m,dish,[[-.16,0,0],[.04,.49,.49,'#697285'],[.32,1.04,1.04,'#b3b0a7'],
+    [.39,1.05,1.05,'#eee0ba'],[.39,.96,.96,'#773c39'],[.11,.44,.44,'#646378'],[.04,0,0,'#44485a']],14);
+  for(const [x,z] of [[-.83,0],[.52,.72],[.52,-.72]])filmRod(m,dish,[x,.37,z],[0,1.13,0],.05,'#53586b');
+  filmOrb(m,dish,0,1.15,0,.13,.24,.13,'#6b4744','#bc683d');
+  // A short optical mast with a single lens and a recessed red indicator.
+  marsBox(m,p,.76,3.02,.58,.46,.59,.63,rim);
+  marsBox(m,p,.76,3.41,.4,1.27,.64,.79,shell);
+  marsBox(m,p,.76,3.48,-.02,1.15,.49,.15,rim);
+  filmOrb(m,p,.52,3.74,-.13,.205,.2,.13,'#254166','#50cbd0');
+  filmRod(m,p,[1.16,4.03,.53],[1.19,4.68,.53],.068,'#94939d');
+  c.probe={label,lamp:p(1.07,3.72,-.16)};
+  // Curling vines hanging from the hull, with new growth on the landing gear.
+  for(const s of [-1,1]){
+    const x=s*2.19;
+    filmRod(m,p,[s*1.17,3.06,.3],[x,2.78,-.19],.105,'#268e78');
+    filmRod(m,p,[x,2.78,-.19],[s*2.23,.12,-.16],.082,'#238975');
+    for(let i=0;i<10;i++){
+      const u=i/9,side=i%2?1:-1;
+      const a=s*(1.17+Math.min(1,u*2.4)),h=3.08-.36*u-4.6*Math.max(0,u-.4);
+      const b=a+s*side*.17,d=a+s*side*(side>0?.51:.27);
+      filmFace(m,[p(a,h,-.21),p(b-.13,h-.22,-.32),p(d,h-.42,-.33),p(b+.13,h-.23,-.27)],
+        i%2?'#227b73':'#52bc96');
+    }
+    plantReef(c,'frond',p(s*1.66,2.98,.16),1.42,5+s);
+    plantReef(c,'frond',p(s*2.36,.47,-.22),1.15,6+s);
+    plantReef(c,'fern',p(s*1.28,-1.79,-.56),2.88,9+s);
+  }
 }
+function drawProbeLamp(c,out,t){
+  const light=t%1.62<.37;
+  out.sprite({kind:'reef',type:'diode',point:c.probe.lamp,size:.34,span:.6,top:.6,bottom:.6,light});
+}
+
+const REEF_HOLD_MS=3000;
 function resetParadise(c){
   c.flightLap=0;c.flightAt=c.swarmAt=null;
-  c.ending=null;c.readout.hidden=true;
+  c.ending=null;
   for(const car of [player,...opponents])car.berth=null;
-  stopSurveyAudio();
 }
 function coastToSurvey(car){
   if(car.finishTime==null)return;
   // Only steer into the parking fan after the actual lap time was recorded.
   // Never move a driver across the line to fill a slot in the last shot.
   const slot=car.oppIdx??0;
-  const stop=(car===player?24:28.2-3.1*Math.floor(slot/2))*SEGMENT_LENGTH;
+  const stop=(car===player?24:29.2-3.8*Math.floor(slot/2))*SEGMENT_LENGTH;
   const b=car.berth??={x:car.x,duration:clamp(2*stop/Math.max(1,car.speed),.98,2.1)};
   const u=clamp((raceElapsed-car.finishTime)*.001/b.duration,0,1);
-  const x=car===player?0:(slot%2?1:-1)*.566;
+  // Coast into the right lane without panning or zooming the camera.
+  const x=car===player ? .52 : (slot%2 ? -.01 : -.56);
   car.x=b.x+(x-b.x)*veniceEase(u);
   car.z=stop*u*(2-u);
   car.speed=car.normalSpeed=2*stop*(1-u)/b.duration;
@@ -16477,120 +16533,19 @@ function coastToSurvey(car){
     player.fovOffset*=1-u;player.pitch*=1-u;curveCamera.look*=1-u;
   }
 }
-function beginSurvey(c){
-  c.ending={start:raceElapsed,hold:0,last:null,stopped:null};
+function beginLagoonFinish(c){
+  c.ending={start:raceElapsed,hold:0,last:null};
   activePopups=[];resetInputs();updateControlUI();
-  startSurveyAudio();
 }
-function updateSurvey(c,now){
+function updateLagoonFinish(c,now){
   const end=c.ending;
-  if(!end||state!=='playing')return;
+  if(!end||state!=='playing'||player.speed!==0)return;
+  // Count only visible time with the car at rest. The first stationary frame
+  // starts the clock, so the roll-out is extra time to take in the lagoon.
   if(paused||document.hidden){end.last=null;return;}
-  if(player.speed===0&&end.stopped===null)end.stopped=raceElapsed;
-  if(end.stopped===null||raceElapsed-end.stopped<850)return;
-  if(c.readout.hidden){
-    c.readout.hidden=false;
-    pingSurvey();
-  }
-  // Start counting on the first frame that actually shows the text. A
-  // hidden tab, a pause or the time spent rolling do not consume the hold.
   if(end.last!==null)end.hold+=Math.min(250,Math.max(0,now-end.last));
   end.last=now;
   if(end.hold>=REEF_HOLD_MS)showResult();
-}
-function drawSurvey(c,out,t){
-  const end=c.ending;
-  if(!end)return;
-  const age=(raceElapsed-end.start)*.001;
-  const base=c.survey,opening=veniceEase(age/1.26);
-  const rise=(opening-1)*15.9;
-  const p=drivePose(base,0,rise,.11);
-  const iron=['#172237','#21243d','#526783'],trim=['#375064','#202534','#5e7787'];
-  marsBox(out,p,0,-.7,1.84,16.3,14.61,3.53,iron);
-  marsBox(out,p,0,3.17,.33,14.68,9.78,.6,trim);
-  marsBox(out,p,0,3.49,.08,14.02,9.17,.14,['#080f1c']);
-  for(const s of [-1,1]){
-    marsBox(out,p,7.77*s,0,0,.49,13.55,.61,trim);
-    for(let i=0;i<3;i++)marsBox(out,p,s*7.76,8.36+i*.51,-.39,.36,.25,.13,MARS_ORANGE);
-    for(let i=0;i<6;i++)marsBox(out,p,s*4.77,.5+i*.38,-.04,3.37,.18,.22,['#0d162a']);
-    // Fine roots hang from the upper casing, well clear of the lettering.
-    for(let j=0;j<12;j++){
-      const x=s*(.4+j*.65),y=13.91;
-      const len=.21+polishHash(j+8)*.89;
-      if(j%3)out.sprite({kind:'reef',type:'frond',size:1.18+len*1.85,point:p(x,13.43,-.68),
-        variant:0,top:1.04,span:.59,glow:.7,phase:j,fold:0});
-      filmRod(out,p,[x,y,0],[x-.2*s,y-len,-.86],.092,'#318881');
-      filmRod(out,p,[x-.2*s,y-len,-.86],[x+.09*s,y-.7*len,-.88],.067,'#74dfb4');
-    }
-    for(let j=0;j<5;j++){
-      const h=6.9+3.3*polishHash(j+4);
-      out.sprite({kind:'reef',type:j%2?'fern':'lily',size:h,point:base(s*(11.68+1.6*j),-.25+rise*.33,-.74-j*1.1),
-        variant:j%2,top:1.04,span:.59,glow:.93,phase:j,fold:0});
-    }
-  }
-  if(end.stopped!==null){
-    const light=(!c.readout.hidden||(raceElapsed-end.stopped)%530<305);
-    const led=p(0,2.36,-.43);
-    out.sprite({kind:'reef',type:'diode',point:led,size:.74,span:.6,top:.6,bottom:.6,light});
-    if(light)reefHalo(out,led,2.8,true,.81);
-  }
-  // A pair of seed fans rise past the stopped car, leaving the screen clear.
-  for(let j=0;j<128;j++){
-    const u=(age-polishHash(j+30)*.73)/(2.01+polishHash(j)*1.02);
-    if(u<0||u>=1)continue;
-    const s=j%2?1:-1,x=s*(1.6+polishHash(j+53)*9+u*5)+Math.cos(j*7+u*6);
-    const v=6+j*.447;
-    const point=[x,3.5+u*(8+polishHash(j+56)*11),v+u*15];
-    out.sprite({kind:'reef',type:'spark',point,size:.12+.33*polishHash(j+44),opacity:1-u*u,
-      bottom:.52,ink:j%3?'#8bffec':'#fff496'});
-    if(j%3===0)reefHalo(out,point,.84,j%2,1-u);
-  }
-}
-// Reuse the menu's gesture-unlocked audio context. The soundscape never
-// touches either music element or its delayed results handoff.
-let surveySound=null;
-function syncSurveySound(){
-  if(!surveySound)return;
-  const {ac,mix}=surveySound;
-  const gain=musicPreferences.enabled&&!paused&&!document.hidden?musicPreferences.volume/100:0;
-  mix.gain.setTargetAtTime(gain,ac.currentTime,.028);
-}
-function stopSurveyAudio(){
-  if(!surveySound)return;
-  const {ac,mix,nodes}=surveySound;
-  mix.gain.setTargetAtTime(0,ac.currentTime,.04);
-  for(const n of nodes)n.stop(ac.currentTime+.18);
-  surveySound=null;
-}
-function surveyTone(hz,when,duration,volume,to){
-  if(!surveySound)return;
-  const {ac,mix,nodes}=surveySound,osc=ac.createOscillator(),env=ac.createGain();
-  osc.frequency.setValueAtTime(hz,when);
-  if(to)osc.frequency.exponentialRampToValueAtTime(to,when+duration);
-  env.gain.setValueAtTime(0,when);env.gain.linearRampToValueAtTime(volume,when+Math.min(.11,duration*.18));
-  env.gain.exponentialRampToValueAtTime(.0001,when+duration);
-  osc.connect(env).connect(mix);osc.start(when);osc.stop(when+duration+.01);nodes.push(osc);
-}
-function startSurveyAudio(){
-  const ac=menuMusicContext;
-  if(!ac||ac.state==='closed'||!musicPreferences.enabled)return;
-  const mix=ac.createGain(),source=ac.createBufferSource(),filter=ac.createBiquadFilter(),wind=ac.createGain();
-  const buffer=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),data=buffer.getChannelData(0),rand=andesNoise(87);
-  for(let i=0;i<data.length;i++)data[i]=rand()*2-1;
-  source.buffer=buffer;source.loop=true;filter.type='lowpass';filter.frequency.value=690;wind.gain.value=.088;
-  source.connect(filter).connect(wind).connect(mix);mix.gain.value=0;mix.connect(ac.destination);source.start();
-  surveySound={ac,mix,nodes:[source]};syncSurveySound();
-  for(let j=0;j<5;j++)surveyTone(820+j%2*522,ac.currentTime+.24+j*.71,.41,.018,1650+j%2*170);
-}
-function pingSurvey(){
-  if(!surveySound)return;
-  const when=surveySound.ac.currentTime;
-  surveyTone(1220,when,.18,.093);
-  const {ac,mix,nodes}=surveySound;
-  for(const hz of [86,172]){
-    const osc=ac.createOscillator(),amp=ac.createGain();osc.frequency.value=hz;amp.gain.value=.026;
-    osc.connect(amp).connect(mix);osc.start();nodes.push(osc);
-  }
 }
 
 function isWonderWorldCourse(level=currentLevel){return isFestivalCircuit(level)||level===LEVEL_ANDES||hasTunnelFork(level);}
@@ -30042,7 +29997,7 @@ function drawCruisingSpeedStream(time) {
 }
 
 function render(ts) {
- if(currentLevel===LEVEL_ALIEN&&player.finished)updateSurvey(activeWorldCourse(),ts);
+ if(currentLevel===LEVEL_ALIEN&&player.finished)updateLagoonFinish(activeWorldCourse(),ts);
  const impactAge=currentLevel===LEVEL_ORBITAL?evacuationAge():-1;
  if(impactAge>=0&&impactAge<1){
   const amp=(1-impactAge)*7;
@@ -32054,18 +32009,17 @@ function togglePause() {
     document.activeElement?.blur();
   }
   updateControlUI();
-  syncSurveySound();
+  resetLagoonFrameTime();
 }
 
-document.addEventListener('visibilitychange',()=>{
+function resetLagoonFrameTime(){
   if(currentLevel===LEVEL_ALIEN&&player.finished){
     const c=activeWorldCourse();
     if(c?.ending)c.ending.last=null;
-    syncSurveySound();
   }
-});
+}
+document.addEventListener('visibilitychange',resetLagoonFrameTime);
 function exitRace() {
-  stopSurveyAudio();
   raceRunId++;clearTimeout(fieldCompletionTimer);fieldCompletionTimer=null;driverNameContext=null;
   resetInputs();
   lastLapElapsed=null;
@@ -32436,7 +32390,6 @@ function showResult(){
     if(state!=='playing'||!player.finished)return;
     if(paused){resultTimer=setTimeout(()=>{resultTimer=null;showResult();},100);return;}
     resetInputs();state='result';updateControlUI();
-    stopSurveyAudio();
     const token=raceRunId,ov=document.getElementById('overlay');ov.style.background='';
     ov.innerHTML='<section class="result-panel"><div class="panel-kicker">RACE COMPLETED</div><div class="otitle">RESULTS</div><div class="results-loading" role="status">FINAL CLASSIFICATION…</div></section>';
     ov.classList.remove('hide');ov.scrollTop=0;
@@ -32997,7 +32950,7 @@ function advanceRaceStep(dt){
         saveRaceScore();
         const finalPlace = updateHUD(ts);
         if(currentLevel===LEVEL_ALIEN){
-          beginSurvey(activeWorldCourse());
+          beginLagoonFinish(activeWorldCourse());
         }else if(currentLevel===LEVEL_ORBITAL){
           activePopups=activePopups.filter(popup=>popup.text!=='CATAPULT');
         }else{
@@ -33117,7 +33070,6 @@ function loadMusicPreferences(){
 }
 const musicPreferences=loadMusicPreferences();
 function saveMusicPreferences(){
-  syncSurveySound();
   try{localStorage.setItem(MUSIC_PREFERENCES_KEY,JSON.stringify(musicPreferences));}catch{}
 }
 function musicOutputGain(){

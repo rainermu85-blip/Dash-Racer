@@ -1,5 +1,5 @@
 // Fixed-step drives from the normal menu. Exercise both tunnels with the field
-// racing, both turbo lines and the final reveal on WebGL and Canvas.
+// racing, both turbo lines and the lagoon stop on WebGL and Canvas.
 module.exports = async function assessAlienParadise(browser, baseUrl) {
   const results = [];
   const solo = {};
@@ -37,6 +37,21 @@ module.exports = async function assessAlienParadise(browser, baseUrl) {
           opponents.length === 5 && raceLapCount() === 3 && racePaceMultiplier(LEVEL_VENICE) === racePaceMultiplier(currentLevel),
           {slots, state, opponents: opponents.length, laps: raceLapCount(), pace: racePaceMultiplier(currentLevel)});
         const c = activeWorldCourse(), k = c.crossings;
+        const probe = c.probe, label = probe.label;
+        const labelBounds = () => {
+          const scene = getWorldRaceCamera(c);
+          const points = label.vertices.map(v => scene.screen(scene.view(v)));
+          const x = points.map(p=>p[0]/W), y = points.map(p=>p[1]/H);
+          return {left:Math.min(...x),right:Math.max(...x),top:Math.min(...y),bottom:Math.max(...y)};
+        };
+        const start = labelBounds();
+        const atStart = JSON.stringify(label.vertices);
+        const flashes = [];
+        for (const t of [0,.82,1.71]) drawProbeLamp(c, {sprite:s=>flashes.push(s.light)}, t);
+        record('lagoon-probe-at-start', c.decals.includes(label) && !label.hidden &&
+          label.vertices.every(v=>v[0]>c.halfWidth) && start.left>.5 && start.right<1 &&
+          start.right-start.left>.04 && start.right-start.left<.1 && start.top>0 && start.bottom<1 &&
+          flashes.join()==='true,false,true', {start,flashes});
         const metres = route => c.adits[route].lengths.reduce((x,y) => x + y, 0) * c.metresPerSegment;
         const advantage = (metres('haul') - metres('service')) / (player.maxSpeed * c.metresPerSegment / SEGMENT_LENGTH);
         const middle = (k.divide + k.join) / 2;
@@ -69,7 +84,7 @@ module.exports = async function assessAlienParadise(browser, baseUrl) {
           advanceRaceStep(MAX_PHYSICS_STEP);
           if (player.mineRoute && player.mineRoute !== lastRoute) routes.push(player.mineRoute);
           lastRoute = player.mineRoute;
-          if (!c.readout.hidden || (c.ending && !player.finished)) early = true;
+          if (c.ending && !player.finished) early = true;
           if (raceElapsed >= next) {
             render(raceElapsed);
             if (opponents.some(o => Math.abs(racePosition(o) - racePosition(player)) < 46 * SEGMENT_LENGTH)) near++;
@@ -88,29 +103,23 @@ module.exports = async function assessAlienParadise(browser, baseUrl) {
         record('eclipse', sky.length === 3 && sky[0] < .05 && sky[1] > .1 && sky[1] < .8 && sky[2] > .97, sky);
         record('fair-rivals', opponents.every(o => o.randomTurboStarts.length <= 6 && o.maxSpeed <= player.maxSpeed),
           opponents.map(o => o.randomTurboStarts.length));
-        record('unsignposted-finish', !early && c.ending && c.readout.hidden && !confettiParticles.length, {early});
+        record('quiet-finish', !early && c.ending?.hold===0 && !confettiParticles.length, {early});
         const saved = readCourseEntries(LEVEL_ALIEN);
         record('separate-record', saved.length === 1 && saved[0].time === player.finishTime &&
           !readCourseEntries(LEVEL_MARS).length && !readCourseEntries(LEVEL_PARADISE).length, saved[0]?.time);
-        // Keep driving the actual simulation after the timing line. Only the
-        // visible readout should consume any of the three-second reading time.
+        // The three seconds begin on the first frame at rest, after coasting.
         const endAt = raceElapsed;
-        let stoppedDark = false;
         const tick = () => {
           for (let j=0;j<12;j++) advanceRaceStep(MAX_PHYSICS_STEP);
           render(raceElapsed);
         };
-        while (c.readout.hidden && raceElapsed - endAt < 4100) {
-          tick();
-          if (!player.speed && c.readout.hidden) stoppedDark = true;
-        }
-        const scene = getWorldRaceCamera(c);
-        const corners = c.readout.vertices.map(v => scene.screen(scene.view(v)));
-        const bounds = [Math.min(...corners.map(p=>p[0]))/W,Math.max(...corners.map(p=>p[0]))/W,
-          Math.min(...corners.map(p=>p[1]))/H,Math.max(...corners.map(p=>p[1]))/H];
-        record('full-readout-after-stop', stoppedDark && player.speed===0 && !c.readout.hidden &&
-          bounds[0] > 0 && bounds[1] < 1 && bounds[1]-bounds[0] > .68 && bounds[2] > 0 && bounds[3] < .62 &&
-          getComputedStyle(document.querySelector('#hud')).visibility === 'hidden', {stoppedDark, bounds});
+        while (player.speed>0 && raceElapsed - endAt < 3100) tick();
+        const parked = labelBounds();
+        record('parked-by-same-probe', player.speed===0 && c.ending.hold===0 && c.ending.last!=null &&
+          c.probe===probe && !label.hidden && JSON.stringify(label.vertices)===atStart &&
+          parked.left>.60 && parked.right<.99 && parked.right-parked.left>.2 &&
+          parked.top>0 && parked.bottom<.65 &&
+          getComputedStyle(document.querySelector('#hud')).visibility==='hidden', {parked});
         togglePause();
         render(raceElapsed+5000);
         togglePause();
@@ -119,7 +128,7 @@ module.exports = async function assessAlienParadise(browser, baseUrl) {
         const stayed = state === 'playing' && !menuMusicActive;
         for(let j=0;j<3 && state==='playing';j++) tick();
         record('visible-hold', stayed && state==='result' && c.ending.hold>=3000 && c.ending.hold<3200 &&
-          !surveySound && player.finishTime===saved[0]?.time, {stayed, state, held:c.ending.hold});
+          player.finishTime===saved[0]?.time, {stayed, state, held:c.ending.hold});
         return checks;
       }, width===320);
       checks.push({name:'details',pass:info.join()==='ALIEN PARADISE,3 LAPS,768,576',actual:info});
@@ -133,7 +142,7 @@ module.exports = async function assessAlienParadise(browser, baseUrl) {
       const reset = await page.evaluate(() => {
         const c = activeWorldCourse();
         render(performance.now());
-        return c.readout.hidden && !c.ending && !raceElapsed && !surveySound &&
+        return !c.probe.label.hidden && !c.ending && !raceElapsed &&
           !wrap.classList.contains('reef-end') && segments.filter(s=>s.lightning?.active).length===3 &&
           [player,...opponents].every(o=>!o.mineRoute && !o.berth);
       });

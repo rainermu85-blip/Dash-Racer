@@ -25,7 +25,10 @@ Rennen von der Marskolonie in ein fremdes Ökosystem.
   bleibt Zeit für ein Überholmanöver und in der letzten Runde für den
   Blick auf die Sonnenfinsternis. Die Nadel rechts ist rund 51 Meter
   kürzer als die Kristallhalle. Die Zeitnahme endet am Blütenbogen.
-  Erst nach dem Ausrollen erscheint die letzte Szene vor der Ergebnisliste.
+  Rechts an der Startlagune steht seit dem Countdown eine überwucherte
+  Erkundungssonde von Ares Minerals. Ihre rote Kontrollleuchte blinkt.
+  Nach dem Ausrollen bleiben drei Sekunden freie Sicht auf die Lagune
+  und die Sonde, bevor die Ergebnisliste erscheint.
 
 ## Leitlinien für neue Strecken und Überarbeitungen
 
