@@ -13,17 +13,19 @@ Orbital Passage und Coast to Coast sind lineare Rennen mit Zeitnahme und Ergebni
 
 ## Deep Space
 
-Auf **Space Wave** und **Orbital Passage** folgt die Marskolonie. Für die
-vierte Strecke bleibt der Arbeitstitel Alien Paradise.
+Nach **Space Wave** und **Orbital Passage** führen die beiden letzten
+Rennen von der Marskolonie in ein fremdes Ökosystem.
 
 - [x] **3. Mars Colony** – Drei Runden durch Ares 07 in etwa 2:10 Minuten.
   Ein illegales Rennen im Schichtbetrieb führt zwischen die Raupen eines
   Schaufelradbaggers, durch zwei alternative Stollen und am Raumhafen vorbei.
   Die schmale rechte Passage spart bei freier Fahrt rund 0,8 Sekunden pro Runde.
-- [ ] **4. Alien Paradise** – Zum Finale entdecken die Fahrer eine fremde,
-  fantastische Welt voller außerirdischen Lebens. Denkbar sind schwebende
-  Wesen und eine Sonnenfinsternis, bei der die leuchtende Pflanzenwelt
-  sichtbar wird.
+- [x] **4. Alien Paradise** – Drei Runden in etwa 2:10 bis 2:15 Minuten.
+  Auf der Brücke kreuzen drei Himmelsrochen den Kurs. Nach der Höhle
+  bleibt Zeit für ein Überholmanöver und in der letzten Runde für den
+  Blick auf die Sonnenfinsternis. Die Nadel rechts ist rund 51 Meter
+  kürzer als die Kristallhalle. Die Zeitnahme endet am Blütenbogen.
+  Erst nach dem Ausrollen erscheint die letzte Szene vor der Ergebnisliste.
 
 ## Leitlinien für neue Strecken und Überarbeitungen
 

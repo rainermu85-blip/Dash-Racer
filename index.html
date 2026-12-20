@@ -212,6 +212,7 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
 .results-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media(max-width:350px){.profile-panel,.result-panel{padding:22px 13px}.result-position{width:57px}.results-table td{padding:10px 5px}.result-driver{font-size:15px}.result-time{font-size:11px}}
 @media(max-height:720px){.menu-panel{gap:13px;padding:20px 0}.profile-panel{padding:24px 18px}.profile-label{margin-top:17px}.driver-slots{margin:14px 0}.result-panel{padding-top:18px;padding-bottom:18px}.result-course{margin-bottom:12px}.results-table td{padding-top:8px;padding-bottom:8px}}
+#wrap.reef-end :is(#hud,#timeBoard,#turboGauge,#btns,#progBar,#segmentBoard){visibility:hidden;pointer-events:none}
 </style>
 </head>
 <body>
@@ -294,6 +295,7 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
   <img data-course="7" src="./assets/courses/paradise-circuit.webp" alt="Palms and beach houses line the island road at sunset." width="768" height="576">
   <img data-course="8" src="./assets/courses/orbital-passage.webp" alt="Earth appears beyond a satellite dish on the station observation deck." width="768" height="576">
   <img data-course="20" src="./assets/courses/mars-colony.webp" alt="A yellow racer heads for the giant bucket wheel at Ares Minerals." width="768" height="576">
+  <img data-course="21" src="./assets/courses/alien-paradise.webp" alt="The yellow racer crosses a living reef under the wings of a sky ray." width="768" height="576">
   <img data-course="9" src="./assets/courses/coast-to-coast.webp" alt="The highway passes desert rock formations on the way west." width="768" height="576">
   <img data-course="10" src="./assets/courses/drive-in-dreams.webp" alt="The illuminated Starlight marquee marks the entrance to a drive-in cinema." width="768" height="576">
   <img data-course="11" src="./assets/courses/redline-rush.webp" alt="The red track drops toward a fairground and its Ferris wheel." width="768" height="576">
@@ -5486,6 +5488,7 @@ const COASTER_LENGTH = 2240, BACKYARD_LENGTH = 1800, RIVER_LENGTH = 2575;
 const LEVEL_VENICE=14,LEVEL_KYOTO=15,LEVEL_ANDES=16,LEVEL_EGYPT=18;
 const DRIVE_IN_LENGTH=4800;
 const LEVEL_MARS=20,MARS_LENGTH=1584;
+const LEVEL_ALIEN=21,ALIEN_LENGTH=1584;
 const VENICE_LENGTH=1608,KYOTO_LENGTH=1620,ANDES_LENGTH=2428,EGYPT_LENGTH=1600;
 const LEVELS = [
   { id: 1, name: 'NEON CITY', tag: 'DOWNTOWN / 1989', color: '#ffe066', segments: 1150,
@@ -5508,6 +5511,8 @@ const LEVELS = [
     description: "Dock crews wave a shuttle in as you roll onto the station. Earth slips past the windows on the way to the reactor. When the evacuation signs light up, follow the arrows to the escape pod." },
   { id: LEVEL_MARS, name:'MARS COLONY', tag:'ARES 07 / OFF SHIFT', color:'#ff9562', segments:MARS_LENGTH,
     description:"Six cars. One gap in the ore train schedule. Slip out of the workers’ lot, duck under the bucket wheel and pick a tunnel before the next shift clocks in. Progress never sleeps." },
+  { id: LEVEL_ALIEN, name:'ALIEN PARADISE', tag:'THE GREAT MIGRATION', color:'#76f5cf', segments:ALIEN_LENGTH,
+    description:"Follow the sky rays over a living sea. Take the wide Crystal Hall on the left or thread the Needle on the right. On the last lap, look up as you leave the caves." },
   { id: LEVEL_COAST, name: 'COAST TO COAST', tag: 'NEW YORK / PACIFIC', color: '#f6aa90', segments: COAST_LENGTH,
     description: "Manhattan wakes up in the rearview mirror. Across the Mississippi, grain silos give way to mountain passes and red canyon walls. One more night in Vegas, then the Pacific is waiting at the end of the pier." },
   { id: LEVEL_DRIVE_IN, name: 'DRIVE-IN DREAMS', tag: 'NOW SHOWING / 1987', color: '#ff86c0', segments: DRIVE_IN_LENGTH,
@@ -5532,7 +5537,7 @@ const LEVEL_WORLDS = [
   { id: 'night-run', name: 'NIGHT RUN', color: '#ff9dde', levels: [1, LEVEL_RIVER, LEVEL_HIGHWAY, LEVEL_ONYX] },
   { id: 'road-trip', name: 'ROAD TRIP', color: '#ffbd85', levels: [2, LEVEL_HILLS, LEVEL_PARADISE, LEVEL_COAST] },
   { id: 'dreamland', name: 'DREAMLAND', color: '#cbb4ff', levels: [LEVEL_BACKYARD, LEVEL_COASTER, LEVEL_DREAM, LEVEL_DRIVE_IN] },
-  { id: 'deep-space', name: 'DEEP SPACE', color: '#8ae7fb', levels: [LEVEL_SPACE, LEVEL_ORBITAL, LEVEL_MARS] },
+  { id: 'deep-space', name: 'DEEP SPACE', color: '#8ae7fb', levels: [LEVEL_SPACE, LEVEL_ORBITAL, LEVEL_MARS, LEVEL_ALIEN] },
   { id: 'world-wonders', name: 'WORLD WONDERS', color: '#ffd397', levels: [LEVEL_VENICE, LEVEL_KYOTO, LEVEL_ANDES, LEVEL_EGYPT] }
 ];
 function isFestivalCircuit(level){
@@ -5543,7 +5548,7 @@ function usesRoadCamera(level){return level===LEVEL_DRIVE_IN||isWonderWorldCours
 function isWorldCourse(level=currentLevel){return level===LEVEL_COASTER||level===LEVEL_BACKYARD||level===LEVEL_RIVER||usesRoadCamera(level);}
 function raceLapCount(level=currentLevel){
   if(isPointToPoint(level)||level===LEVEL_PARADISE)return 1;
-  if(isFestivalCircuit(level)||level===LEVEL_MARS)return 3;
+  if(isFestivalCircuit(level)||hasTunnelFork(level))return 3;
   return isWorldCourse(level)?2:3;
 }
 const HIGHWAY_CROSSINGS = [
@@ -6232,6 +6237,7 @@ function buildSegments() {
     if(currentLevel===LEVEL_COAST)buildCoastScenery();
     if(currentLevel===LEVEL_ONYX){buildOnyxFestival();return;}
     if(currentLevel===LEVEL_MARS)placeMarsHazards(activeWorldCourse());
+    if(currentLevel===LEVEL_ALIEN)placeAlienHazards(activeWorldCourse());
     const laneOffsets = [-0.65, 0.65];
     
     // Adaptive Baustellen und Blitz-Items für die verschiedenen Strecken
@@ -6329,7 +6335,10 @@ function initOpponents() {
   opponentContacts.clear();respawningPickups.clear();
   opponents = OPP_COLORS.map((color, i) => {
     const startX = currentLevel===LEVEL_PARADISE?(i%2===0?1/3:1):[-.55,.55,0,-.55,.55][i];
-    const profile=OPP_PROFILES[i];
+    // The final circuit gives two rivals the player's base pace. Their
+    // cornering losses, turbo limits, traffic and contact rules still apply.
+    const profile=currentLevel===LEVEL_ALIEN&&(i===1||i===4)?
+      {...OPP_PROFILES[i],pace:1,form:0}:OPP_PROFILES[i];
     const car = {
       oppIdx: i,
       color, x: startX, baseX: startX, targetX: startX, z: SEGMENT_LENGTH * ((currentLevel===LEVEL_PARADISE?8:4) + i * 5),
@@ -6339,6 +6348,7 @@ function initOpponents() {
       collisionCooldown: 0, contactSide: 0, contactAxis: null,
     };
     initRacecraft(car,i);
+    if(currentLevel===LEVEL_ALIEN&&profile.pace===1)car.raceForm=1;
     return car;
   });
 }
@@ -6377,7 +6387,7 @@ function roadPreview(car,profile){
             if(edges[1]!=null)right=Math.min(right,edges[1]-clearance);
         }
         if(n<16){
-            const bend=currentLevel===LEVEL_MARS?marsCurve(car,seg):
+            const bend=hasTunnelFork()?tunnelCurve(car,seg):
               rosePath?.roseCurves[seg.index-rosePath.crossings.divide]??seg.curve;
             curve+=bend/16;demand=Math.max(demand,Math.abs(bend));
         }
@@ -6390,6 +6400,10 @@ function roadPreview(car,profile){
             objects.push({type,x:object.x,distance,pickup:false,
                 permanent:!!object.permanent,width:type==='barrier'?barrierContactWidth(object,car)+.04:type==='parkedCar'?.31:.29});
         }
+    }
+    if(currentLevel===LEVEL_ALIEN&&(car.oppIdx===4||car.oppIdx===2)){
+        const distance=activeWorldCourse().crossings.divide*SEGMENT_LENGTH-car.z;
+        if(distance>0&&distance<horizon)objects.push({x:.45,width:.18,distance,type:'needle',pickup:true});
     }
     if(currentLevel===LEVEL_RIVER)riverHazardPreview(car,horizon,objects);
     return{left,right,curve,demand,objects,horizon};
@@ -6501,9 +6515,10 @@ function tryOpponentTurbo(car,dt){
     if(starts.length>=OPP_RANDOM_TURBO.raceCap||now+1e-8<(car.randomTurboReadyAt||0))return;
     const recent=starts.filter(t=>now-t<OPP_RANDOM_TURBO.window-1e-8).length;
     if(recent>=OPP_RANDOM_TURBO.windowCap)return;
-    if(Math.abs(getRaceDistance(car)-getRaceDistance(player))>=OPP_RANDOM_TURBO.range)return;
+    const reef=currentLevel===LEVEL_ALIEN;
+    if(!reef&&Math.abs(getRaceDistance(car)-getRaceDistance(player))>=OPP_RANDOM_TURBO.range)return;
     const chance=1-Math.pow(1-OPP_RANDOM_TURBO.chancePerFrame,dt*OPP_RANDOM_TURBO.referenceFps);
-    if(Math.random()<chance){
+    if(reef?reefPassingStraight(car):Math.random()<chance){
         car.isBoosting=true;car.boostTimer=OPP_RANDOM_TURBO.duration;
         starts.push(now);
         const recovery=recent>0?OPP_RANDOM_TURBO.burstCooldown:OPP_RANDOM_TURBO.cooldown;
@@ -6610,7 +6625,7 @@ function updateOpponentRacecraft(car,dt,snapshot){
     const profile=car.profile||OPP_PROFILES[0];
     if(car.decisionTimer===undefined)initRacecraft(car,car.oppIdx||0);
     if(currentLevel===LEVEL_VENICE&&car.ducalRoute)snapshot=snapshot.filter(o=>!veniceSeparateRoutes(car,o.car));
-    if(currentLevel===LEVEL_MARS&&car.mineRoute)snapshot=snapshot.filter(o=>!marsSeparated(car,o.car));
+    if(hasTunnelFork()&&car.mineRoute)snapshot=snapshot.filter(o=>!tunnelSeparated(car,o.car));
     car.raceAge+=dt;car.decisionTimer-=dt;car.laneHold=Math.max(0,car.laneHold-dt);
     if(car.decisionTimer<=0){planOpponent(car,snapshot);car.decisionTimer=profile.reaction;}
     car.trafficLimit=opponentTrafficLimit(car,snapshot);
@@ -6627,7 +6642,7 @@ function checkOpponentPairContacts(before,dt){
     for(let i=0;i<opponents.length;i++)for(let j=i+1;j<opponents.length;j++){
         const a=opponents[i],b=opponents[j];if(racerFinished(a)||racerFinished(b))continue;
         if(currentLevel===LEVEL_VENICE&&veniceSeparateRoutes(a,b))continue;
-        if(currentLevel===LEVEL_MARS&&marsSeparated(a,b))continue;
+        if(hasTunnelFork()&&tunnelSeparated(a,b))continue;
         const p=before[i],q=before[j],relX=b.x-a.x,relZ=getRaceDistance(b)-getRaceDistance(a);
         const contactWidth=getCarCollisionRange(a,b);
         const hit=sweepRaceCarContact(q.x-p.x,q.z-p.z,relX,relZ,contactWidth);
@@ -6795,6 +6810,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)resetInputs
 function updateControlUI(){
   const racing=(state==='countdown'||state==='playing')&&!player.finished;
   wrap.classList.toggle('racing',racing);
+  wrap.classList.toggle('reef-end',currentLevel===LEVEL_ALIEN&&player.finished&&state==='playing');
   turboButton.classList.toggle('boosting',player.isBoosting);
   turboButton.style.animationPlayState=paused?'paused':'running';
   turboButton.classList.toggle('empty',player.boosts===0&&!player.isBoosting);
@@ -6813,7 +6829,7 @@ function updateCurveCamera(dt){
     target=getRiverCameraLook(lookAhead);
   }else if(usesRoadCamera(currentLevel)){
     const course=activeWorldCourse();
-    const frame=currentLevel===LEVEL_VENICE?veniceDriverFrame:currentLevel===LEVEL_MARS?marsFrame:sampleWorldCourse;
+    const frame=currentLevel===LEVEL_VENICE?veniceDriverFrame:hasTunnelFork()?tunnelFrame:sampleWorldCourse;
     target=worldTangentLook(frame(course,player.z,player),frame(course,player.z+lookAhead*SEGMENT_LENGTH,player));
   }else{
     let center=0,heading=0;
@@ -10848,7 +10864,7 @@ function drawGhostTrainMotion(course,painter,time){
 
 function worldCarFrame(course,car){
   if(course.wonder===LEVEL_VENICE)return veniceDriverFrame(course,car.z,car);
-  if(course.wonder===LEVEL_MARS)return marsFrame(course,car.z,car);
+  if(hasTunnelFork(course.wonder))return tunnelFrame(course,car.z,car);
   return sampleWorldCourse(course,car.z);
 }
 function getWorldRaceCamera(course) {
@@ -11187,6 +11203,10 @@ function projectWorldSprite(object, point, camera, viewDistance) {
     if (font<4.8) return null;
     halfWidth = font*actor.label.length*.52+4;
     above = below = font+2;
+  } else if (actor.kind==='reef') {
+    halfWidth=actor.size*actor.scaleX*(actor.span??1)+2;
+    above=actor.size*actor.scaleY*(actor.top??1.1)+2;
+    below=actor.size*actor.scaleY*(actor.bottom??.12)+2;
   } else if (actor.kind==='mars') {
     halfWidth=actor.size*actor.scaleX*(actor.motif==='worker'?.56:1)+2;
     above=actor.size*actor.scaleY*1.22+3;
@@ -11833,7 +11853,8 @@ function drawCoasterActor(actor,time) {
 }
 
 function drawWorldActor(actor,time,backyard) {
-  if(actor.kind==='mars')drawMarsActor(actor,time);
+  if(actor.kind==='reef')drawReefSprite(actor,time);
+  else if(actor.kind==='mars')drawMarsActor(actor,time);
   else if(actor.kind==='andesArt')drawAndesArt(actor);
   else if(actor.kind==='kyotoArt')drawKyotoArt(actor,time);
   else if(actor.kind==='egyptFire')drawEgyptFire(actor,time);
@@ -11889,6 +11910,7 @@ function renderWorldCourse(course) {
   }
   else if(course.wonder===LEVEL_ANDES)drawAndesSky(course,camera);
   else if(course.wonder===LEVEL_MARS)drawMarsSky(course,camera);
+  else if(course.wonder===LEVEL_ALIEN)drawAlienSky(course,camera,time);
   else if(backyard)drawBackyardSky(camera);
   else drawCoasterSky(camera.yaw,course.mountains);
   if(depthRenderer){
@@ -11926,6 +11948,7 @@ function renderWorldCourse(course) {
   else if(course.wonder===LEVEL_KYOTO)drawKyotoMotion(course,painter,time,camera);
   else if(course.wonder===LEVEL_ANDES)drawAndesMotion(course,painter,time,camera);
   else if(course.wonder===LEVEL_MARS)drawMarsMotion(course,painter,time,camera);
+  else if(course.wonder===LEVEL_ALIEN)drawAlienLife(course,painter,time,camera);
   else {
     drawCoasterRides(painter,time,camera);
     drawGhostTrainMotion(course,painter,time);
@@ -14244,7 +14267,7 @@ const MARS_STATIONS=[
   [-216,-64,12],[-195,-75,12],[-171,-78,12],[-146,-74,12],[-121,-63,12],
   [-98,-58,12],[-70,-58,12],[-46,-58,12],[-23,-52,12],[-6,-35,12],[0,-17,12]
 ];
-const MARS_SPLIT=.68;
+const TUNNEL_SPLIT=.68;
 function buildMars(){
   const c=makeWorldCourse(MARS_STATIONS,{wonder:LEVEL_MARS,length:MARS_LENGTH,
     halfWidth:5.1,railInset:.2,viewDistance:330,canvasDistance:155,maxBank:0,boosts:new Map()});
@@ -14259,7 +14282,7 @@ function buildMars(){
   c.boosts.set(at(50,138),.29);
   c.boosts.set(k.digger-36,-.4);
   c.boosts.set(k.pad+24,.56);
-  planMarsMine(c);
+  planTunnelFork(c,(service,u)=>service?15+5*Math.sin(4*u):-62);
   buildMarsRoad(c);
   buildMarsCity(c);
   buildMarsMine(c);
@@ -14275,18 +14298,21 @@ function placeMarsHazards(c){
   segments[k.pad+61].barrier={active:true,x:.56,halfWidth:.406,state:'idle',timer:0,blinkCount:0};
 }
 
-function marsBranch(c,i,car){
+// Both split tunnels use the same car frames, physical walls and timekeeping.
+// The left passage is wide. A shorter, narrower right line rewards precision.
+function hasTunnelFork(level=currentLevel){return level===LEVEL_MARS||level===LEVEL_ALIEN;}
+function tunnelBranch(c,i,car){
   if(i<c.crossings.divide||i>=c.crossings.join)return null;
-  return car.mineRoute??(car.x*c.halfWidth>MARS_SPLIT?'service':'haul');
+  return car.mineRoute??(car.x*c.halfWidth>TUNNEL_SPLIT?'service':'haul');
 }
-function planMarsMine(c){
+function planTunnelFork(c,offsetAt){
   const {divide,join}=c.crossings,span=join-divide;
   c.adits={};
   for(const side of [-1,1]){
     const service=side===1,frames=[],lengths=[],bends=[];
     for(let n=0;n<=span;n++){
       const t=n/span,u=Math.PI*t,wave=Math.sin(u)**2;
-      const offset=wave*(service?15+5*Math.sin(4*u):-62);
+      const offset=wave*offsetAt(service,u);
       const base=c.frames[divide+n];
       frames.push({point:coasterOffset(base,offset),bank:0});
     }
@@ -14306,55 +14332,52 @@ function planMarsMine(c){
     c.adits[service?'service':'haul']={frames,lengths,bends};
   }
 }
-function marsFrame(c,z,car){
-  const i=z/SEGMENT_LENGTH,route=marsBranch(c,i,car);
+function tunnelFrame(c,z,car){
+  const i=z/SEGMENT_LENGTH,route=tunnelBranch(c,i,car);
   if(!route)return sampleWorldCourse(c,z);
   const a=c.adits[route].frames,n=Math.floor(i)-c.crossings.divide,t=i%1;
   const mix=key=>a[n][key].map((v,j)=>v+t*(a[n+1][key][j]-v));
   return {point:mix('point'),right:mix('right'),bank:0};
 }
-function marsTravel(car,dt){
+function tunnelTravel(car,dt){
   const c=activeWorldCourse(),dz=car.speed*dt,i=(car.z+dz*.5)/SEGMENT_LENGTH;
-  const route=marsBranch(c,i,car);
+  const route=tunnelBranch(c,i,car);
   return route?dz/c.adits[route].lengths[Math.floor(i)-c.crossings.divide]:dz;
 }
-function marsCurve(car,seg){
-  const c=activeWorldCourse(),route=marsBranch(c,seg.index,car);
+function tunnelCurve(car,seg){
+  const c=activeWorldCourse(),route=tunnelBranch(c,seg.index,car);
   return route?c.adits[route].bends[seg.index-c.crossings.divide]:seg.curve;
 }
-function marsSeparated(a,b){
+function tunnelSeparated(a,b){
   return a.mineRoute&&b.mineRoute&&a.mineRoute!==b.mineRoute;
 }
-function marsMouthDistance(c,i){
+function tunnelMouthDistance(c,i){
   return Math.min(i-c.crossings.divide,c.crossings.join-i)*c.metresPerSegment;
 }
 // Use the same tapered edges for the painted curbs, rock faces and contacts.
-function marsEdges(c,i,route){
+function tunnelEdges(c,i,route){
   if(!route)return [c.halfWidth,c.halfWidth];
-  const d=marsMouthDistance(c,i),service=route==='service';
+  const d=tunnelMouthDistance(c,i),service=route==='service';
   const w=c.halfWidth-(service?2.83:.17)*veniceEase(d/(service?62:39));
-  const tip=service?-MARS_SPLIT:MARS_SPLIT;
-  const inner=tip+((service?2.27:w)-tip)*veniceEase(d/(service?47:34));
+  const tip=service?-TUNNEL_SPLIT:TUNNEL_SPLIT;
+  const taper=c.wonder===LEVEL_ALIEN?64:service?47:34;
+  const inner=tip+((service?2.27:w)-tip)*veniceEase(d/taper);
   return service?[inner,w]:[w,inner];
 }
-function marsLimits(c,i,car){
-  const route=marsBranch(c,i,car),[l,r]=marsEdges(c,i,route);
+function tunnelLimits(c,i,car){
+  const route=tunnelBranch(c,i,car),[l,r]=tunnelEdges(c,i,route);
   const gap=c.railInset+WORLD_CAR_WIDTH*.5;
-  const guide=route?gap*veniceEase(marsMouthDistance(c,i)/9):gap;
+  const guide=route?gap*veniceEase(tunnelMouthDistance(c,i)/9):gap;
   return {left:(l-(route==='service'?guide:gap))/c.halfWidth,
     right:(r-(route==='haul'?guide:gap))/c.halfWidth};
 }
-function marsAtDivider(car,side){
+function tunnelAtDivider(car,side){
   const c=activeWorldCourse(),i=car.z/SEGMENT_LENGTH;
-  return marsMouthDistance(c,i)<24&&marsBranch(c,i,car)===(side<0?'service':'haul');
+  return tunnelMouthDistance(c,i)<24&&tunnelBranch(c,i,car)===(side<0?'service':'haul');
 }
-function resetMars(c){
-  for(const car of [player,...opponents])car.mineRoute=null;
-  c.ignition=null;
-}
-function updateMars(c){
-  for(const car of [player,...opponents])car.mineRoute=marsBranch(c,car.z/SEGMENT_LENGTH,car);
-  if(c.ignition===null&&player.lap===3&&player.z>=(c.crossings.join-45)*SEGMENT_LENGTH)c.ignition=raceElapsed;
+function updateTunnelCars(c){
+  for(const car of [player,...opponents])car.mineRoute=tunnelBranch(c,car.z/SEGMENT_LENGTH,car);
+  if(currentLevel===LEVEL_MARS&&c.ignition===null&&player.lap===3&&player.z>=(c.crossings.join-45)*SEGMENT_LENGTH)c.ignition=raceElapsed;
 }
 
 // Oxidised public works paint, shadow faces and sunlit edges.
@@ -14381,7 +14404,7 @@ function marsSurface(c,i,route){
   if(i<4||i>=c.length-4)return i<4?'line':'yard';
   if(i<k.canyon||i>=k.home)return 'yard';
   if(i>=k.digger-13&&i<k.digger+13)return 'shade';
-  if(route&&marsMouthDistance(c,i)>22)return marsMouthDistance(c,i)>78?'ice':'mine';
+  if(route&&tunnelMouthDistance(c,i)>22)return tunnelMouthDistance(c,i)>78?'ice':'mine';
   if(i>=k.bridge-16&&i<k.bridge+54)return 'steel';
   if(i>k.bridge+54)return 'pad';
   return 'dust';
@@ -14428,7 +14451,7 @@ function marsRoadArt(kind,n){
 function marsRoadSection(c,i,end,route){
   const f=n=>route?c.adits[route].frames[n-c.crossings.divide]:c.frames[n];
   const a=f(i),b=f(end),mid=(i+end)/2,m=coasterMesh(c,a.point,13);
-  const [l,r]=marsEdges(c,i,route),[u,v]=marsEdges(c,end,route);
+  const [l,r]=tunnelEdges(c,i,route),[u,v]=tunnelEdges(c,end,route);
   const type=marsSurface(c,mid,route),steel=type==='steel',under=type==='mine'||type==='ice';
   const town=type==='yard'||type==='line',pit=mid>c.crossings.digger+18&&mid<c.crossings.divide-30;
   venicePanel(c,marsRoadArt(type,(i/4)%3),[coasterOffset(b,-u),coasterOffset(b,v),coasterOffset(a,r),coasterOffset(a,-l)],3,2);
@@ -14799,18 +14822,18 @@ function marsAdits(c){
   for(let i=divide;i<join;i+=4){
     const edge=(route,n)=>{
       const f=c.adits[route].frames[n-divide],service=route==='service';
-      return coasterOffset(f,(service?-1:1)*marsEdges(c,n,route)[service?0:1]);
+      return coasterOffset(f,(service?-1:1)*tunnelEdges(c,n,route)[service?0:1]);
     };
     const a=edge('haul',i),b=edge('service',i),u=edge('haul',i+4),v=edge('service',i+4);
-    const front=marsMouthDistance(c,i+2),m=coasterMesh(c,a,48);
+    const front=tunnelMouthDistance(c,i+2),m=coasterMesh(c,a,48);
     const high=front>19?8.7:.86,up=([x,y,z])=>[x,y+high,z];
     if(front<21){
       m.faces.push([[a,up(a),up(u),u],'#cf5d2f'],[[b,v,up(v),up(b)],'#af4a35'],[[up(a),up(u),up(v),up(b)],'#ffb446']);
       if(i===divide){
         const p=veniceStation(c.frames[i]);
-        marsBox(m,p,MARS_SPLIT,.16,.22,.21,1.98,.2,MARS_COAL);
-        for(let j=0;j<3;j++)marsBox(m,p,MARS_SPLIT,.27+j*.65,.22,.25,.24,.25,['#ffca4e']);
-        marsBeacon(c,p,MARS_SPLIT,2.11,.22,'#ffb640',.23);
+        marsBox(m,p,TUNNEL_SPLIT,.16,.22,.21,1.98,.2,MARS_COAL);
+        for(let j=0;j<3;j++)marsBox(m,p,TUNNEL_SPLIT,.27+j*.65,.22,.25,.24,.25,['#ffca4e']);
+        marsBeacon(c,p,TUNNEL_SPLIT,2.11,.22,'#ffb640',.23);
       }
     }else m.faces.push([[a,b,v,u],'#59354a']);
   }
@@ -14824,11 +14847,11 @@ function marsAdits(c){
   for(const route of ['haul','service']){
     const service=route==='service',frames=c.adits[route].frames;
     for(let n=0;n<frames.length-1;n+=4){
-      const i=divide+n,d=marsMouthDistance(c,i+2),a=frames[n],b=frames[n+4];
+      const i=divide+n,d=tunnelMouthDistance(c,i+2),a=frames[n],b=frames[n+4];
       if(d<22)continue;
       const ice=d>78,h=service?5.4:7.6,frame=veniceStation(a);
       const shell=coasterMesh(c,a.point,20);
-      const w=marsEdges(c,i,route),v=marsEdges(c,i+4,route);
+      const w=tunnelEdges(c,i,route),v=tunnelEdges(c,i+4,route);
       const wall=(pt,s,y,x=0)=>coasterOffset(pt,s*((pt===a?w:v)[s<0?0:1]+x),y);
       const panel=(s,l,r,offset1,offset2,tone)=>shell.faces.push([[
         wall(a,s,l,offset1),wall(b,s,l,offset1),wall(b,s,r,offset2),wall(a,s,r,offset2)],tone]);
@@ -14868,8 +14891,8 @@ function buildMarsMine(c){
 function marsMineEnd(c,n){
   const pair=c.adits,entry=n===20;
   const [a,b]=['haul','service'].map(r=>pair[r].frames[n]);
-  const [l,r]=marsEdges(c,n+c.crossings.divide,'haul');
-  const [u,v]=marsEdges(c,n+c.crossings.divide,'service');
+  const [l,r]=tunnelEdges(c,n+c.crossings.divide,'haul');
+  const [u,v]=tunnelEdges(c,n+c.crossings.divide,'service');
   const m=coasterMesh(c,a.point,68);
   const slab=(q,x,p,y,lo,hi,col)=>m.faces.push([[
     coasterOffset(q,x,lo),coasterOffset(p,y,lo),coasterOffset(p,y,hi),coasterOffset(q,x,hi)],col]);
@@ -15454,7 +15477,1123 @@ function drawMarsSky(c,camera){
   sceneRect(0,horizon+4,W,H,'#aa4b41');
 }
 
-function isWonderWorldCourse(level=currentLevel){return isFestivalCircuit(level)||level===LEVEL_ANDES||level===LEVEL_MARS;}
+// ALIEN PARADISE. The empty straight at the lap seam doubles as the runout.
+// Stations in metres [east, north, elevation]. South looks into the eclipse.
+const REEF_STATIONS=[
+  [0,0,3],[0,26,3],[0,54,3],[1,79,3],[8,103,3],[23,126,3],[45,141,3],
+  [73,150,3],[98,158,3],[118,171,3],[130,190,3],[131,211,4],[123,231,5],
+  [106,250,6],[85,270,7],[72,292,8],[69,313,9],[76,333,10],[91,350,10],
+  [119,363,9],[147,371,9],[170,384,10],[184,401,12],[189,424,14],
+  [186,448,15],[177,474,17],[175,494,19],[183,515,21],[202,535,22],
+  [225,549,22],[250,557,20],[278,558,17],[305,552,14],[332,546,11],
+  [361,545,9],[391,550,9],[421,560,10],[451,571,12],[477,578,14],
+  [502,578,16],[526,571,17],[545,557,17],[559,537,16],[567,514,15],
+  [568,489,14],[568,455,14],[568,416,14],[568,377,14],[568,338,14],
+  [568,299,14],[568,260,14],[568,221,14],[568,182,14],[568,145,14],
+  [568,109,14],[568,76,14],[568,45,14],[568,14,13],[565,-14,12],
+  [556,-38,11],[539,-58,10],[516,-71,9],[490,-76,8],[462,-73,7],
+  [437,-61,7],[413,-43,7],[391,-33,8],[370,-33,9],[350,-42,10],
+  [332,-60,11],[313,-79,12],[289,-89,12],[266,-88,11],[245,-77,9],
+  [226,-58,7],[204,-44,5],[183,-43,4],[158,-52,3],[130,-70,3],
+  [104,-81,3],[78,-84,3],[53,-79,3],[30,-65,3],[12,-46,3],[3,-24,3]
+];
+function buildAlienParadise(){
+  const c=makeWorldCourse(REEF_STATIONS,{wonder:LEVEL_ALIEN,length:ALIEN_LENGTH,
+    halfWidth:5.1,railInset:.2,viewDistance:260,canvasDistance:154,maxBank:0,boosts:new Map()});
+  smoothCircuitSteering(c);
+  c.decals=[];c.panelGroups=new Map();c.flora=[];c.vents=[];
+  const at=(x,z)=>Math.round(c.frames.indexOf(veniceCourseFrame(c,x,z))/4)*4;
+  const k=c.crossings={
+    forest:at(126,214),ridge:at(201,534),bridge:at(360,545),cliff:at(530,568),
+    divide:at(568,449),join:at(568,102),garden:at(568,12),home:at(155,-53)
+  };
+  // Two flowing arcs around the underground falls against the weaving crack.
+  planTunnelFork(c,(narrow,u)=>narrow?22+10.2*Math.sin(4*u):-96+6*Math.sin(2*u));
+  k.free=at(102,160);k.gap=at(141,370);k.fence=at(450,568);
+  c.boosts.set(k.free,.14);c.boosts.set(k.gap,-.39);c.boosts.set(k.fence,.56);
+  buildReefFloor(c);growParadise(c);buildCrystalHall(c);raiseSkyGardens(c);buildSurvey(c);
+  c.panelGroups.clear();
+  return c;
+}
+function placeAlienHazards(c){
+  const k=c.crossings;
+  for(const j of [-3,3])for(const side of [-1,1]){
+    const i=k.gap+j+(side>0?1:0);
+    segments[i].pylon={active:true,x:-.39+side*.4};
+  }
+  segments[k.fence+36].barrier={active:true,x:.56,halfWidth:.406,state:'idle',timer:0,blinkCount:0};
+}
+// Plan the usual six AI bursts at passing opportunities on this circuit.
+// The same lines are useful in any position, including when leading.
+function reefPassingStraight(car){
+  const i=car.z/SEGMENT_LENGTH,k=activeWorldCourse().crossings;
+  const exit=car.oppIdx%2?k.forest+58:k.free;
+  const late=car.oppIdx%2?k.ridge+64:k.join+8;
+  return i>=exit&&i<exit+32||i>=late&&i<late+40;
+}
+
+function reefArt(key,w,h,paint){return veniceArt('reef-'+key,w,h,paint);}
+function reefPave(type){
+  return reefArt('pave'+type,512,256,g=>{
+    const seed=andesNoise(831+type),line=(a,b,color,width)=>{
+      g.lineWidth=width;g.strokeStyle=color;g.beginPath();g.moveTo(...a);g.lineTo(...b);g.stroke();
+    };
+    g.fillStyle='#061d34';g.fillRect(0,0,512,256);
+    // Interlocking, wet basalt plates with seams of opal. Keep the centre
+    // quiet so the silhouettes of all six racers read against the road.
+    const corners=Array.from({length:4},(_,j)=>Array.from({length:9},(_,i)=>
+      [i*64+(i===0||i===8?0:(seed()-.5)*53),j*256/3+(j===0||j===3?0:(seed()-.5)*59)]));
+    for(let j=0;j<3;j++)for(let i=0;i<8;i++){
+      const a=corners[j][i],b=corners[j][i+1],d=corners[j+1][i],e=corners[j+1][i+1];
+      g.beginPath();for(const p of [a,b,e,d])g.lineTo(...p);g.closePath();
+      g.fillStyle=['#213352','#273c57','#243656','#2d4062','#2a395c'][Math.floor(seed()*5)];
+      g.fill();g.strokeStyle='#111f38';g.lineWidth=1.6;g.stroke();
+      line([a[0],a[1]+2],[b[0],b[1]+2],'#80e7ee4d',1.3);
+      if(i===0||i===7)line(a,b,seed()>.4?'#5fedff':'#8c83e7',2);
+    }
+    const l=g.createLinearGradient(0,0,512,0);
+    for(const [x,col] of [[0,'#2bf6e868'],[.11,'#22cfff16'],[.33,'#040b2454'],[.5,'#c99acb25'],[.68,'#040b2454'],[.9,'#fe6bbc18'],[1,'#52dffd66']])l.addColorStop(x,col);
+    g.fillStyle=l;g.fillRect(0,0,512,256);
+    for(let j=0;j<420;j++){
+      g.fillStyle=j%3?'#8aeeff21':'#051e305a';
+      g.fillRect(seed()*512,seed()*256,seed()*2,seed()*15);
+    }
+    for(const side of [-1,1]){
+      const x=256+side*233;
+      line([x,0],[x,256],'#68eeee',3);
+      for(let j=0;j<7;j++){
+        const a=[x-side*seed()*13,seed()*256];
+        line(a,[a[0]-side*seed()*29,a[1]+seed()*24],'#9deeffb8',1.6);
+      }
+    }
+    if(!type){
+      for(let y=0;y<3;y++)for(let i=0;i<20;i++){
+        g.fillStyle=(i+y)%2?'#0c1027':'#f6fff1';
+        g.fillRect(i*25.6,178+y*25.6,26,26);
+      }
+    }
+  });
+}
+function lagoonTile(){
+  return reefArt('tidal',512,512,g=>{
+    const rand=andesNoise(382);
+    g.fillStyle='#0c838f';g.fillRect(0,0,512,512);
+    for(let j=0;j<125;j++){
+      const x=rand()*512,y=rand()*512,r=rand()*46+6;
+      for(let u=-512;u<=512;u+=512)for(let v=-512;v<=512;v+=512){
+        g.fillStyle=j%2?'#15466845':'#28c6a93c';g.beginPath();
+        g.ellipse(x+u,y+v,r,r*.79,.35,0,Math.PI*2);g.fill();
+      }
+    }
+    for(let i=0;i<50;i++){
+      g.beginPath();
+      for(let x=0;x<=512;x+=8)g.lineTo(x,512*randWave(i,x));
+      g.lineWidth=i%3?.7:2;g.strokeStyle=i%4?'#1bdacd6e':'#afffe9bf';g.stroke();
+    }
+    function randWave(i,x){return i/50+.011*Math.sin(i+x*Math.PI/64)+.013*Math.sin(i*4+x*Math.PI/128);}
+    for(let j=0;j<1000;j++){
+      g.fillStyle=j%3?'#30afff4d':'#b2ffef8a';g.fillRect(rand()*512,rand()*512,rand()*13,1.3);
+    }
+  });
+}
+function reefPoint(c,i,route){
+  return route?c.adits[route].frames[i-c.crossings.divide]:c.frames[i];
+}
+function buildReefFloor(c){
+  const k=c.crossings;
+  wonderGround(c,-550,-520,1000,970,-69,'#22416b');
+  // Drop the sea well below the ravine, keeping the lagoon close to the car.
+  for(let x=-192;x<785;x+=64)for(let z=-238;z<361;z+=64){
+    if(x>350&&z>82)continue;
+    venicePanel(c,lagoonTile(),[[x,1.35,z+64],[x+64,1.35,z+64],[x+64,1.35,z],[x,1.35,z]],4,4,'water');
+  }
+  for(let i=0;i<c.length;i+=4){
+    for(const route of i>=k.divide&&i<k.join?['service','haul']:[null]){
+      const a=reefPoint(c,i,route),b=reefPoint(c,i+4,route),m=coasterMesh(c,a.point,20);
+      const [l,r]=tunnelEdges(c,i,route),[u,v]=tunnelEdges(c,i+4,route);
+      venicePanel(c,reefPave(i?i/4%4+1:0),[coasterOffset(b,-u),coasterOffset(b,v),coasterOffset(a,r),coasterOffset(a,-l)],3,2);
+      const bridge=i>=k.ridge+12&&i<k.cliff,wood=i>=k.forest&&i<k.ridge+12,meadow=i>=k.join&&i<k.home;
+      for(const s of [-1,1]){
+        const edge=(f,x,y)=>coasterOffset(f,s*(x+(s<0?(f===a?l:u):(f===a?r:v))),y);
+        const band=(x,y,j,h,col)=>m.faces.push([[edge(a,x,y),edge(b,x,y),edge(b,j,h),edge(a,j,h)],col]);
+        const color=i%12===0?'#ffffcb':route?(route==='service'?'#ff8ab6':'#a3f8ff'):bridge?'#ffd3ab':'#41ffdf';
+        band(-.19,.01,-.17,.23,'#0d3446');band(-.17,.23,.12,.19,color);
+        band(.12,.19,.3,-.33,bridge?'#79559a':'#27607b');
+        band(.3,-.33,-.77,-2.61,'#17324b');
+        if(wood||meadow||i>=k.cliff&&i<k.divide){
+          band(.04,-.14,9,-.24,meadow?'#235456':'#214552');
+          band(9,-.24,20,-1.23,'#24425c');band(20,-1.23,18,-22,'#1b2c51');
+        }
+        if(bridge){
+          band(.1,-.28,.63,-.42,'#e383a6');
+          band(.23,.48,.32,.6,'#7fcbd5');band(.32,.6,.51,.63,color);
+          m.beams.push([edge(a,0,-.8),edge(a,.36,.83),.2,'#345476']);
+          if(i%20===0)reefShard(m,veniceStation(a),s*5.72,-.9,0,.53,2.77,s*.26,'rose');
+        }else if(!route&&i%8===0){
+          reefShard(m,veniceStation(a),s*5.55,-.49,0,.39,1.19,s*.15,'aqua');
+        }
+      }
+    }
+  }
+}
+function reefShard(m,p,x,y,z,r,h,lean,kind){
+  const ink=kind==='rose'?['#633894','#b5459c','#fa83bc','#ffcee6','#ff5765']:
+    kind==='ice'?['#35388b','#535edb','#8e91ff','#efeaff','#79fffb']:
+    ['#135076','#19749c','#2bd4cb','#d2ffd9','#86ffee'];
+  const top=p(x+lean,y+h,z),ring=(j,t,w)=>p(x+lean*t+Math.cos(j*2*Math.PI/5)*w*r,y+h*t,z+Math.sin(j*2*Math.PI/5)*w*r);
+  for(let j=0;j<5;j++){
+    const a=ring(j,.73,.68),b=ring(j+1,.73,.68);
+    m.faces.push([[ring(j,0,1),ring(j+1,0,1),b,a],ink[[1,0,1,2,0][j]]],[[a,b,top],ink[[2,1,2,3,4][j]]]);
+  }
+}
+
+function reefGlow(g,x,y,r,ink,alpha=1){
+  const light=g.createRadialGradient(x,y,0,x,y,r);
+  light.addColorStop(0,ink);light.addColorStop(.28,ink+'94');light.addColorStop(1,ink+'00');
+  g.save();g.globalAlpha*=alpha;g.fillStyle=light;g.fillRect(x-r,y-r,r*2,r*2);g.restore();
+}
+function reefGiant(){
+  return reefArt('giant',1024,512,g=>{
+    g.translate(512,256);g.rotate(-.255);
+    const rand=andesNoise(286);
+    const rings=front=>{
+      for(const [r,w,col] of [[255,24,'#57ccf473'],[290,33,'#f1ffff7d'],[312,7,'#fff2c5'],[342,39,'#ffb4dbb8'],
+        [367,4,'#ffe7ed'],[380,6,'#ffd7bb'],[408,17,'#a8a4ff8a'],[439,2,'#ffffdf'],[472,2,'#93fafa']]){
+        g.save();g.scale(1,.207);g.strokeStyle=col;g.lineWidth=w;
+        g.beginPath();g.arc(0,0,r,front?0:Math.PI,front?Math.PI:Math.PI*2);g.stroke();g.restore();
+      }
+    };
+    rings(false);
+    g.save();g.beginPath();g.arc(0,0,180,0,Math.PI*2);g.clip();
+    const ink=g.createLinearGradient(0,-180,0,180);
+    for(const [n,col] of [[0,'#ffdeb4'],[.13,'#ff82af'],[.25,'#cf67ad'],[.55,'#8a6ac1'],[.81,'#5455a2'],[1,'#44afc1']])ink.addColorStop(n,col);
+    g.fillStyle=ink;g.fillRect(-180,-180,360,360);
+    for(let i=0;i<192;i++){
+      const y=rand()*360-180;
+      g.beginPath();g.moveTo(-180,y);g.quadraticCurveTo(0,y+42+rand()*12,180,y);
+      g.strokeStyle=i%3?'#ffeece44':'#75368949';g.lineWidth=rand()**3*9+.5;g.stroke();
+    }
+    const shade=g.createRadialGradient(102,-110,28,102,-110,307);
+    shade.addColorStop(0,'#fff3bca4');shade.addColorStop(.46,'#ffbede11');
+    shade.addColorStop(.84,'#29368098');shade.addColorStop(.97,'#32348e9a');shade.addColorStop(1,'#79ecfe84');
+    g.fillStyle=shade;g.fillRect(-180,-180,360,360);
+    g.restore();g.strokeStyle='#ffdad2';g.lineWidth=2;g.beginPath();g.arc(0,0,179,0,2*Math.PI);g.stroke();
+    rings(true);
+  });
+}
+function reefSkyline(night){
+  return reefArt('isles'+night,4096,512,g=>{
+    const rand=andesNoise(187);
+    // Jagged sea stacks behind the much closer floating gardens.
+    for(let j=0;j<3;j++){
+      g.fillStyle=(night?['#563276','#312660','#172452']:['#bd71a0','#8362a3','#42457e'])[j];
+      g.beginPath();g.moveTo(0,512);
+      for(let i=0;i<512;i++){
+        const a=i/512*Math.PI*2;
+        const h=(.5+.24*Math.cos(11*a+j)+.17*Math.sin(a*25-j)+.095*Math.cos(127*a))*(168-j*41);
+        const y=504-h-rand()*12;
+        g.lineTo(i*8,y);g.lineTo(i*8+5,y);
+      }
+      g.lineTo(4096,512);g.fill();
+    }
+    for(let i=0;i<25;i++){
+      const x=75+i*161+rand()*68,y=230+rand()*173,r=19+rand()*55;
+      if(Math.abs(x-2048)<160)continue;
+      g.save();g.translate(x,y);
+      for(let j=0;j<5;j++){
+        const u=(rand()-.5)*r*1.35;
+        const drip=g.createLinearGradient(0,0,0,r*2.7);
+        drip.addColorStop(0,'#a9fffae6');drip.addColorStop(.65,'#82e5ffe6');drip.addColorStop(1,'#87dfff00');
+        g.fillStyle=drip;g.fillRect(u,0,rand()*4+1,r*2.7);
+      }
+      for(let j=0;j<13;j++){
+        const u=(j/6-1),h=(1-Math.abs(u)*.86)*r*(.24+rand()*.83);
+        g.fillStyle=night?['#181e51','#353268','#57417e'][j%3]:['#403b72','#64538c','#866695'][j%3];
+        g.beginPath();g.moveTo((u-.14)*r,0);g.lineTo(u*r,h);g.lineTo((u+.17)*r,0);g.fill();
+      }
+      for(let j=0;j<27;j++){
+        const u=rand()*2-1;
+        g.fillStyle=(night?['#174568','#106476','#209f98']:['#267477','#299994','#5fc49f'])[j%3];
+        g.beginPath();g.ellipse(u*r,-r*.09,(rand()*.12+.05)*r,(1.6-Math.abs(u))*rand()*r*.33,0,0,Math.PI*2);g.fill();
+      }
+      g.restore();
+    }
+  });
+}
+function reefStars(){
+  return reefArt('heavens',2048,512,g=>{
+    const rand=andesNoise(561);
+    for(let j=0;j<630;j++){
+      const x=rand()*2048,y=rand()*433;
+      g.fillStyle=j%3?'#ffdeefcf':'#bde6ffff';g.fillRect(x,y,1.3,1.35);
+      if(j%17===0){reefGlow(g,x,y,9,'#73bbff');g.fillRect(x-3,y,7,1);g.fillRect(x,y-4,1,9);}
+    }
+    for(let j=0;j<95;j++){
+      const x=rand()*2048;
+      reefGlow(g,x,195+113*Math.sin(x*.006)+rand()*51,19+rand()*64,j%2?'#8f5cff':'#ff63db',.18);
+    }
+  });
+}
+function drawAlienSky(c,cam,t){
+  prepareMigration(c);
+  const i=player.z/SEGMENT_LENGTH,k=c.crossings;
+  const phase=player.finished?3:player.lap-1+i/c.length;
+  const contact=2+k.join/c.length;
+  const dusk=veniceEase((phase-1)/1.56),total=veniceEase((phase-contact+.105)/.106);
+  const dark=c.dark=.62*dusk+.38*total;
+  c.wave=player.finished?1:clamp((i-k.join+11)/80,0,1);
+  c.viewDistance=i>k.divide+28&&i<k.join-75?162:255;
+  const horizon=cam.centerY,F=cam.focalX,fy=cam.focalY;
+  const sky=ctx.createLinearGradient(0,0,0,horizon);
+  for(const [at,a,b] of [[0,'#25539b','#0b0e32'],[.36,'#7483cf','#231555'],[.64,'#f393b9','#462082'],
+    [.85,'#ffc399','#b242a7'],[1,'#ffe4ae','#f17ebe']])sky.addColorStop(at,interpolateColor(a,b,dark));
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  const pan=(tile,h,off,alpha,drift=0)=>{
+    if(alpha<=0)return;
+    const w=2*Math.PI*F,s=cam.centerX-cam.yaw*F+drift;
+    ctx.save();ctx.globalAlpha=alpha;
+    for(let x=s-Math.ceil(s/w)*w;x<W;x+=w)ctx.drawImage(tile,x,horizon-h+off,w+.6,h);
+    ctx.restore();
+  };
+  pan(reefStars(),horizon,0,.24+.76*dark);
+  const vapor=reefArt('silk',2048,256,g=>{
+    const rand=andesNoise(32);
+    for(let j=0;j<200;j++){
+      const x=rand()*2048,y=rand()*210;
+      g.fillStyle=j%2?'#ffb5d535':'#fff3b93e';
+      g.beginPath();g.ellipse(x,y,rand()*195+18,rand()*2+.7,-.045,0,Math.PI*2);g.fill();
+    }
+  });
+  pan(vapor,.57*fy,-.02*fy,.88-.69*dark,t*.85);
+  const body=(az,elev,draw)=>{
+    const a=az-cam.yaw;
+    if(Math.cos(a)>.32)draw(cam.centerX+Math.tan(a)*F,horizon-elev*fy);
+  };
+  body(.13,.49,(x,y)=>{
+    const w=Math.min(F*1.12,fy*1.61);
+    reefGlow(ctx,x,y,w*.4,'#ffa9e7',.47);
+    ctx.drawImage(reefGiant(),x-w/2,y-w/4,w,w/2);
+  });
+  body(-.36,.33,(x,y)=>{
+    const r=Math.min(F,fy)*.044;
+    sceneEllipse(x,y,r,r,'#74ecdf');sceneEllipse(x-r*.16,y,r*.85,r,'#66589b');
+  });
+  body(Math.PI,.48,(x,y)=>{
+    const r=Math.min(F,fy)*.119;
+    reefGlow(ctx,x,y,r*(5.1-1.6*dark),total>.9?'#88cfff':'#ffe3ab',.96);
+    if(total>0){
+      ctx.save();ctx.globalAlpha=total;
+      for(let j=0;j<42;j++){
+        const a=j*2.399,rad=r*(1.15+.75*polishHash(j)+.09*Math.sin(t*1.3+j));
+        sceneLine([[x,y],[x+rad*Math.cos(a),y+rad*Math.sin(a)]],'#bceaff60',1.8);
+      }
+      ctx.restore();
+    }
+    sceneEllipse(x,y,r,r,'#fffdd4');
+    const shift=phase<1?8-phase*2:6*(1-veniceEase((phase-1)/(contact-1)));
+    const mx=x+shift*r,my=y-shift*r*.23;
+    reefGlow(ctx,mx,my,r*1.55,'#bc99ff',.37);
+    sceneEllipse(mx,my,r*.947,r*.947,interpolateColor('#a07ec3','#100d32',dark));
+    if(total>.85)reefGlow(ctx,x-r*.73,y+r*.67,r*.31,'#fffbd7');
+  });
+  pan(reefSkyline(false),.97*fy,15,1);
+  if(dark>0)pan(reefSkyline(true),.97*fy,15,dark);
+  sceneRect(0,horizon+6,W,H,dark>.7?'#252359':'#414876');
+}
+
+// Seeded botanical artwork. Stems, roots and the two intertwined finish
+// vines are terrain geometry. Fine filaments share the car sprite atlas.
+function reefLeaf(g,x,y,h,angle,w,tones){
+  g.save();g.translate(x,y);g.rotate(angle);g.scale(w,h);
+  const blade=new Path2D('M0 0 Q-1 -.45 .09 -1 Q.88 -.47 0 0Z');
+  g.fillStyle=tones[0];g.fill(blade);
+  g.fillStyle=tones[1];g.fill(new Path2D('M0 0Q-.045 -.54 .09 -1Q.88 -.47 0 0Z'));
+  g.strokeStyle=tones[2];g.lineWidth=.024;g.stroke(new Path2D('M0 0Q-.045 -.54 .09 -1'));
+  g.restore();
+}
+function reefPlant(type,variant,light){
+  return reefArt('plant-'+type+variant+light,384,384,g=>{
+    const rand=andesNoise(3119+variant*151),hot=variant%2;
+    const leaf=light?['#093657','#177988','#5dfedf']:['#103c55','#188981','#84e1a3'];
+    const ink=hot?(light?'#ff4abd':'#f35987'):(light?'#50faff':'#45ddcb');
+    const ellipse=(x,y,w,h,fill)=>{
+      g.fillStyle=fill;g.beginPath();g.ellipse(x,y,w,h,0,0,2*Math.PI);g.fill();
+    };
+    const stroke=(path,w,col)=>{g.lineWidth=w;g.strokeStyle=col;g.stroke(new Path2D(path));};
+    g.translate(192,364);
+    if(type==='aurora'){
+      const grad=g.createRadialGradient(0,-172,0,0,-172,184);
+      for(const [at,col] of [[0,'#fffada'],[.09,ink+'dd'],[.42,ink+'51'],[1,ink+'00']])grad.addColorStop(at,col);
+      g.fillStyle=grad;g.fillRect(-191,-356,382,368);return;
+    }
+    if(type==='shell'){
+      ellipse(0,-6,121,13,'#6fffff7d');
+      g.translate(0,-141);g.rotate(-.53);
+      for(let j=0;j<90;j++){
+        const a=j*.159,r=9*Math.exp(.199*a);
+        const point=(u,d)=>[Math.cos(u)*d,Math.sin(u)*d];
+        const pts=[point(a,r*.51),point(a,r),point(a+.174,r*1.04),point(a+.174,r*.5)];
+        g.beginPath();for(const p of pts)g.lineTo(...p);g.closePath();
+        g.fillStyle=['#91458a','#e76e8f','#ffb695','#fed0a4'][j%4];g.fill();
+        g.strokeStyle=light?'#ffe9e8':'#ac5679';g.lineWidth=1.6;g.stroke();
+        if(j>70&&j%3===0)reefLeaf(g,...point(a,r*.9),r*.25,a+Math.PI*.5,19,['#825590','#ffcbab','#fff8d5']);
+      }
+      return;
+    }
+    if(type==='crown'){
+      g.translate(0,-88);
+      for(let j=0;j<47;j++){
+        const x=(rand()-.5)*223,l=rand()*51;
+        stroke('M'+x+' -110 q-4 60 8 '+(112+l),1.6,'#48cab9');
+        ellipse(x+8,l+2,2,4,light?'#e7ff98':'#5ecbb0');
+      }
+      for(let i=0;i<27;i++){
+        const angle=(i-13)*.119;
+        reefLeaf(g,0,-72,117+rand()*53,angle,53,i%3?leaf:['#323679','#6358af','#c383fa']);
+      }
+      ellipse(0,-74,114,14,'#53e1be');ellipse(0,-79,105,14,'#136c74');
+      for(let j=0;j<7;j++){
+        const x=rand()*161-80,y=rand()*-94-80;
+        ellipse(x,y,5,12,ink);reefGlow(g,x,y,light?31:12,ink);
+      }
+      return;
+    }
+    if(type==='fern'){
+      for(let j=0;j<7;j++){
+        g.save();g.rotate((j-3)*.295);
+        const h=156+rand()*132;
+        for(let l=0;l<12;l++)for(const s of [-1,1]){
+          const u=l/12;
+          reefLeaf(g,0,-h*u,73-46*u,s*(.88-u*.36),18-u*8,leaf);
+        }
+        stroke('M0 0V-'+h,3,ink);
+        ellipse(0,-h,5,8,ink);g.restore();
+      }
+      return;
+    }
+    for(let i=0;i<16;i++)reefLeaf(g,0,0,74+rand()*104,(i-7.5)*.181,25+rand()*22,leaf);
+    if(type==='frond')return;
+    stroke('M0 0 C-56 -114 42 -123 0 -208',17,'#174254');
+    stroke('M0 0 C-56 -114 42 -123 0 -208',5,'#77c591');
+    g.translate(0,-204);
+    if(type==='pod'){
+      for(let i=0;i<9;i++){
+        const a=(i-4)*.26;
+        reefLeaf(g,0,30,153,a,52,['#552e65','#b14885','#ffa07b']);
+      }
+      for(let i=0;i<19;i++){
+        const x=rand()*118-59,y=rand()*-80-30;
+        stroke('M0 22 Q'+x+' 0 '+x+' '+y,2,'#ffee92');ellipse(x,y,4,7,'#fff4bf');
+        if(light)reefGlow(g,x,y,13,'#ffb747');
+      }
+      return;
+    }
+    if(type==='mote'){
+      for(let j=0;j<146;j++){
+        const a=j*2.39,r=Math.sqrt(j)*10.7;
+        ellipse(Math.sin(a)*r,Math.cos(a)*r,2.4,4.7,j%2?'#ffdda5':ink);
+      }
+      reefGlow(g,0,0,120,ink,.74);return;
+    }
+    const petals=hot?['#872b75','#e83d91','#ffab98']:['#3150a0','#9162e6','#8cfcff'];
+    if(light)reefGlow(g,0,0,165,ink,.78);
+    for(let j=0;j<3;j++){
+      const n=12-j*2;
+      for(let i=0;i<n;i++){
+        const a=i*Math.PI*2/n+j*.31;
+        g.save();g.rotate(a);g.scale(.91,1);
+        const h=140-j*37+rand()*12;
+        const tone=g.createLinearGradient(0,-9,0,-h);
+        tone.addColorStop(0,petals[0]);tone.addColorStop(.58,petals[1]);tone.addColorStop(1,light?'#fffbd9':petals[2]);
+        g.fillStyle=tone;g.beginPath();g.moveTo(0,-6);
+        g.bezierCurveTo(-31,-39,-39,-h*.64,0,-h);g.bezierCurveTo(47,-h*.62,23,-32,0,-6);g.fill();
+        g.lineWidth=light?2.7:1.55;g.strokeStyle=light?ink:petals[2];g.stroke();
+        stroke('M0 -16 Q-9 -42 0 -'+(h-10),1.67,'#fff9b994');
+        ellipse(1,-h+18,2,4,'#ffe7c0');g.restore();
+      }
+    }
+    reefGlow(g,0,0,63,'#ffb257');
+    for(let i=0;i<43;i++)ellipse(Math.sin(i*2.4)*Math.sqrt(i)*4.2,Math.cos(i*2.4)*Math.sqrt(i)*4.2,3,3,'#fffdbe');
+  });
+}
+function plantReef(c,type,point,size,phase,variant=0){
+  c.flora.push({kind:'reef',type,point,size,phase,variant,span:.59,top:1.04,bottom:.07});
+}
+function reefTree(c,p,s,h,index){
+  const m=marsMesh(c,p,h*1.5);
+  const trunk=(u,a)=>p(-s*1.9*Math.sin(3*u)+Math.cos(a)*(1.55-.88*u),
+    u*h,Math.cos(5*u)+Math.sin(a)*(1.55-.88*u));
+  for(let n=0;n<5;n++)for(let j=0;j<7;j++){
+    const a=2*Math.PI*j/7,b=2*Math.PI*(j+1)/7,t=n/5,v=t+.2;
+    m.faces.push([[trunk(t,a),trunk(t,b),trunk(v,b),trunk(v,a)],['#183950','#155669','#26818a','#3e9a98','#15516b','#293968','#19304a'][j]]);
+    if(j===4||j===2)m.beams.push([trunk(t,a),trunk(v,a),.118,'#80efdc']);
+  }
+  for(const z of [-1,1]){
+    const limb=p(-s*3,h*.82,z*4);
+    m.beams.push([trunk(.48,4.2),limb,.68,'#30476f'],[trunk(.24,1),p(s*1.53,-.35,z*3),1.03,'#1c5561']);
+    plantReef(c,'crown',p(-s*3,h*.57,z*4),h*.63,index,z>0?1:0);
+  }
+  plantReef(c,'crown',p(0,h*.65,0),h*1.05,index,index%2);
+  if(index%3===0)plantReef(c,'crawler',p(-s*3.23,h*.78,-3.46),1.84,index);
+}
+function growFinishVines(c){
+  const p=veniceStation(c.frames[0]),m=marsMesh(c,p,24);
+  for(const side of [-1,1]){
+    for(let j=0;j<3;j++){
+      const vine=u=>{
+        const a=j*2.094+u*12;
+        return p(side*(6.36*Math.cos(u*1.73)+.35*Math.cos(a)),.03+9.4*Math.sin(u*1.62),.44*Math.sin(a));
+      };
+      for(let i=0;i<18;i++){
+        const a=vine(i/18),b=vine((i+1)/18);
+        m.beams.push([a,b,j?.41:.62,['#235766','#67e3ba','#db88db'][j]]);
+        if(i>2&&i%3===0&&j===0)plantReef(c,'lily',a,1.8,i,i%2);
+      }
+    }
+    for(let j=0;j<6;j++){
+      const x=side*(.4+j*.81),y=9.45-j*.49;
+      filmRod(m,p,[x,y,0],[x,y-1.11,0],.06,'#76e7bc');
+      reefShard(m,p,x,y-1.55,0,.21,.6,0,j%2?'rose':'aqua');
+    }
+    plantReef(c,'pod',p(side*6.8,-.4,-1.2),4,2,1);
+  }
+  plantReef(c,'lily',p(0,7.53,-.8),4.3,1,1);
+}
+function growParadise(c){
+  const rand=andesNoise(997),k=c.crossings;
+  growFinishVines(c);
+  for(const s of [-1,1]){
+    for(let i=0;i<c.length;i+=4){
+      if(i>=k.ridge&&i<k.join)continue;
+      const p=veniceStation(c.frames[i]),j=i/4+(s>0?1:0);
+      if(i>=k.forest-10&&i<k.ridge){
+        if(j%3===1)reefTree(c,drivePose(p,s*(10+rand()*3),-.4,0),s,11+rand()*14,j);
+        plantReef(c,j%4?'fern':'pod',p(s*(7.1+rand()*2),-.38,0),2+rand()*3.8,j,j%2);
+        if(j%3===2)plantReef(c,'lily',p(s*7.9,-.38,1.86),3.7,j,1);
+        if(j%4===0)plantReef(c,'crown',p(s*16,-.58,2),18+rand()*11,j);
+      }else if(i>=k.join&&i<k.home){
+        const size=6+rand()*12;
+        plantReef(c,j%5===1?'mote':j%7===0?'pod':'lily',p(s*(9+size*.45+rand()*8),-.91,rand()*3),size,j,rand()>.42?1:0);
+        plantReef(c,j%3===0?'pod':'lily',p(s*(7.19+rand()*1.7),-.37,rand()*3),1.8+rand()*3.2,j,j%2);
+        if(j%2)plantReef(c,'fern',p(s*6.76,-.28,0),1.66,j,1);
+      }else if(j%2===0){
+        const shell=j%6===0,sz=shell?7+rand()*6:3+rand()*4;
+        plantReef(c,shell?'shell':j%8===2?'pod':'lily',p(s*(7+sz*.52),-1.63,0),sz,j,rand()>.53?0:1);
+        if(j%4===0)plantReef(c,'frond',p(s*6.48,-1.65,0),3.1,j,0);
+        if(j%6===0)c.vents.push(p(s*7.83,-1.5,2));
+      }
+    }
+  }
+}
+function reefHalo(out,point,size,hot,opacity){
+  if(opacity>.025)out.sprite({kind:'reef',type:'aurora',size,variant:hot?1:0,point,opacity,span:.61,top:.62,bottom:.62});
+}
+function drawReefSprite(a,t){
+  ctx.save();ctx.translate(a.x,a.y);ctx.scale(a.size*a.scaleX,a.size*a.scaleY);
+  ctx.globalAlpha*=a.opacity??1;
+  if(a.type==='aurora')ctx.drawImage(reefPlant(a.type,a.variant,1),-.56,-.56,1.12,1.12);
+  else if(a.type==='diode'){
+    sceneEllipse(0,0,.47,.47,'#38243a');
+    sceneEllipse(0,0,.36,.36,a.light?'#ff161d':'#560f28');
+    sceneEllipse(-.055,-.14,.18,.087,a.light?'#fff1c8':'#ab1c2a');
+  }else if(a.type==='crawler'){
+    const swing=.035*Math.sin(t*2+a.phase);ctx.translate(0,-.18);
+    for(let j=-1;j<=1;j++)for(const s of [-1,1])
+      sceneLine([[j*.17,0],[j*.24+s*.12,-.11+s*swing],[j*.24+s*.23,.21]],'#ff9767',.048);
+    sceneEllipse(0,-.043,.31,.16,'#433968');sceneEllipse(.24,-.12,.161,.14,'#e7688b');
+    for(const s of [-1,1])sceneEllipse(.26+s*.067,-.155,.044,.063,'#ebff83');
+    sceneLine([[-.24,-.047],[-.41,-.09],[-.51,-.24]],'#ffe698',.055);
+  }else if(a.type==='post'||a.type==='bloomGate')drawReefHazard(a);
+  else if(a.type==='spark'){
+    sceneEllipse(0,0,.34,.49,a.ink);
+  }else{
+    const sway=Math.sin(t*1.13+a.phase),shy=a.type==='fern'?a.fold:0;
+    ctx.transform(1-shy*.48,0,(a.type==='crown'?.042:.014)*sway,1-shy*.38,0,0);
+    ctx.drawImage(reefPlant(a.type,a.variant,0),-.54,-1.02,1.08,1.08);
+    if(a.glow>.02){
+      ctx.globalAlpha*=a.glow;
+      ctx.drawImage(reefPlant(a.type,a.variant,1),-.54,-1.02,1.08,1.08);
+    }
+  }
+  ctx.restore();
+}
+function drawReefHazard(a){
+  sceneEllipse(0,0,a.type==='post'?.29:.99,.07,'#160d38a8');
+  ctx.lineWidth=.024;
+  const gate=a.type==='bloomGate';
+  for(let i=gate?-3:0;i<=(gate?3:0);i++){
+    const x=i*.28,w=gate?.155:.214,h=(Math.abs(i)%2?.68:1);
+    scenePoly([[x-w,0],[x-w*.88,-h*.66],[x,-h],[x+w,-h*.69],[x+w,0]],'#ff493a','#fff2ab');
+    scenePoly([[x-.036,0],[x-w*.7,-h*.62],[x,-h],[x+.051,-h*.59]],'#ffbf50');
+    sceneLine([[x-w,-.23],[x+w,-.23]],'#ffe89b',.06);
+  }
+}
+function bloomReef(c,out,t,camera){
+  const k=c.crossings,i=player.z/SEGMENT_LENGTH;
+  for(const plant of c.flora){
+    const v=camera.view(plant.point),r=plant.size;
+    const far=Math.min(171,54+9*r);
+    if(v.z<1||v.z>=far||Math.abs(v.x)>(W*.61/camera.focalX)*v.z+r)continue;
+    const a=out.sprite(plant);
+    if(!a)continue;
+    const phase=t*2+plant.phase;
+    a.opacity=veniceEase((far-v.z)/22);
+    a.fold=1-veniceEase((v.z-5)/10);
+    a.glow=c.dark*(.86+.13*Math.cos(phase));
+    if(i>k.join-20&&i<k.garden+67&&player.lap===3){
+      a.glow*=.37+.63*veniceEase((c.wave*193-v.z+18)/21);
+    }
+    if(plant.type==='mote'||plant.type==='lily'&&a.glow>.5){
+      const [x,y,z]=plant.point;
+      reefHalo(out,[x,y+r*.59,z],r*.72,plant.variant,a.opacity*a.glow*.39);
+    }
+  }
+  for(const j of [k.gap-3,k.gap-2,k.gap+3,k.gap+4,k.fence+36]){
+    const obj=segments[j].pylon||segments[j].barrier;
+    if(!obj.active||obj.blinkCount%2===1)continue;
+    const point=coasterOffset(sampleWorldCourse(c,(j+.5)*SEGMENT_LENGTH),obj.x*c.halfWidth,.02);
+    const gate=!!segments[j].barrier;
+    out.sprite({kind:'reef',point,type:gate?'bloomGate':'post',size:gate?2.04:1.27,span:gate?1:.32});
+  }
+  for(const [x,y,z] of c.vents){
+    const v=camera.view([x,y,z]);if(v.z<1||v.z>61||Math.abs(v.x)>v.z+2)continue;
+    for(let j=0;j<8;j++){
+      const a=t*.78+j*2.4,r=j*.14,pt=[x+Math.cos(a)*r,y+.12,z+Math.sin(a)*r*.77];
+      out.face([pt,[pt[0]+.72,y+.1,pt[2]+.16],[pt[0]+.31,y+.1,pt[2]-.26]],j%3?'#7bfff8':'#def978');
+    }
+    for(let j=0;j<2;j++){
+      const radius=.38+(t*.92+j)%2;
+      const at=a=>[x+radius*Math.cos(a),y+.061,z+radius*Math.sin(a)];
+      for(let n=0;n<10;n++)out.beam(at(n*.6283),at((n+1)*.6283),.038,c.dark>.64?'#7ffff9':'#78d8ce');
+    }
+  }
+  // Buoyant droplets rise through the grove. Their glow stays off the road.
+  const inside=i>k.forest-16&&i<k.ridge||i>k.join&&i<k.home;
+  if(inside)for(let j=0;j<68;j++){
+    const s=(j%2?1:-1),f=c.frames[(Math.floor(i)+(j*17-Math.floor(i)%68+68)%68)%c.length];
+    const y=.38+((t*.92+47*polishHash(j+63))%8);
+    const point=coasterOffset(f,s*(5.68+polishHash(j)*4.66),y);
+    out.sprite({kind:'reef',point,type:'spark',size:.04+.12*polishHash(j),bottom:.55,ink:j%3?'#87ffff':'#ffe6ad'});
+  }
+}
+
+function crystalFace(c,idx,entry){
+  const n=idx-c.crossings.divide;
+  const [a,b]=['haul','service'].map(r=>c.adits[r].frames[n]);
+  const [l,r]=tunnelEdges(c,idx,'haul'),[u,v]=tunnelEdges(c,idx,'service');
+  const m=coasterMesh(c,a.point,101),sign=entry?1:-1;
+  const slab=(q,x,p,y,lo,hi,col)=>m.faces.push([[
+    coasterOffset(q,x,lo),coasterOffset(p,y,lo),coasterOffset(p,y,hi),coasterOffset(q,x,hi)],col]);
+  slab(a,r,b,-u,-3,13,'#33224e');
+  slab(a,-32,a,-l,-3,14,'#363467');slab(b,v,b,36,-3,14,'#452657');
+  for(const [frame,left,right,h,kind] of [[a,l,r,8.6,'aqua'],[b,u,v,5.96,'rose']]){
+    const p=veniceStation(frame);
+    slab(frame,-left,frame,right,h,14,'#302c52');
+    for(let j=0;j<7;j++){
+      const x=-left+(left+right)*(j+.5)/7;
+      reefShard(m,p,x,h+.13,-sign*.45,.67,2+polishHash(j+8)*5,.3-x*.4,j%2?'ice':kind);
+    }
+    for(const s of [-1,1]){
+      const x=s>0?right:-left;
+      reefShard(m,p,x+.4*s,-.6,-sign*.62,.44,h+2,s*.85,kind);
+      filmRod(m,p,[x,0,0],[x,h,0],.18,kind==='aqua'?'#9ffff7':'#ffc4c7');
+    }
+    filmRod(m,p,[-left,h,0],[right,h,0],.27,kind==='aqua'?'#9ffff7':'#ffb0ca');
+  }
+  const p=veniceStation(c.frames[idx]);
+  if(entry){
+    for(const side of [-1,1]){
+      const f=side<0?a:b,shore=side<0?-l:v;
+      const front=veniceStation(f);
+      for(let j=0;j<20;j++){
+        const d=1.6+j*1.6,x=shore+side*d;
+        const h=7+polishHash(j+11*side)*12+Math.sin(j*.24)*15;
+        const r=Math.min(d*.64,2.4+polishHash(j+23)*2.9);
+        reefShard(m,front,x,-3,-1.7-j*.08,r,h+7,side*3,j%3?'ice':'aqua');
+        reefShard(m,front,x,-1,-5-j*.42,r*.7,6+polishHash(j+17)*13,side*3,j%3?'aqua':'rose');
+        plantReef(c,'frond',front(x,-1,-8-j*.51),5.2,j);
+      }
+    }
+    for(let j=-9;j<=9;j++){
+      const n=polishHash(j+35);
+      reefShard(m,p,j*3,10+polishHash(j+93)*2,-4+4*n,3.8,9+n*16,j*.52,j%3?'ice':'aqua');
+      reefShard(m,p,j*3,13,-4,1.52,-3.3*n,1,'ice');
+      if(j%2)plantReef(c,'frond',p(j*3,9.3,-7),4+n*5,j);
+    }
+    reefShard(m,p,-2,0,-1.7,1.78,12,1,'ice');
+  }
+  // Crystals grow out of the cliff rather than forming an artificial gate.
+  for(let j=-13;j<=13;j++){
+    const x=j*6,y=Math.abs(x)<26?11:-3;
+    reefShard(m,p,x,y,sign*4,5.8,14+polishHash(j+20)*23,x*.17,j%3?'ice':'aqua');
+    if(y<0)reefShard(m,p,x,-9,-sign*6,7,21+polishHash(40+j)*12,x*.14,j%2?'rose':'ice');
+  }
+}
+function buildCrystalHall(c){
+  const {divide,join}=c.crossings;
+  const start=divide+24,exit=join-24;
+  c.falls=[];c.cores=[];
+  crystalFace(c,start,true);crystalFace(c,exit,false);
+  const nose=veniceStation(c.frames[divide]),tip=marsMesh(c,nose,16);
+  reefShard(tip,nose,TUNNEL_SPLIT,-.05,.26,.23,2.52,0,'rose');
+  for(let i=divide;i<join;i+=4){
+    if(i>=start&&i<exit)continue;
+    const edge=(route,n)=>{
+      const f=reefPoint(c,n,route),[l,r]=tunnelEdges(c,n,route);
+      return coasterOffset(f,route==='haul'?r:-l);
+    };
+    const a=edge('haul',i),b=edge('service',i),u=edge('haul',i+4),v=edge('service',i+4);
+    const cap=(p,n)=>[p[0],p[1]+.45+.06*tunnelMouthDistance(c,n),p[2]];
+    const A=cap(a,i),B=cap(b,i),U=cap(u,i+4),V=cap(v,i+4);
+    const m=coasterMesh(c,a,26);
+    m.faces.push([[a,A,U,u],'#19739a'],[[b,v,V,B],'#af3978'],[[A,U,V,B],'#683e95']);
+    m.beams.push([A,U,.2,'#9bfff1'],[B,V,.2,'#ffb3da']);
+    if(tunnelMouthDistance(c,i)>17){
+      const p=veniceStation(c.frames[i]),x=(a[0]+b[0])/2-p(0,0,0)[0];
+      reefShard(m,p,-x,.29,0,Math.abs(a[0]-b[0])*.25,1.8+.13*tunnelMouthDistance(c,i),0,'ice');
+    }
+  }
+  for(const route of ['haul','service']){
+    const tight=route==='service';
+    for(let i=start;i<exit;i+=4){
+      const a=reefPoint(c,i,route),b=reefPoint(c,i+4,route),p=veniceStation(a);
+      const m=coasterMesh(c,a.point,35),n=i-divide;
+      const roof=tight?5.96:8.6;
+      const boundary=(f,s,y,dx=0)=>{
+        const j=f===a?i:i+4;
+        const pool=!tight&&s<0?veniceEase((Math.min(j-divide,join-j)-50)/28):0;
+        const side=tunnelEdges(c,j,route)[s<0?0:1];
+        return coasterOffset(f,s*(side+dx+pool*8.4),y);
+      };
+      const outer=(f,s)=>boundary(f,s,roof,-.62);
+      const apex=f=>coasterOffset(f,roof*.06,roof+2.6);
+      for(const s of [-1,1]){
+        const face=(y,x,h,u,col)=>m.faces.push([[
+          boundary(a,s,y,x),boundary(b,s,y,x),boundary(b,s,h,u),boundary(a,s,h,u)],col]);
+        const vein=tight?'#ff7fb9':'#5feffe';
+        face(-1.6,.15,2.6,.5,'#18234a');
+        face(2.6,.5,roof-1,.5,n%12?'#23315b':'#303767');
+        const crystal=boundary(a,s,2.61,.39);
+        m.faces.push([[crystal,boundary(b,s,2.61,.39),boundary(b,s,roof-1,.39)],n%12?'#232950':'#282959']);
+        face(roof-.76,.19,roof-.66,.08,tight?'#c557b5':'#3a8eca');
+        face(roof-1,.5,roof,-.62,'#393267');
+        face(.55,-.075,.68,-.08,vein);
+        m.faces.push([[outer(a,s),outer(b,s),apex(b),apex(a)],n%8?'#202349':'#161733']);
+        const w=tunnelEdges(c,i,route)[s<0?0:1];
+        if(!tight&&s===-1){
+          m.faces.push([[coasterOffset(a,-w,-.15),coasterOffset(b,-tunnelEdges(c,i+4,route)[0],-.15),
+            boundary(b,s,-.15,1),boundary(a,s,-.15,1)],'#19778d']);
+          if(n>=84&&n<=132){
+            const q=drivePose(p,-w-7.63,0,0);
+            marsBox(m,q,0,-.06,2.9,.29,roof+1,7.4,['#53bcd8','#3895cd','#afffff']);
+            c.falls.push(q);continue;
+          }
+        }
+        if(n%12===0){
+          const ceiling=coasterOffset(a,s*(w*.48),roof+.46);
+          m.beams.push([boundary(a,s,roof-1,.12),ceiling,.23,tight?'#6a4fb5':'#1f9bcb'],
+            [ceiling,apex(a),.16,tight?'#ff8bdf':'#8cfff9']);
+        }
+        const kind=(n/4+s)%3?'ice':tight?'rose':'aqua';
+        const height=2.41+polishHash(n+29+s)*(roof-2.6);
+        const point=boundary(a,s,-.66,.68),q=drivePose(marsWorld,...point);
+        reefShard(m,q,0,0,0,.89,height,-.064*s,kind);
+        if(n%8===0)reefShard(m,p,s*(w-.41),roof+.51,1,.81,-(2.13+polishHash(n)*.75),-s*.44,kind);
+        if(n%12===0)reefShard(m,p,s*(w*.49),roof+1.6,1,.57,-(1.71+polishHash(n+13)*1.6),-s*.55,kind);
+        c.cores.push({point:coasterOffset(a,s*(w-.12),1.25),hot:tight,phase:n*.21+s});
+      }
+    }
+  }
+}
+function drawReefCave(c,out,t,camera){
+  const i=player.z/SEGMENT_LENGTH,k=c.crossings;
+  if(i<k.divide-60||i>k.join+6)return;
+  for(const {point,hot,phase} of c.cores){
+    const v=camera.view(point);
+    if(v.z<2||v.z>72||Math.abs(v.x)>v.z*.78+4)continue;
+    reefHalo(out,point,1.9,hot,.54+.37*Math.sin(t*3-phase));
+  }
+  if(player.mineRoute==='service')return;
+  for(const [j,p] of c.falls.entries()){
+    if(camera.view(p(0,0,0)).z>98)continue;
+    for(let n=0;n<9;n++){
+      const x=.33+.39*polishHash(n+61),z=n*.71;
+      const y=10-((t*13.4+j*5.7+n*2.83)%13);
+      out.beam(p(x,0,z),p(x,9.52,z),.27,n%3?'#8fe7ee':'#51ceea');
+      out.beam(p(x+.14,y,z),p(x+.14,y+2,z),.17,'#e1fff4');
+    }
+    reefHalo(out,p(.6,.4,2.62),7,0,.71);
+    for(let l=0;l<5;l++){
+      const u=(t*.81+l/5)%1;
+      const h=1.2*Math.sin(u*Math.PI);
+      reefHalo(out,p(1.23+u*2,h,1.41*l),2.82,0,.7*h);
+    }
+  }
+}
+
+function raiseSkyGardens(c){
+  c.skyFalls=[];c.shade=[];
+  const rand=andesNoise(30047);
+  for(const [x,z,height,r] of [[325,670,42,38],[481,751,67,52],[631,692,30,31],[568,638,17,23],
+    [360,410,21,30],[274,456,9,25],[467,465,31,34],[202,686,41,26],[80,617,35,34],
+    [-89,270,24,29],[247,164,43,32],[210,-167,38,33],[605,-170,26,34],[368,-226,53,44]]){
+    const p=drivePose(marsWorld,x,height,z),m=marsMesh(c,p,r*2.7);
+    const n=14;
+    const ring=Array.from({length:n},(_,j)=>{
+      const a=2*Math.PI*j/n,d=r*(.76+rand()*.21);
+      return [Math.sin(a)*d,Math.cos(a)*d,rand()];
+    });
+    const pos=(j,t)=>{const [u,v,h]=ring[j%n];return p(u*(1-t),-r*(t*(1.16+h*.66)+.09*h),v*(1-t));};
+    for(let i=0;i<n;i++){
+      const [u,v]=ring[i],a=pos(i,0),b=pos(i+1,0);
+      m.faces.push([[a,b,p(0,0,0)],'#25877d']);
+      for(const [t,h,ink] of [[0,.09,'#188881'],[.09,.24,'#325983'],[.24,.31,'#7061a1'],[.31,.88,'#403575']]){
+        m.faces.push([[pos(i,t),pos(i+1,t),pos(i+1,h),pos(i,h)],i%3===0&&t>.09?'#282857':ink]);
+      }
+      reefShard(m,p,u*.72,-1,v*.72,r*.18,-r*(.32+rand()*.51),-u*.28,'ice');
+      if(i%2===0)plantReef(c,'crown',p(u*.57,-2,v*.57),r*(.35+rand()*.46),i,i%3);
+      if(i===5||i===11){
+        const q=drivePose(p,u,-.92,v);
+        c.skyFalls.push(q);
+        for(let l=-2;l<=2;l++){
+          filmRod(m,q,[l,-.8,0],[l,-r*2.27,0],.93,l%2?'#4eafd0':'#7fe4e1');
+        }
+      }
+    }
+  }
+  // Project a broad shadow on the bridge itself so it follows its bends.
+  for(let i=c.crossings.ridge+32;i<c.crossings.cliff-16;i+=4){
+    const a=c.frames[i],b=c.frames[i+4];
+    const film=reefArt('wing-shadow',32,32,g=>{g.fillStyle='#160d3b99';g.fillRect(0,0,32,32);});
+    const mark=venicePanel(c,film,[coasterOffset(b,-5,.018),coasterOffset(b,5,.018),
+      coasterOffset(a,5,.018),coasterOffset(a,-5,.018)],2,2,'paint');
+    if(mark!==c.shade.at(-1))c.shade.push(mark);
+  }
+  // A broken basalt escarpment beneath the final turn frames the drop.
+  for(let i=c.crossings.cliff-4;i<c.crossings.divide;i+=4){
+    const p=veniceStation(c.frames[i]),m=marsMesh(c,p,56);
+    for(const s of [-1,1]){
+      const x=s*(16+rand()*2),z=rand()*2;
+      reefShard(m,p,x,1.8,z,6.4,-32-rand()*23,-x*.42,i%12?'ice':'aqua');
+      reefShard(m,p,s*9,-1,z,2.9,1.98+rand()*8,s*3,i%8?'ice':'aqua');
+      plantReef(c,'fern',p(s*7.42,-.33,z),2.3+rand()*2,i);
+    }
+  }
+  // A soft polygonal spine carries the approach onto the bridge.
+  for(const i of [c.crossings.ridge-2,c.crossings.cliff+16]){
+    const p=veniceStation(c.frames[i]),m=marsMesh(c,p,58);
+    for(const s of [-1,1]){
+      reefShard(m,p,s*12,-.97,0,6.1,-58,0,'ice');
+      for(let j=0;j<5;j++)plantReef(c,'fern',p(s*8,-.52,j*4-7),3.7+j,j);
+    }
+  }
+}
+// Wave of deformation travels from the shoulders to the distal wing and
+// then along five independent filaments. All points stay in world space.
+function skyRay(out,pos,size,t,night,small=false){
+  const tone=night>.62;
+  const pigment=tone?'#64fff4':'#81edd9',rim=tone?'#ff8bdf':'#feb1bb';
+  const skin=small?'#5666bd':'#30508f';
+  const p=(x,y,z)=>pos(x*size,y*size,z*size);
+  const phase=t+size*.09;
+  const back=(u)=>.082*Math.cos(phase-u*3.4);
+  const row=(u,a)=>{
+    const f=Math.sin(Math.PI*u)**.64;
+    return p(.34*f*Math.cos(a),back(u)+.183*f*Math.sin(a),.94-u*1.98);
+  };
+  const n=small?6:9;
+  for(let j=0;j<n;j++){
+    const u=j/n,v=(j+1)/n;
+    for(let l=0;l<8;l++){
+      const a=l*Math.PI/4,b=a+Math.PI/4;
+      out.face([row(u,a),row(u,b),row(v,b),row(v,a)],
+        ['#22507a',skin,'#3673ac','#5365ac','#75c3d4','#c4f6df','#a5dfe6','#4578a9'][l]);
+    }
+  }
+  for(const s of [-1,1]){
+    const at=(u,v)=>{
+      const bend=Math.sin(phase-u*2.54-v*.74);
+      const y=back(.19+v*.54)+u*(.24+.47*bend)+.18*Math.sin(v*Math.PI)*(1-u);
+      return p(s*(.19+u*1.79),y,.64-.49*u-.58*u*u-v*(1.27*(1-u)**.68+.021));
+    };
+    for(let j=0;j<n;j++){
+      const x=j/n,y=(j+1)/n;
+      for(const [a,b,col] of [[0,.05,pigment],[.05,.36,skin],[.36,.71,j%2?'#63479e':'#5756a5'],[.71,.94,'#783c8d'],[.94,1,rim]]){
+        out.face([at(x,a),at(y,a),at(y,b),at(x,b)],col);
+      }
+      if(j>0){
+        out.beam(at(x,.35),at(x,.71),size*.008,pigment);
+        out.beam(at(x,.71),at(x,.94),size*.006,pigment);
+        const point=at(x,.71);
+        out.beam(point,at(x+.035,.71),size*.028,tone?'#fff5b4':rim);
+      }
+    }
+
+    filmOrb(out,pos,s*.243*size,(back(.21)+.018)*size,.51*size,.041*size,.052*size,.079*size,'#151834','#25305e',6);
+    out.beam(p(s*.274,.009+back(.21),.542),p(s*.281,back(.21),.492),size*.046,'#ffeaa6');
+    const horn=u=>p(s*(.11+.22*u),back(.08)-.17*Math.sin(u*2.96),.72+.57*u);
+    for(let j=0;j<5;j++)out.beam(horn(j/5),horn((j+1)/5),size*(.069-.009*j),j>2?pigment:'#60a6ca');
+  }
+  for(let j=-2;j<=2;j++){
+    const part=u=>p(j*(.108+.125*u)+.12*u*Math.sin(phase-5*u+j),
+      -.074+back(.78)+u*(.19*Math.sin(phase-6*u+j*.57)-.25),-.47-u*(2.63-.48*Math.abs(j)));
+    for(let i=0;i<11;i++)out.beam(part(i/11),part((i+1)/11),size*(.031-.0025*i),j%2?rim:pigment);
+  }
+}
+function reefClock(c){
+  const k=c.crossings,i=player.z/SEGMENT_LENGTH;
+  if(c.flightLap!==player.lap){
+    c.flightLap=player.lap;c.flightAt=c.swarmAt=null;
+  }
+  if(i>=k.ridge-84&&c.flightAt===null)c.flightAt=raceElapsed;
+  if(i>=k.join-56&&c.swarmAt===null)c.swarmAt=raceElapsed;
+}
+function prepareMigration(c){
+  const k=c.crossings,i=player.z/SEGMENT_LENGTH;
+  const seconds=c.flightAt===null?0:(raceElapsed-c.flightAt)/1000;
+  // Independent glide after reaching the ridge, even when the car slows.
+  c.flockZ=691-25.6*seconds;
+  for(const mark of c.shade){
+    const [x,,z]=mark.point;
+    mark.hidden=i<k.ridge-24||i>k.cliff||Math.hypot((x-385)*.58,z-c.flockZ)>40;
+  }
+}
+function drawMigration(c,out,t,camera){
+  const k=c.crossings,i=player.z/SEGMENT_LENGTH;
+  for(const p of c.skyFalls){
+    const v=camera.view(p(0,0,0));
+    if(v.z<8||v.z>215||Math.abs(v.x)>v.z*.9+9)continue;
+    for(let j=0;j<7;j++){
+      const y=-((t*18+j*4.97)%41),x=2.55*Math.cos(j*2.36),z=1.04*Math.sin(j*2.36);
+      out.beam(p(x,y,z),p(x,y-4,z),.31,'#b3fffd');
+    }
+    reefHalo(out,p(0,-39,0),18,0,.4);
+  }
+  if(i>=k.ridge-99&&i<k.cliff+46){
+    for(const [j,[x,y,z,scale,angle]] of [[385,57,0,54,2.95],[516,97,16,63,3.38],[441,43,56,22,3.06]].entries()){
+      const p=drivePose(marsWorld,x,y+3*Math.sin(t*.92+j),c.flockZ+z,angle);
+      const v=camera.view(p(0,0,0));
+      if(v.z> -scale*2&&Math.abs(v.x)<v.z+scale*3)skyRay(out,p,scale,t*1.14,c.dark,j===2);
+    }
+  }
+  if((player.lap===3&&i>c.length-115)||c.ending){
+    // A final pair clear the arch as the seed heads open.
+    const age=c.ending?(raceElapsed-c.ending.start)*.001:(i-c.length)*.024;
+    if(age<1.6)for(const s of [-1,1]){
+      const q=drivePose(marsWorld,s*(18+age*42),47+Math.max(-1,age)*17,106,s*1.56);
+      skyRay(out,q,8.4,t*1.22,1,true);
+    }
+  }
+  if(player.lap===3&&i>=k.join-30&&i<k.garden+82){
+    const age=(raceElapsed-c.swarmAt)*.001;
+    for(let j=0;j<9;j++){
+      const side=j%2?1:-1;
+      const x=568+side*(82+j*6.8-age*(26+j*1.96));
+      const y=31+j*4+age*(10.6-j*.72)+15*Math.sin(j*2.61);
+      const p=drivePose(marsWorld,x,y,-29-j*13,side<0?1.39:-1.35);
+      if(camera.view(p(0,0,0)).z>0)skyRay(out,p,(j%3===0?12:7.7)+j*.34,t*1.4+j,1,true);
+    }
+  }
+}
+function reefWake(c,out){
+  // The minerals hold a short light imprint behind each tyre.
+  for(const car of [player,...opponents]){
+    if(car.speed<250)continue;
+    const steps=Math.round(4+7*c.dark);
+    for(let n=0;n<steps;n++){
+      const z=car.z-(n*.69+.29)*SEGMENT_LENGTH;
+      const a=tunnelFrame(c,z,car),b=tunnelFrame(c,z-.59*SEGMENT_LENGTH,car);
+      for(const s of [-1,1]){
+        const x=car.x*c.halfWidth+s*.64;
+        const w=.083*(1-n/steps);
+        const col=n>steps*.64?'#416182':n>2?'#4d9dab':c.dark>.65?'#72ffff':'#55baca';
+        out.face([coasterOffset(a,x-w,.045),coasterOffset(a,x+w,.045),
+          coasterOffset(b,x+w,.045),coasterOffset(b,x-w,.045)],col);
+      }
+    }
+  }
+}
+function drawAlienLife(c,out,t,camera){
+  bloomReef(c,out,t,camera);
+  drawReefCave(c,out,t,camera);
+  drawMigration(c,out,t,camera);
+  reefWake(c,out);
+  drawSurvey(c,out,t);
+}
+
+// The survey display belongs to the terrain, 11.84 m beyond the stopping
+// point. Nothing from this scene is submitted on the two earlier passes.
+const REEF_HOLD_MS=3000;
+function buildSurvey(c){
+  const p=c.survey=drivePose(marsWorld,0,3,c.frames[32].point[2]);
+  const art=reefArt('readout',1024,512,g=>{
+    const rect=(x,y,w,h,ink)=>{g.fillStyle=ink;g.fillRect(x,y,w,h);};
+    const rand=andesNoise(6308);
+    rect(0,0,1024,512,'#0e1624');
+    rect(7,7,1010,498,'#35424c');rect(11,11,1002,490,'#121823');
+    rect(18,18,988,194,'#d95929');
+    // Match the Ares enamel panels and mountain emblem back at the mine.
+    g.save();g.translate(13,-6);g.scale(1.7,1.56);
+    veniceShape(g,'M18 127L69 25L120 127L68 95Z','#fff2c2');
+    veniceShape(g,'M58 90L68 57L80 93Z','#bd4632');
+    g.restore();
+    marsLetter(g,'ARES MINERALS',609,118,749,'1000 118px sans-serif','#fff2c2');
+    marsLetter(g,'EXPLORATION DIVISION',512,278,905,'900 70px monospace','#d7ecdf');
+    rect(48,337,928,4,'#59616a');rect(48,458,928,4,'#59616a');
+    g.shadowColor='#ff802c';g.shadowBlur=15;
+    marsLetter(g,'SURVEY IN PROGRESS',512,401,882,'bold 83px monospace','#ffcb65');
+    g.shadowBlur=0;
+    for(let i=0;i<512;i+=5)rect(17,i,990,1,'#02142338');
+    for(let i=0;i<2100;i++)rect(rand()*1024,rand()*512,rand()*6,rand()*2,'#b7d5cd22');
+    for(const x of [30,994])for(const y of [30,481]){
+      g.fillStyle='#242634';g.beginPath();g.arc(x,y,7,0,Math.PI*2);g.fill();rect(x-4,y-1,8,2,'#71686a');
+    }
+  });
+  const w=6.98;
+  c.readout=venicePanel(c,art,[p(-w,12.58,0),p(w,12.58,0),p(w,3.54,0),p(-w,3.54,0)],4,3);
+  c.readout.hidden=true;
+}
+function resetParadise(c){
+  c.flightLap=0;c.flightAt=c.swarmAt=null;
+  c.ending=null;c.readout.hidden=true;
+  for(const car of [player,...opponents])car.berth=null;
+  stopSurveyAudio();
+}
+function coastToSurvey(car){
+  if(car.finishTime==null)return;
+  // Only steer into the parking fan after the actual lap time was recorded.
+  // Never move a driver across the line to fill a slot in the last shot.
+  const slot=car.oppIdx??0;
+  const stop=(car===player?24:28.2-3.1*Math.floor(slot/2))*SEGMENT_LENGTH;
+  const b=car.berth??={x:car.x,duration:clamp(2*stop/Math.max(1,car.speed),.98,2.1)};
+  const u=clamp((raceElapsed-car.finishTime)*.001/b.duration,0,1);
+  const x=car===player?0:(slot%2?1:-1)*.566;
+  car.x=b.x+(x-b.x)*veniceEase(u);
+  car.z=stop*u*(2-u);
+  car.speed=car.normalSpeed=2*stop*(1-u)/b.duration;
+  car.isBoosting=car.isChevronBoosting=car.isSparking=false;
+  car.steerLean*=1-u;
+  if(car===player){
+    player.fovOffset*=1-u;player.pitch*=1-u;curveCamera.look*=1-u;
+  }
+}
+function beginSurvey(c){
+  c.ending={start:raceElapsed,hold:0,last:null,stopped:null};
+  activePopups=[];resetInputs();updateControlUI();
+  startSurveyAudio();
+}
+function updateSurvey(c,now){
+  const end=c.ending;
+  if(!end||state!=='playing')return;
+  if(paused||document.hidden){end.last=null;return;}
+  if(player.speed===0&&end.stopped===null)end.stopped=raceElapsed;
+  if(end.stopped===null||raceElapsed-end.stopped<850)return;
+  if(c.readout.hidden){
+    c.readout.hidden=false;
+    pingSurvey();
+  }
+  // Start counting on the first frame that actually shows the text. A
+  // hidden tab, a pause or the time spent rolling do not consume the hold.
+  if(end.last!==null)end.hold+=Math.min(250,Math.max(0,now-end.last));
+  end.last=now;
+  if(end.hold>=REEF_HOLD_MS)showResult();
+}
+function drawSurvey(c,out,t){
+  const end=c.ending;
+  if(!end)return;
+  const age=(raceElapsed-end.start)*.001;
+  const base=c.survey,opening=veniceEase(age/1.26);
+  const rise=(opening-1)*15.9;
+  const p=drivePose(base,0,rise,.11);
+  const iron=['#172237','#21243d','#526783'],trim=['#375064','#202534','#5e7787'];
+  marsBox(out,p,0,-.7,1.84,16.3,14.61,3.53,iron);
+  marsBox(out,p,0,3.17,.33,14.68,9.78,.6,trim);
+  marsBox(out,p,0,3.49,.08,14.02,9.17,.14,['#080f1c']);
+  for(const s of [-1,1]){
+    marsBox(out,p,7.77*s,0,0,.49,13.55,.61,trim);
+    for(let i=0;i<3;i++)marsBox(out,p,s*7.76,8.36+i*.51,-.39,.36,.25,.13,MARS_ORANGE);
+    for(let i=0;i<6;i++)marsBox(out,p,s*4.77,.5+i*.38,-.04,3.37,.18,.22,['#0d162a']);
+    // Fine roots hang from the upper casing, well clear of the lettering.
+    for(let j=0;j<12;j++){
+      const x=s*(.4+j*.65),y=13.91;
+      const len=.21+polishHash(j+8)*.89;
+      if(j%3)out.sprite({kind:'reef',type:'frond',size:1.18+len*1.85,point:p(x,13.43,-.68),
+        variant:0,top:1.04,span:.59,glow:.7,phase:j,fold:0});
+      filmRod(out,p,[x,y,0],[x-.2*s,y-len,-.86],.092,'#318881');
+      filmRod(out,p,[x-.2*s,y-len,-.86],[x+.09*s,y-.7*len,-.88],.067,'#74dfb4');
+    }
+    for(let j=0;j<5;j++){
+      const h=6.9+3.3*polishHash(j+4);
+      out.sprite({kind:'reef',type:j%2?'fern':'lily',size:h,point:base(s*(11.68+1.6*j),-.25+rise*.33,-.74-j*1.1),
+        variant:j%2,top:1.04,span:.59,glow:.93,phase:j,fold:0});
+    }
+  }
+  if(end.stopped!==null){
+    const light=(!c.readout.hidden||(raceElapsed-end.stopped)%530<305);
+    const led=p(0,2.36,-.43);
+    out.sprite({kind:'reef',type:'diode',point:led,size:.74,span:.6,top:.6,bottom:.6,light});
+    if(light)reefHalo(out,led,2.8,true,.81);
+  }
+  // A pair of seed fans rise past the stopped car, leaving the screen clear.
+  for(let j=0;j<128;j++){
+    const u=(age-polishHash(j+30)*.73)/(2.01+polishHash(j)*1.02);
+    if(u<0||u>=1)continue;
+    const s=j%2?1:-1,x=s*(1.6+polishHash(j+53)*9+u*5)+Math.cos(j*7+u*6);
+    const v=6+j*.447;
+    const point=[x,3.5+u*(8+polishHash(j+56)*11),v+u*15];
+    out.sprite({kind:'reef',type:'spark',point,size:.12+.33*polishHash(j+44),opacity:1-u*u,
+      bottom:.52,ink:j%3?'#8bffec':'#fff496'});
+    if(j%3===0)reefHalo(out,point,.84,j%2,1-u);
+  }
+}
+// Reuse the menu's gesture-unlocked audio context. The soundscape never
+// touches either music element or its delayed results handoff.
+let surveySound=null;
+function syncSurveySound(){
+  if(!surveySound)return;
+  const {ac,mix}=surveySound;
+  const gain=musicPreferences.enabled&&!paused&&!document.hidden?musicPreferences.volume/100:0;
+  mix.gain.setTargetAtTime(gain,ac.currentTime,.028);
+}
+function stopSurveyAudio(){
+  if(!surveySound)return;
+  const {ac,mix,nodes}=surveySound;
+  mix.gain.setTargetAtTime(0,ac.currentTime,.04);
+  for(const n of nodes)n.stop(ac.currentTime+.18);
+  surveySound=null;
+}
+function surveyTone(hz,when,duration,volume,to){
+  if(!surveySound)return;
+  const {ac,mix,nodes}=surveySound,osc=ac.createOscillator(),env=ac.createGain();
+  osc.frequency.setValueAtTime(hz,when);
+  if(to)osc.frequency.exponentialRampToValueAtTime(to,when+duration);
+  env.gain.setValueAtTime(0,when);env.gain.linearRampToValueAtTime(volume,when+Math.min(.11,duration*.18));
+  env.gain.exponentialRampToValueAtTime(.0001,when+duration);
+  osc.connect(env).connect(mix);osc.start(when);osc.stop(when+duration+.01);nodes.push(osc);
+}
+function startSurveyAudio(){
+  const ac=menuMusicContext;
+  if(!ac||ac.state==='closed'||!musicPreferences.enabled)return;
+  const mix=ac.createGain(),source=ac.createBufferSource(),filter=ac.createBiquadFilter(),wind=ac.createGain();
+  const buffer=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),data=buffer.getChannelData(0),rand=andesNoise(87);
+  for(let i=0;i<data.length;i++)data[i]=rand()*2-1;
+  source.buffer=buffer;source.loop=true;filter.type='lowpass';filter.frequency.value=690;wind.gain.value=.088;
+  source.connect(filter).connect(wind).connect(mix);mix.gain.value=0;mix.connect(ac.destination);source.start();
+  surveySound={ac,mix,nodes:[source]};syncSurveySound();
+  for(let j=0;j<5;j++)surveyTone(820+j%2*522,ac.currentTime+.24+j*.71,.41,.018,1650+j%2*170);
+}
+function pingSurvey(){
+  if(!surveySound)return;
+  const when=surveySound.ac.currentTime;
+  surveyTone(1220,when,.18,.093);
+  const {ac,mix,nodes}=surveySound;
+  for(const hz of [86,172]){
+    const osc=ac.createOscillator(),amp=ac.createGain();osc.frequency.value=hz;amp.gain.value=.026;
+    osc.connect(amp).connect(mix);osc.start();nodes.push(osc);
+  }
+}
+
+function isWonderWorldCourse(level=currentLevel){return isFestivalCircuit(level)||level===LEVEL_ANDES||hasTunnelFork(level);}
 
 const wonderWorldCourses=new Map();
 // Plan coordinates are [east, north, deck height], in world metres.
@@ -15486,6 +16625,7 @@ function buildWonderWorldCourse(level){
   else if(level===LEVEL_EGYPT)course=buildEgypt();
   else if(level===LEVEL_ANDES)course=buildAndes();
   else if(level===LEVEL_MARS)course=buildMars();
+  else if(level===LEVEL_ALIEN)course=buildAlienParadise();
   else{
     course=makeWorldCourse(VENICE_STATIONS,{
       wonder:LEVEL_VENICE,length:VENICE_LENGTH,halfWidth:4.8,railInset:.25,
@@ -28902,6 +30042,7 @@ function drawCruisingSpeedStream(time) {
 }
 
 function render(ts) {
+ if(currentLevel===LEVEL_ALIEN&&player.finished)updateSurvey(activeWorldCourse(),ts);
  const impactAge=currentLevel===LEVEL_ORBITAL?evacuationAge():-1;
  if(impactAge>=0&&impactAge<1){
   const amp=(1-impactAge)*7;
@@ -30913,9 +32054,18 @@ function togglePause() {
     document.activeElement?.blur();
   }
   updateControlUI();
+  syncSurveySound();
 }
 
+document.addEventListener('visibilitychange',()=>{
+  if(currentLevel===LEVEL_ALIEN&&player.finished){
+    const c=activeWorldCourse();
+    if(c?.ending)c.ending.last=null;
+    syncSurveySound();
+  }
+});
 function exitRace() {
+  stopSurveyAudio();
   raceRunId++;clearTimeout(fieldCompletionTimer);fieldCompletionTimer=null;driverNameContext=null;
   resetInputs();
   lastLapElapsed=null;
@@ -31056,7 +32206,9 @@ function startRace() {
     if(currentLevel===LEVEL_EGYPT)activeWorldCourse().crocodileStart=null;
     if(currentLevel===LEVEL_KYOTO)resetKyoto(activeWorldCourse());
     if(currentLevel===LEVEL_ANDES)resetAndes(activeWorldCourse());
-    if(currentLevel===LEVEL_MARS)resetMars(activeWorldCourse());
+    if(hasTunnelFork())for(const car of [player,...opponents])car.mineRoute=null;
+    if(currentLevel===LEVEL_MARS)activeWorldCourse().ignition=null;
+    if(currentLevel===LEVEL_ALIEN)resetParadise(activeWorldCourse());
     if(currentLevel===LEVEL_VENICE){
       const course=activeWorldCourse();
       player.ducalRoute=null;course.salvos.fill(null);course.gateBurst=null;course.takeoff=null;
@@ -31284,6 +32436,7 @@ function showResult(){
     if(state!=='playing'||!player.finished)return;
     if(paused){resultTimer=setTimeout(()=>{resultTimer=null;showResult();},100);return;}
     resetInputs();state='result';updateControlUI();
+    stopSurveyAudio();
     const token=raceRunId,ov=document.getElementById('overlay');ov.style.background='';
     ov.innerHTML='<section class="result-panel"><div class="panel-kicker">RACE COMPLETED</div><div class="otitle">RESULTS</div><div class="results-loading" role="status">FINAL CLASSIFICATION…</div></section>';
     ov.classList.remove('hide');ov.scrollTop=0;
@@ -31380,7 +32533,7 @@ function sweepContact(x0, z0, x1, z1, halfWidth, minZ, maxZ) {
 }
 
 function getRoadLimits(z,car=player) {
-  if(currentLevel===LEVEL_MARS)return marsLimits(activeWorldCourse(),z/SEGMENT_LENGTH,car);
+  if(hasTunnelFork())return tunnelLimits(activeWorldCourse(),z/SEGMENT_LENGTH,car);
   if(currentLevel===LEVEL_VENICE)return veniceRoadLimits(z,car);
   if(isWonderWorldCourse()){
     const course=activeWorldCourse();
@@ -31451,7 +32604,7 @@ function applyRoadContact(dt, lateralSpeed = 0, car = player) {
   const side = car.x > boundedX ? 1 : -1;
   car.x = boundedX;
   if((currentLevel===LEVEL_VENICE && veniceAtDivider(car,side))||
-     (currentLevel===LEVEL_MARS && marsAtDivider(car,side))){
+     (hasTunnelFork() && tunnelAtDivider(car,side))){
     // Brushing the divider guides the body to its side of the nose.
     // A close decision never consumes turbo or the clean-speed bonus.
     car.wallContactSide=0;
@@ -31516,8 +32669,9 @@ function checkOpponentCollision(previousPlayer, previousOpponents, dt) {
   const playerVX = (player.x - previousPlayer.x) / dt;
   for (let i = 0; i < opponents.length; i++) {
     const opp = opponents[i], previous = previousOpponents[i];
+    if(currentLevel===LEVEL_ALIEN&&racerFinished(opp)){opp.contactAxis=null;continue;}
     if(currentLevel===LEVEL_VENICE&&veniceSeparateRoutes(player,opp)){opp.contactAxis=null;continue;}
-    if(currentLevel===LEVEL_MARS&&marsSeparated(player,opp)){opp.contactAxis=null;continue;}
+    if(hasTunnelFork()&&tunnelSeparated(player,opp)){opp.contactAxis=null;continue;}
     const playerVisualZ = getRaceDistance(player) + getPlayerContactDistance();
     const relX = opp.x - getPlayerCollisionX(), relZ = getRaceDistance(opp) - playerVisualZ;
     const contactWidth=getCarCollisionRange(player,opp);
@@ -31581,7 +32735,8 @@ function advanceRaceStep(dt){
     if(currentLevel===LEVEL_EGYPT)updateEgyptCrocodile(activeWorldCourse());
     if(currentLevel===LEVEL_KYOTO)updateKyoto(activeWorldCourse());
     if(currentLevel===LEVEL_ANDES)updateAndes(activeWorldCourse());
-    if(currentLevel===LEVEL_MARS)updateMars(activeWorldCourse());
+    if(hasTunnelFork())updateTunnelCars(activeWorldCourse());
+    if(currentLevel===LEVEL_ALIEN)reefClock(activeWorldCourse());
     if(currentLevel===LEVEL_VENICE){
       const course=activeWorldCourse();
       for(const car of [player,...opponents]){
@@ -31652,7 +32807,7 @@ function advanceRaceStep(dt){
         if(rosePath&&veniceInFork(rosePath,lookSeg.index)){
             curveAhead+=rosePath.roseCurves[lookSeg.index-rosePath.crossings.divide];
         }else{
-            curveAhead+=currentLevel===LEVEL_MARS?marsCurve(player,lookSeg):lookSeg.curve;
+            curveAhead+=hasTunnelFork()?tunnelCurve(player,lookSeg):lookSeg.curve;
             pitchAhead+=lookSeg.hillDelta;
         }
     }
@@ -31691,7 +32846,7 @@ function advanceRaceStep(dt){
       player.lastChevronPanelIdx=chevronContact.index;player.lastChevronPanelLap=chevronContact.lap;
     }
 
-    let playerTravel = currentLevel===LEVEL_MARS?marsTravel(player,dt):currentLevel===LEVEL_VENICE?veniceTravel(player,dt):currentLevel===LEVEL_RIVER?riverRaceTravel(player,previousPlayer,dt):player.speed*dt;
+    let playerTravel = hasTunnelFork()?tunnelTravel(player,dt):currentLevel===LEVEL_VENICE?veniceTravel(player,dt):currentLevel===LEVEL_RIVER?riverRaceTravel(player,previousPlayer,dt):player.speed*dt;
     const trackContacts = player.finished ? [] : getTrackContacts(previousPlayer, nextContact, ['lightning', 'pylon', 'barrier'],player);
     for (const contact of trackContacts) {
       const object = contact.object;
@@ -31745,6 +32900,7 @@ function advanceRaceStep(dt){
     }
 
     player.z += playerTravel;
+    if(currentLevel===LEVEL_ALIEN)coastToSurvey(player);
     if(currentLevel===LEVEL_RIVER)guideRiverGateLane(player);
 
     for (let oppIndex = 0; oppIndex < opponents.length; oppIndex++) {
@@ -31779,7 +32935,7 @@ function advanceRaceStep(dt){
       const nextOpponent = { x: opp.x, z: getRaceDistance(opp) + opp.speed * dt };
       if(currentLevel===LEVEL_ORBITAL)launchOrbitalCar(opp,previousOpponents[oppIndex].z,nextOpponent.z);
       if(currentLevel===LEVEL_BACKYARD)triggerBackyardChevron(opp,previousOpponents[oppIndex],nextOpponent);
-      let opponentTravel = currentLevel===LEVEL_MARS?marsTravel(opp,dt):currentLevel===LEVEL_VENICE?veniceTravel(opp,dt):currentLevel===LEVEL_RIVER?riverRaceTravel(opp,previousOpponents[oppIndex],dt):opp.speed*dt;
+      let opponentTravel = hasTunnelFork()?tunnelTravel(opp,dt):currentLevel===LEVEL_VENICE?veniceTravel(opp,dt):currentLevel===LEVEL_RIVER?riverRaceTravel(opp,previousOpponents[oppIndex],dt):opp.speed*dt;
       for (const contact of getTrackContacts(previousOpponents[oppIndex], nextOpponent, currentLevel===LEVEL_SPACE?['barrier']:['pylon','barrier'],opp)) {
         const object = contact.object;
         if (contact.type === 'pylon') {
@@ -31801,6 +32957,7 @@ function advanceRaceStep(dt){
       }
 
       opp.z += opponentTravel;
+      if(currentLevel===LEVEL_ALIEN)coastToSurvey(opp);
       if(currentLevel===LEVEL_RIVER)guideRiverGateLane(opp);
     }
 
@@ -31839,7 +32996,9 @@ function advanceRaceStep(dt){
         player.finished = true;currentLapTime=0;
         saveRaceScore();
         const finalPlace = updateHUD(ts);
-        if(currentLevel===LEVEL_ORBITAL){
+        if(currentLevel===LEVEL_ALIEN){
+          beginSurvey(activeWorldCourse());
+        }else if(currentLevel===LEVEL_ORBITAL){
           activePopups=activePopups.filter(popup=>popup.text!=='CATAPULT');
         }else{
           if(currentLevel!==LEVEL_MARS)spawnConfetti(finalPlace);
@@ -31958,6 +33117,7 @@ function loadMusicPreferences(){
 }
 const musicPreferences=loadMusicPreferences();
 function saveMusicPreferences(){
+  syncSurveySound();
   try{localStorage.setItem(MUSIC_PREFERENCES_KEY,JSON.stringify(musicPreferences));}catch{}
 }
 function musicOutputGain(){

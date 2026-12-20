@@ -31,7 +31,7 @@ module.exports = async function assessMarsColony(browser, baseUrl) {
           {slots, state, opponents: opponents.length, laps: raceLapCount(), pace: racePaceMultiplier(currentLevel)});
         const c = activeWorldCourse(), k = c.crossings;
         const distances = Object.values(c.adits).map(a => a.lengths.reduce((x,y) => x + y, 0) * c.metresPerSegment);
-        const [wide, narrow] = ['haul','service'].map(r => marsEdges(c,(k.divide + k.join) / 2,r)[1]);
+        const [wide, narrow] = ['haul','service'].map(r => tunnelEdges(c,(k.divide + k.join) / 2,r)[1]);
         record('shorter-and-narrower', distances[0] - distances[1] > 30 && distances[0] - distances[1] < 38 &&
           narrow < wide * .55 && narrow * 2 > WORLD_CAR_WIDTH, {distances, wide, narrow});
         const bolts = segments.filter(s => s.lightning);
@@ -51,7 +51,7 @@ module.exports = async function assessMarsColony(browser, baseUrl) {
           const i = player.z / SEGMENT_LENGTH;
           let goal = 0;
           if (i >= k.divide - 56 && i < k.join + 1) {
-            goal = (service ? .48 : -.32) * (1 - veniceEase(marsMouthDistance(c,i) / 44));
+            goal = (service ? .48 : -.32) * (1 - veniceEase(tunnelMouthDistance(c,i) / 44));
           }
           for (const [j,lane] of c.boosts) {
             if (i > j - 38 && i < j + 2) goal = service || j === bolts[0].index ? lane : j === g ? .45 : 0;

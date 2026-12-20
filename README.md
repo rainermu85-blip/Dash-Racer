@@ -1,6 +1,6 @@
 # Dash Racer
 
-Ein Arcade-Rennspiel im Retro-Neonstil mit 18 Strecken, fünf Gegnern und
+Ein Arcade-Rennspiel im Retro-Neonstil mit 20 Strecken, fünf Gegnern und
 Boosts. Es läuft im Browser mit WebGL und Canvas 2D. Vite dient zum
 Entwickeln und Erstellen der statischen Ausgabe. Es gibt aktuell keinen
 Anwendungsserver und keine Gemini-Integration.
@@ -55,6 +55,12 @@ Wartungsstollen rund 34 Meter kürzer. Pro Runde gibt es einen freien Turbo,
 einen zwischen Pylonen und einen vor einer Absperrung. Die Fahrt dauert
 etwa 2:10 Minuten.
 
+**Alien Paradise** schließt Deep Space ab. Die drei Runden führen von der
+Lagune durch den lebenden Wald und über eine Schlucht in zwei Kristallhöhlen.
+Links liegt die breite Halle mit dem Wasserfall. Die schmale Nadel rechts
+spart bei freier Fahrt knapp eine Sekunde pro Runde. Pro Runde gibt es drei
+Turbos. Beim letzten Höhlenausgang erreichen die Himmelsrochen die Sonnenkorona.
+
 **Onyx Lake** ist die vierte Strecke in Night Run. Das Rennen führt vom
 Sommerfestival 1989 über den Salzsee, durch einen blauen Rastertunnel und
 zwischen Spiegelwänden zurück zur Hauptbühne. Die Ziellinie liegt direkt
@@ -73,7 +79,7 @@ Die Auswahl umfasst Venice, Kyoto, Andes und
 [Egypt](docs/level-concepts/egypt.md). In Egypt führen drei Runden vom Tal
 der Könige durch die Pyramide bis ans Nilufer. Die Fahrt dauert rund 2:10 Minuten.
 
-Alle 18 Strecken sind frei auswählbar. Medaillen, gespeicherter Fortschritt
+Alle 20 Strecken sind frei auswählbar. Medaillen, gespeicherter Fortschritt
 und Freischaltschwellen sind noch nicht implementiert.
 
 Der Highway hat eine getrennte Gegenfahrbahn und Leitplanken auf der Rennstrecke.
