@@ -12049,7 +12049,10 @@ const RIVER_BRIDGES=[
 ];
 const RIVER_RAIL=RIVER_BRIDGES.find(bridge=>bridge.kind==='rail');
 const RIVER_TRAIN={approach:79,start:30,speed:22,span:28,count:3,length:12.1,gap:.55};
-const RIVER_BOLTS=new Map([[112,-.32],[386,.27],[674,-.67],[951,.58],[1296,-.38],[1558,.66],[1785,-.56],[2036,.31],[2280,-.29]]);
+const RIVER_BOLTS=new Map([
+  [112,-.32],[386,.27],[674,-.67],[951,.58],[1558,.66],[2036,.31],[2280,-.29],
+  ...RIVER_BRIDGES.map(({index})=>[index,0])
+]);
 const RIVER_BEARINGS=[
   [0,.10],[56,.10],[126,-.38],[155,-.52],[289,-.52],[357,.13],
   [422,.48],[450,.43],[516,-.20],[550,-.21],[610,-.21],[675,.20],

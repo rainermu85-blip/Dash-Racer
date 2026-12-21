@@ -327,9 +327,11 @@ module.exports = async function assessConcreteRiver(browser,baseUrl) {
         for(const h of riverCourse.hazards.filter(h=>h.kind==='pillar'&&h.x<0)){
           for(const lane of [-.67,0,.67]){
             reset();opponents.length=0;player.x=lane;player.z=(h.index-7)*seg;player.speed=player.normalSpeed=4050;
+            player.boosts=0;
             let clear=true;
             while(player.z<(h.index+6)*seg&&clear){advanceRaceStep(dt);clear=player.speed>3000;}
-            record('open-passage-'+h.index+'-'+lane,clear,Math.round(player.speed));
+            record('open-passage-'+h.index+'-'+lane,clear&&player.boosts===(lane===0?1:0),
+              {speed:Math.round(player.speed),boosts:player.boosts});
           }
         }
         reset();
