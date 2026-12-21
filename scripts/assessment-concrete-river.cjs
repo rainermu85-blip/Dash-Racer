@@ -136,6 +136,34 @@ module.exports = async function assessConcreteRiver(browser,baseUrl) {
           Math.abs(skylineFrames[0].y-skylineFrames[1].y)<.01&&
           Math.abs(skylineFrames[2].y-skylineFrames[3].y)<.01&&
           skylineFrames[2].height>skylineFrames[0].height,skylineFrames);
+        const lights=[RIVER_GATE,1400,1907,RIVER_FORK,2257,RIVER_EXIT_GATE,RIVER_LENGTH].map(riverSkyLight);
+        record('roof-halos-before-city-glow-on-the-climb',
+          lights[0].city===0&&lights[1].roof===0&&lights[2].roof>0&&lights[2].roof<1&&
+          lights[3].roof===1&&lights[3].city===0&&Math.abs(lights[4].city-.5)<.001&&
+          lights[5].city===1&&lights[6].city===1,lights);
+        const entryDistance=(RIVER_GATE-RIVER_ENTRY_CROSS)*RIVER_STEP;
+        const exitDistance=(RIVER_EXIT_CROSS-RIVER_EXIT_GATE)*RIVER_STEP;
+        record('mirrored-straight-street-crossings',
+          entryDistance>15&&entryDistance<17&&entryDistance===exitDistance&&
+          riverBearing(RIVER_ENTRY_CROSS)===riverBearing(RIVER_GATE)&&
+          riverBearing(RIVER_EXIT_CROSS)===riverBearing(RIVER_EXIT_GATE)&&
+          riverWidth(RIVER_GATE)===riverWidth(RIVER_EXIT_GATE)&&
+          riverElevation(RIVER_GATE)===riverElevation(RIVER_EXIT_CROSS),
+          {entryDistance,exitDistance});
+        // A joint spanning both banks becomes an elevated chord across the car.
+        const joints=riverCourse.riverPaint.filter(batch=>{
+          const index=riverCourse.frames.findIndex(frame=>frame.point===batch.point);
+          return index>=RIVER_DIVIDER&&index<RIVER_EXIT_GATE;
+        });
+        const jointRise=Math.max(...joints.flatMap(batch=>batch.faces.map(([points])=>
+          Math.max(...points.map(p=>p[1]))-Math.min(...points.map(p=>p[1])))));
+        record('ramp-joints-lie-flat-across-the-floor',joints.length>0&&jointRise<.25,jointRise);
+        for(const i of [RIVER_ENTRY_CROSS-7,RIVER_DIVIDER,RIVER_EXIT_GATE-8,RIVER_EXIT_CROSS+33]){
+          player.z=i*seg;player.x=player.pitch=0;render(raceElapsed);
+        }
+        const gl=document.getElementById('worldScene')?.getContext('webgl');
+        const error=gl?.getError();
+        record('access-and-sign-textures-render',!gl||error===gl.NO_ERROR,{webgl:!!gl,error});
         const sidewaysFrom=(index,anchor)=>{
           const {point,right}=riverCourse.frames[anchor],p=riverCourse.frames[index].point;
           return (p[0]-point[0])*right[0]+(p[2]-point[2])*right[2];
@@ -198,6 +226,23 @@ module.exports = async function assessConcreteRiver(browser,baseUrl) {
             player.z>=(RIVER_EXIT_CROSS+7)*seg&&riverCourse.gates[1].openedAt!==null&&lowestSpeed>3200,
             {index:player.z/seg,lowestSpeed,boosts:player.boosts});
         }
+        reset();opponents.length=0;
+        player.z=RIVER_FORK*seg;player.x=-.83;
+        player.speed=player.maxSpeed*1.65;player.normalSpeed=player.maxSpeed;
+        player.isBoosting=true;player.boostTimer=5;keys.left=true;
+        let slides=0,wallFrames=0,biggestMove=0;
+        const mouth=getRoadLimits(RIVER_DIVIDER*seg);
+        for(let i=0;i<240&&player.z<(RIVER_DIVIDER+16)*seg;i++){
+          const old=player.x;
+          advanceRaceStep(dt);
+          const edge=riverWidth(player.z/seg,-1);
+          if(Math.abs(edge+player.x*RIVER_WIDTH-RIVER_CAR_WIDTH*.5)<1e-6)slides++;
+          biggestMove=Math.max(biggestMove,Math.abs(old-player.x));
+          wallFrames+=Boolean(player.wallContactSide);
+        }
+        record('left-divider-follows-the-visible-taper-without-a-turbo-hit',
+          mouth.left<mouth.right&&slides>30&&wallFrames===0&&biggestMove<.025&&
+          player.isBoosting&&player.speed>=player.maxSpeed*1.65-1e-8,{mouth,slides,wallFrames,biggestMove,speed:player.speed});
         reset();
         const pools=riverCourse.hazards.filter(h=>h.kind==='water');
         const area=outline=>Math.abs(outline.reduce((sum,[x,z],i)=>{
