@@ -153,12 +153,12 @@ module.exports = async function assessConcreteRiver(browser,baseUrl) {
         // A joint spanning both banks becomes an elevated chord across the car.
         const joints=riverCourse.riverPaint.filter(batch=>{
           const index=riverCourse.frames.findIndex(frame=>frame.point===batch.point);
-          return index>=RIVER_DIVIDER&&index<RIVER_EXIT_GATE;
+          return index>=RIVER_FORK&&index<RIVER_EXIT_GATE;
         });
         const jointRise=Math.max(...joints.flatMap(batch=>batch.faces.map(([points])=>
           Math.max(...points.map(p=>p[1]))-Math.min(...points.map(p=>p[1])))));
         record('ramp-joints-lie-flat-across-the-floor',joints.length>0&&jointRise<.25,jointRise);
-        for(const i of [RIVER_ENTRY_CROSS-7,RIVER_DIVIDER,RIVER_EXIT_GATE-8,RIVER_EXIT_CROSS+33]){
+        for(const i of [RIVER_ENTRY_CROSS-7,RIVER_FORK,RIVER_EXIT_GATE-8,RIVER_EXIT_CROSS+33]){
           player.z=i*seg;player.x=player.pitch=0;render(raceElapsed);
         }
         const gl=document.getElementById('worldScene')?.getContext('webgl');
@@ -231,8 +231,17 @@ module.exports = async function assessConcreteRiver(browser,baseUrl) {
         player.speed=player.maxSpeed*1.65;player.normalSpeed=player.maxSpeed;
         player.isBoosting=true;player.boostTimer=5;keys.left=true;
         let slides=0,wallFrames=0,biggestMove=0;
-        const mouth=getRoadLimits(RIVER_DIVIDER*seg);
-        for(let i=0;i<240&&player.z<(RIVER_DIVIDER+16)*seg;i++){
+        // Check the rendered kerb against the tyre limit as the bank narrows.
+        const kerb=riverCourse.meshes.filter(m=>m.point===riverCourse.frames[RIVER_FORK].point)
+          .flatMap(m=>m.faces.flatMap(([points])=>points));
+        const kerbGaps=[0,1,2,3,4].map(step=>{
+          const index=RIVER_FORK+step;
+          const edge=riverPoint(riverCourse,index,-riverWidth(index,-1),0);
+          return Math.min(...kerb.map(p=>Math.hypot(...p.map((x,k)=>x-edge[k]))));
+        });
+        record('concrete-kerb-begins-with-the-taper',kerbGaps.every(gap=>gap<.1),kerbGaps);
+        const mouth=getRoadLimits((RIVER_FORK+15)*seg);
+        for(let i=0;i<240&&player.z<(RIVER_FORK+31)*seg;i++){
           const old=player.x;
           advanceRaceStep(dt);
           const edge=riverWidth(player.z/seg,-1);
@@ -329,8 +338,46 @@ module.exports = async function assessConcreteRiver(browser,baseUrl) {
         for(let i=0;i<Math.ceil(RIVER_CART_THROW_SECONDS/dt)+1;i++)advanceRaceStep(dt);
         record('thrown-cart-becomes-a-hazard-only-after-landing',!cartIsSet&&airborne&&
           riverHazardActive(riverCourse,thrown)&&riverCourse.cartThrowAt===throwAt);
+        for(const turbo of [false,true]){
+          reset();opponents.length=0;
+          const tag=turbo?'turbo':'race';
+          const rail=RIVER_RAIL.index,frame=riverCourse.frames[rail];
+          const trainVertices=()=>{
+            const vertices=[];
+            drawRiverTrain({face:points=>vertices.push(...points)},riverCourse);
+            return vertices.map(p=>(p[0]-frame.point[0])*frame.right[0]+(p[2]-frame.point[2])*frame.right[2]);
+          };
+          player.z=(rail-RIVER_TRAIN.approach-6)*seg;player.x=0;
+          player.normalSpeed=player.maxSpeed;player.speed=player.maxSpeed*(turbo?1.65:1);
+          if(turbo){player.isBoosting=true;player.boostTimer=6;player.fovOffset=-.4;}
+          const waiting=riverTrainNose(riverCourse)===null&&!trainVertices().length;
+          let previous=null,hidden=false,firstTip=null,lead=null,drift=0;
+          for(let step=0;step<700&&player.z<(rail-4)*seg;step++){
+            keys.left=player.x>.015;keys.right=player.x<-.015;
+            advanceRaceStep(dt);
+            const nose=riverTrainNose(riverCourse);
+            if(nose===null)continue;
+            if(previous===null)hidden=!trainVertices().length;
+            else drift=Math.max(drift,Math.abs(nose-previous-RIVER_TRAIN.speed*dt));
+            previous=nose;
+            if(firstTip===null){
+              const points=trainVertices();
+              if(points.length)firstTip=Math.max(...points);
+            }
+            if(lead===null&&nose>=0){
+              lead=(rail-player.z/seg)*RIVER_STEP;
+              render(raceElapsed);
+            }
+          }
+          record('train-emerges-from-behind-the-bridge-house-'+tag,waiting&&hidden&&firstTip!==null&&
+            Math.abs(firstTip+RIVER_TRAIN.span)<.25,{waiting,hidden,firstTip});
+          record('train-crosses-in-view-at-constant-speed-'+tag,lead>30&&lead<82&&drift<1e-5,{lead,drift});
+          // A stopped car can see the entire train depart without triggering it again.
+          raceElapsed+=5000;
+          record('train-clears-the-span-'+tag,trainVertices().length===0);
+        }
         reset();record('fresh-start',cart.struckAt===null&&riverCourse.gates.every(gate=>gate.openedAt===null)&&
-          riverCourse.cartThrowAt===null&&player.surfaceVisits.size===0,player.surfaceVisits.size);
+          riverCourse.cartThrowAt===null&&riverCourse.trainAt===null&&player.surfaceVisits.size===0,player.surfaceVisits.size);
         const world=riverCourse,pillars=world.hazards.filter(h=>h.kind==='pillar');
         const [entryGate,exitGate]=world.gates;
         let frames=0,gateOpenedBy=null,splash=false,lastLap=false;
