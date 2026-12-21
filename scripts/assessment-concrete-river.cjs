@@ -164,6 +164,19 @@ module.exports = async function assessConcreteRiver(browser,baseUrl) {
         const gl=document.getElementById('worldScene')?.getContext('webgl');
         const error=gl?.getError();
         record('access-and-sign-textures-render',!gl||error===gl.NO_ERROR,{webgl:!!gl,error});
+        const murals=[451,741,833,1008,1406,1665,2022].map(index=>{
+          const mark=riverCourse.decals.find(m=>m.point===riverCourse.frames[index].point);
+          player.z=(index-16)*seg;render(raceElapsed);
+          if(!mark||!mark.vertices.length)return false;
+          const {width,height}=mark.image;
+          const rgba=mark.image.getContext('2d').getImageData(0,0,width,height).data;
+          // A painted silhouette leaves concrete visible around the piece.
+          let painted=0;
+          for(let k=3;k<rgba.length;k+=4)if(rgba[k]>128)painted++;
+          return painted>width*height*.1&&painted<width*height*.9&&
+            mark.vertices.every(v=>v.every(Number.isFinite))&&(!gl||gl.getError()===gl.NO_ERROR);
+        });
+        record('all-seven-bank-pieces-render-on-concrete',murals.every(Boolean),murals);
         const sidewaysFrom=(index,anchor)=>{
           const {point,right}=riverCourse.frames[anchor],p=riverCourse.frames[index].point;
           return (p[0]-point[0])*right[0]+(p[2]-point[2])*right[2];
@@ -338,6 +351,53 @@ module.exports = async function assessConcreteRiver(browser,baseUrl) {
         for(let i=0;i<Math.ceil(RIVER_CART_THROW_SECONDS/dt)+1;i++)advanceRaceStep(dt);
         record('thrown-cart-becomes-a-hazard-only-after-landing',!cartIsSet&&airborne&&
           riverHazardActive(riverCourse,thrown)&&riverCourse.cartThrowAt===throwAt);
+        for(const pace of ['normal','turbo','late-turbo']){
+          reset();opponents.length=0;
+          player.z=(RIVER_SKATERS-124)*seg;player.x=-.36;
+          player.speed=player.normalSpeed=player.maxSpeed;
+          if(pace==='turbo'){player.speed*=1.65;player.isBoosting=true;player.boostTimer=7;player.fovOffset=-.4;}
+          player.boosts=1;
+          const pose=i=>riverSkaterPose(riverCourse,i);
+          const start=[pose(0),pose(1)],crossings=[[],[]];
+          let previous=start,minLead=Infinity,forward=true,grounded=true,landed=0;
+          for(let frame=0;frame<1100&&player.z<(RIVER_SKATE_EXIT+38)*seg;frame++){
+            keys.left=player.x>-.34;keys.right=player.x<-.38;
+            keys.boost=pace==='late-turbo'&&riverCourse.skateTime>.40;
+            advanceRaceStep(dt);
+            const now=[pose(0),pose(1)];
+            for(const [i,p] of now.entries()){
+              forward&&=p.x<=previous[i].x&&p.index>=previous[i].index;
+              if(Math.abs(p.x)<RIVER_WIDTH)minLead=Math.min(minLead,(p.index-player.z/seg)*RIVER_STEP);
+              if(previous[i].x>0&&p.x<=0){
+                crossings[i].push(raceElapsed);
+                grounded&&=Math.abs(p.lift)<.01&&Math.abs(p.pitch)<.01;
+                render(raceElapsed);
+              }
+              if(previous[i].x>=-RIVER_WIDTH&&p.x<-RIVER_WIDTH&&p.air>0)landed++;
+            }
+            previous=now;
+          }
+          record('skaters-cross-in-order-ahead-of-the-player-'+pace,
+            start.every(p=>p.x>RIVER_WIDTH)&&crossings.every(c=>c.length===1)&&crossings[1][0]>crossings[0][0]&&
+            grounded&&forward&&minLead>5&&landed===2&&previous.every(p=>p.x<-RIVER_WIDTH&&p.roll===1),
+            {crossings,grounded,forward,minLead,landed});
+        }
+        reset();
+        // A rival already on the approach can boost after the boards have dropped.
+        const fast=opponents[0];opponents.length=1;
+        fast.x=-.62;fast.z=1582*seg;fast.speed=fast.normalSpeed=4182;
+        player.z=1556*seg;player.speed=4320;
+        let closest=Infinity;
+        for(let i=0;i<320;i++){
+          if(i===46){fast.speed=5940;fast.isBoosting=true;fast.boostTimer=1.2;}
+          fast.z+=fast.speed*dt;player.z+=player.speed*dt;
+          updateRiverSkaters(riverCourse,dt);
+          for(const rider of [0,1]){
+            const p=riverSkaterPose(riverCourse,rider);
+            if(Math.abs(p.x-fast.x*RIVER_WIDTH)<2)closest=Math.min(closest,(p.index-fast.z/seg)*RIVER_STEP);
+          }
+        }
+        record('nearby-rival-boost-does-not-catch-the-skaters',Number.isFinite(closest)&&closest>3,closest);
         for(const turbo of [false,true]){
           reset();opponents.length=0;
           const tag=turbo?'turbo':'race';
@@ -377,7 +437,8 @@ module.exports = async function assessConcreteRiver(browser,baseUrl) {
           record('train-clears-the-span-'+tag,trainVertices().length===0);
         }
         reset();record('fresh-start',cart.struckAt===null&&riverCourse.gates.every(gate=>gate.openedAt===null)&&
-          riverCourse.cartThrowAt===null&&riverCourse.trainAt===null&&player.surfaceVisits.size===0,player.surfaceVisits.size);
+          riverCourse.cartThrowAt===null&&riverCourse.trainAt===null&&riverCourse.skateTime===null&&
+          player.surfaceVisits.size===0,player.surfaceVisits.size);
         const world=riverCourse,pillars=world.hazards.filter(h=>h.kind==='pillar');
         const [entryGate,exitGate]=world.gates;
         let frames=0,gateOpenedBy=null,splash=false,lastLap=false;

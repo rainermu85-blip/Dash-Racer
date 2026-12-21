@@ -11143,6 +11143,7 @@ function worldDepthQueue(camera,viewDistance,insideGallery=false) {
   }
   function decal(mark) {
     if(!inView(camera.view(mark.point),mark.radius))return;
+    if(mark.image.riverMuralIndex!==undefined&&(mark.image.riverMuralIndex-player.z/SEGMENT_LENGTH)*RIVER_STEP>=65)return;
     if(!mark.panels){decalTriangles(mark.vertices,mark.image);return;}
     for(const panel of mark.panels){
       const p=camera.view(panel.point);
@@ -11885,6 +11886,11 @@ function drawWorldDecal({image,points,uv:[a,b,c]}){
   const xx=(sx*vy-tx*uy)/det,xy=(sy*vy-ty*uy)/det,yx=(tx*ux-sx*vx)/det,yy=(ty*ux-sy*vx)/det;
   ctx.save();ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(bx,by);ctx.lineTo(cx,cy);ctx.closePath();ctx.clip();
   ctx.transform(xx,xy,yx,yy,x-xx*a.u*w-yx*a.v*h,y-xy*a.u*w-yy*a.v*h);
+  if(image.riverMuralIndex!==undefined){
+    // Canvas has no depth buffer to hide the inside wall behind the next bend.
+    ctx.globalAlpha*=1-riverFade(42,65,(image.riverMuralIndex-player.z/SEGMENT_LENGTH)*RIVER_STEP);
+    ctx.imageSmoothingQuality='medium';
+  }
   ctx.drawImage(image,0,0);ctx.restore();
 }
 
@@ -12033,6 +12039,8 @@ const RIVER_FORK=2205,RIVER_EXIT_GATE=2291,RIVER_EXIT_CROSS=RIVER_EXIT_GATE+(RIV
 const RIVER_RAMP_HALF=5.15;
 const RIVER_CART_HALF_WIDTH=.602,RIVER_CART_HALF_LENGTH=.731,RIVER_CART_CONTACT_SCALE=.95;
 const RIVER_CART_DROP=1363,RIVER_CART_THROW_SECONDS=1.05,RIVER_SKATERS=1624;
+const RIVER_SKATE_EXIT=RIVER_SKATERS+12,RIVER_SKATE_DURATION=1.68,RIVER_SKATE_STAGGER=.24;
+const RIVER_SKATE_TRAVEL=9.6,RIVER_SKATE_MARGIN=.45;
 const RIVER_STREET_Y=6.1,RIVER_DECK_STRIDE=5;
 const RIVER_BRIDGES=[
   {index:580,kind:'deco',pier:.82,depth:2.45,ink:'#f3a674',lamp:'#ffb979'},
@@ -12166,6 +12174,7 @@ function resetRiverRace(){
   for(const gate of riverCourse.gates)gate.openedAt=null;
   riverCourse.cartThrowAt=null;
   riverCourse.trainAt=null;
+  riverCourse.skateTime=null;
   riverCourse.cameraBankLift=0;
   player.riverSteer=0;
   for(const hazard of riverCourse.hazards){hazard.struckAt=null;hazard.splashAt=null;}
@@ -12301,6 +12310,7 @@ function updateRiverEvents(beforePlayer,beforeOpponents,start,dt){
     if(first<=1)gate.openedAt=start+dt*1000*first;
   }
   if(course.cartThrowAt===null&&player.z>=(RIVER_CART_DROP-44)*SEGMENT_LENGTH)course.cartThrowAt=raceElapsed;
+  updateRiverSkaters(course,dt);
   const trainLine=(RIVER_RAIL.index-RIVER_TRAIN.approach)*SEGMENT_LENGTH;
   if(course.trainAt===null&&beforePlayer.z<trainLine&&player.z>=trainLine){
     const t=(trainLine-beforePlayer.z)/(player.z-beforePlayer.z);
@@ -12656,7 +12666,8 @@ function buildRiverBankFences(course){
     for(const [end,resume] of gaps){
       for(let index=start;index<end;index+=7){
         const span=Math.min(7,end-index);
-        const lip=n=>side*(riverWidth(n)+.57+(side>0?2.45*(1-riverFade(5,12,Math.abs(n-RIVER_SKATERS))):0));
+        const apron=side>0?RIVER_SKATERS:RIVER_SKATE_EXIT;
+        const lip=n=>side*(riverWidth(n)+.57+2.68*(1-riverFade(7,14,Math.abs(n-apron))));
         const panel=coasterMesh(course,riverPoint(course,index,lip(index)),15);
         const at=(u,v)=>{
           const n=index+u/RIVER_STEP;
@@ -12670,39 +12681,130 @@ function buildRiverBankFences(course){
   }
 }
 
-// A small maintenance landing above the right bank. Everything, including
-// the boards, is on the far side of the driveable lip.
+// Recess the fence behind both aprons. The outbound shelf follows the
+// bend so the skaters can roll away along the rim without crossing a wire.
 function buildRiverSkaters(course){
-  const f=course.frames[RIVER_SKATERS],m=coasterMesh(course,f.point,17);
-  const height=riverBankHeight(RIVER_WIDTH)+.12;
-  const point=(x,y,z)=>worldLocalPoint(f,RIVER_WIDTH+x,height+y,z);
-  const bar=(a,b,width,color)=>m.beams.push([point(...a),point(...b),width,color]);
-  worldLocalBox(m,f,RIVER_WIDTH+.14,height-.30,-4.3,RIVER_WIDTH+2.91,height,4.3,['#70697a','#655f75','#938794']);
-  // A low ledge, one rider rolling past and a friend with a board on end.
-  worldLocalBox(m,f,RIVER_WIDTH+1.89,height,-3.69,RIVER_WIDTH+2.56,height+.53,-1.69,['#797085','#625c73','#c0a99d']);
-  const shoes='#ebe1c9',trousers='#302f49';
-  for(const [x,z,bend,top,hat,skin] of [[.79,2.84,.36,'#519f9d','#d5a477','#d79574'],
-      [1.32,0,0,'#c66862','#393352','#b2755e'],[2.04,-2.69,.42,'#625787','#f3be75','#dd9a71']]){
-    const limb=(u,v,w,c)=>bar([x+u[0],u[1],z+u[2]],[x+v[0],v[1],z+v[2]],w,c);
-    const riding=z>1,base=riding?.14:0,hip=base+.94-bend,lean=-bend*.77;
-    for(const s of [-1,1]){
-      const foot=[riding?s*.15:z<0?-.49:0,base+.075,s*.24],knee=[-bend-.06,base+.5,s*.23];
-      limb(foot,[foot[0]-.21,foot[1],foot[2]],.14,shoes);
-      limb(foot,knee,.18,trousers);limb(knee,[0,hip,s*.098],.21,trousers);
-      const elbow=[lean-.05,hip+.27,s*(riding?.49:.31)],hand=[lean-.22,riding?hip+.42:hip-.015,s*(riding?.73:.29)];
-      limb([lean,hip+.47,s*.135],elbow,.15,top);limb(elbow,hand,.11,skin);
+  for(const [side,index] of [[1,RIVER_SKATERS],[-1,RIVER_SKATE_EXIT]]){
+    const f=course.frames[index],m=coasterMesh(course,f.point,21);
+    const p=(n,x,h=0)=>riverPoint(course,index+n,side*(RIVER_WIDTH+x),h);
+    for(let n=-6;n<6;n+=2){
+      m.faces.push([[p(n,0,.033),p(n+2,0,.033),p(n+2,3.3,.033),p(n,3.3,.033)],'#817888']);
+      m.beams.push([p(n,.04,.055),p(n+2,.04,.055),.078,'#dec2a7']);
     }
-    limb([0,hip-.045,0],[lean,hip+.5,0],.42,top);
-    limb([lean,hip+.57,0],[lean-.047,hip+.79,0],.24,skin);
-    limb([lean,hip+.79,0],[lean-.03,hip+.88,0],.29,hat);
-    limb([lean-.10,hip+.78,0],[lean-.25,hip+.78,0],.072,hat);
+    if(side<0)continue;
+    // The third skater stays on the ledge with a board propped against it.
+    const height=riverBankHeight(RIVER_WIDTH)+.045;
+    worldLocalBox(m,f,RIVER_WIDTH+1.91,height,-1.27,RIVER_WIDTH+2.7,height+.54,1.27,['#797085','#625c73','#c0a99d']);
+    const bar=(a,b,w,ink)=>m.beams.push([p(a[2],a[0],a[1]),p(b[2],b[0],b[1]),w,ink]);
+    for(const s of [-1,1]){
+      bar([1.45,.12,s*.22],[1.73,.12,s*.22],.14,'#ebe1c9');
+      bar([1.66,.15,s*.22],[1.72,.59,s*.23],.17,'#302f49');
+      bar([1.72,.59,s*.23],[2.12,.62,s*.11],.19,'#302f49');
+      bar([2,1.10,s*.15],[1.72,.73,s*.26],.15,'#8063a1');
+    }
+    bar([2.12,.56,0],[1.96,1.16,0],.44,'#8063a1');
+    bar([1.96,1.16,0],[1.91,1.41,0],.28,'#dd9a71');
+    bar([1.94,1.41,0],[1.91,1.54,0],.31,'#ffb46e');
+    bar([1.62,.08,.72],[2,1.07,.72],.23,'#eca85b');
+    for(const h of [.20,.91])bar([1.5+h*.38,h,.72],[1.7+h*.38,h,.72],.13,'#24263c');
   }
-  bar([.46,.14,2.33],[1.12,.14,3.35],.105,'#df845d');
-  bar([.46,.14,2.33],[.40,.23,2.24],.10,'#eeaa70');
-  bar([1.12,.14,3.35],[1.18,.23,3.44],.10,'#eeaa70');
-  for(const s of [-1,1])bar([.75+s*.22,.058,2.84+s*.34],[.86+s*.22,.058,2.84+s*.34],.113,'#37314a');
-  bar([.89,.06,.36],[1.04,1.12,.29],.22,'#eca85b');
-  for(const h of [.20,.91])bar([.67+h*.16,h,.36],[.86+h*.16,h,.36],.13,'#24263c');
+}
+
+// Seconds until the centre of the pair would share this car's lane.
+// Project only the remaining turbo time, then resume its normal pace.
+function riverSkateWindow(car){
+  const distance=(RIVER_SKATERS+RIVER_SKATE_TRAVEL*.5)*SEGMENT_LENGTH-car.z;
+  const boost=car.isBoosting?Math.max(0,car.boostTimer):0;
+  const boosted=Math.min(boost,Math.max(0,distance)/Math.max(car.speed,1));
+  const eta=boosted+(distance-boosted*car.speed)/Math.max(car.normalSpeed,1);
+  // A car on the right passes the descending boards before a car on the left.
+  return eta-((RIVER_SKATE_DURATION+RIVER_SKATE_STAGGER)*.5-car.x*.45);
+}
+
+function updateRiverSkaters(course,dt){
+  const remaining=RIVER_SKATERS*SEGMENT_LENGTH-player.z;
+  const finish=RIVER_SKATE_DURATION+RIVER_SKATE_STAGGER;
+  if(remaining>250*SEGMENT_LENGTH||course.skateTime>=finish+.83)return;
+  if(course.skateTime===null){
+    const arrival=remaining/Math.max(player.speed,player.maxSpeed*.92);
+    if(arrival>RIVER_SKATE_DURATION+.13+opponents.length*2*RIVER_SKATE_MARGIN)return;
+    // Work back from the player to the last clear gap in the pack.
+    // A distant breakaway should not play the scene while it is out of sight.
+    let delay=arrival-RIVER_SKATE_DURATION-.13;
+    for(const slot of opponents.map(riverSkateWindow).sort((a,b)=>b-a)){
+      if(Math.abs(delay-slot)<RIVER_SKATE_MARGIN)delay=slot-RIVER_SKATE_MARGIN;
+    }
+    if(delay>0)return;
+    course.skateTime=0;
+  }
+  // Pump harder if a car boosts after the drop. Braking never freezes it.
+  let lead=remaining/Math.max(player.speed,1)+course.skateTime-RIVER_SKATE_DURATION;
+  if(course.skateTime<finish){
+    for(const car of opponents){
+      const gap=riverSkateWindow(car)+course.skateTime;
+      if(gap>0)lead=Math.min(lead,gap-RIVER_SKATE_MARGIN);
+    }
+  }
+  course.skateTime+=dt*(1+clamp(-lead*7,0,.65));
+}
+
+function riverSkaterPose(course,rider){
+  const elapsed=(course.skateTime??0)-rider*RIVER_SKATE_STAGGER;
+  const t=clamp(elapsed/RIVER_SKATE_DURATION,0,1);
+  const roll=clamp((elapsed-RIVER_SKATE_DURATION)/.83,0,1);
+  // Pump through the transition, carry speed across the flat, then
+  // turn along the opposite coping. Both trucks sample the bank profile.
+  const stride=t+1.45*(t-.5)*t*(1-t);
+  const x=RIVER_WIDTH+.92-(2*RIVER_WIDTH+2.36)*stride;
+  const index=RIVER_SKATERS+(rider?-1.8:1.8)+RIVER_SKATE_TRAVEL*t+3.1*roll*(2-roll);
+  const turn=riverFade(.76,1,t),yaw=.42+.98*turn,dx=Math.cos(yaw),dz=Math.sin(yaw);
+  const ground=u=>riverHeight(index,u)+.035*riverFade(RIVER_WIDTH,RIVER_WIDTH+.3,Math.abs(u));
+  const front=ground(x-.43*dx),back=ground(x+.43*dx);
+  const jump=clamp((elapsed-RIVER_SKATE_DURATION*.77)/.53,0,1);
+  const air=4*jump*(1-jump);
+  const lift=(front+back)*.5+.68*air;
+  const pitch=Math.atan2(back-front,.86)*(1-turn);
+  const tuck=.16+.24*Math.exp(-((t-.31)**2)/.008)+.19*air+.23*riverFade(.94,1,t)*(1-roll);
+  return {index,x,lift,dx,dz,pitch,tuck,air,t,roll};
+}
+
+function drawRiverSkaters(painter,course){
+  for(let rider=0;rider<2;rider++){
+    const {index,x,lift,dx,dz,pitch,tuck,air,t,roll}=riverSkaterPose(course,rider);
+    const frame=riverFrame(course,index),c=Math.cos(pitch),s=Math.sin(pitch);
+    // u is measured from the centre of the board towards its tail.
+    const p=(u,v,w=0)=>{
+      const reach=u*c-v*s;
+      return worldLocalPoint(frame,x+reach*dx+w*dz,lift+u*s+v*c,-reach*dz+w*dx);
+    };
+    const bar=(a,b,width,ink)=>painter.beam(p(...a),p(...b),width,ink);
+    const jacket=rider?'#ff5365':'#23daca',light=rider?'#ffb349':'#baffdc';
+    const cap=rider?'#ffeb8e':'#ff774b',skin=rider?'#f7ad83':'#c08466',jeans='#292340';
+    const board=rider?'#6cecff':'#ffbc40';
+    const shade=(u,w)=>riverPoint(course,index+(-u*dz+w*dx)/RIVER_STEP,x+u*dx+w*dz,.069);
+    painter.face([shade(-.8,-.25),shade(.70,-.31),shade(.89,.15),shade(-.56,.29)],'#2b293f');
+    bar([-.6,.158],[.6,.158],.115,board);
+    const hip=1.20-tuck,lean=-.18-.31*tuck+.1*roll;
+    const spread=.88-.60*roll-.32*(1-riverFade(0,.15,t));
+    for(const side of [-1,1]){
+      bar([side*.56,.16],[side*.72,.25],.104,board);
+      bar([side*.43,.078,-.13],[side*.43,.078,.13],.15,'#19172b');
+      const foot=[side*.35,.27,0],knee=[side*(.35+.3*tuck)-.12,.67-.53*tuck,-.11];
+      bar([side*.35-.128,.26,-.04],[side*.35+.128,.26,-.04],.16,'#fff1c8');
+      bar(foot,knee,.19,'#434161');
+      bar(knee,[side*.12,hip,.015],.235,jeans);
+      const elbow=[lean+side*(.22+spread*.38),hip+.26+side*.12,-.04];
+      const wrist=[lean+side*(.28+spread*.76),hip+.06+.34*spread+side*(.18+air*.24),-.18];
+      bar([lean+side*.17,hip+.49],elbow,.19,jacket);
+      bar(elbow,wrist,.141,skin);
+      bar(wrist,[wrist[0]+side*.07,wrist[1]-.08,-.18],.14,light);
+    }
+    bar([0,hip-.06],[lean,hip+.52],.49,jacket);
+    bar([-.06,hip+.095,-.26],[lean+.16,hip+.40,-.26],.093,light);
+    bar([lean,hip+.56],[lean-.09,hip+.82],.307,skin);
+    bar([lean-.10,hip+.81],[lean-.12,hip+.96],.36,cap);
+    bar([lean-.36,hip+.83,-.11],[lean-.07,hip+.83,-.11],.104,cap);
+  }
 }
 
 function buildRiverConcreteWear(course){
@@ -12807,28 +12909,34 @@ function buildRiverGauge(course,index,side){
     stroke(index,x,index+(j%2===0?1.1:.58),x,.082,j>5?'#ff968c':'#f2cf96');
   }
 }
-// Wide, hand-drawn letterforms make the pieces readable from the racing line.
-const RIVER_LETTER_STROKES={
-  A:[[[.04,-.03],[.44,.96],[.62,1.01],[1,.07]],[[.24,.34],[.81,.44]]],
-  D:[[[.10,.04],[.10,.93],[.53,.98],[.89,.78],[.95,.43],[.68,.13],[.26,.06],[.10,.04]]],
-  E:[[[.90,.96],[.12,.90],[.09,.07],[.91,.13]],[[.12,.54],[.74,.58]]],
-  F:[[[.11,.04],[.17,.91],[.86,1.02]],[[.15,.52],[.68,.56]]],
-  I:[[[.12,.88],[.84,1.0]],[[.49,.94],[.44,.09]],[[.07,.035],[.86,.14]]],
-  L:[[[.18,.96],[.12,.08],[.91,.12]]],
-  N:[[[.06,.05],[.13,.98],[.87,.15],[.97,1.04]]],
-  O:[[[.81,.94],[.39,.95],[.13,.74],[.08,.35],[.33,.12],[.75,.10],[.98,.39],[.96,.71],[.81,.94]]],
-  P:[[[.09,.05],[.16,.92],[.80,1.00],[.97,.79],[.86,.55],[.17,.47]]],
-  R:[[[.08,.03],[.14,.94],[.79,1],[.99,.76],[.80,.53],[.19,.46]],[[.5,.51],[1.05,.045]]],
-  S:[[[.91,.91],[.58,1.02],[.19,.90],[.095,.68],[.83,.47],[.96,.21],[.55,.07],[.11,.10]]],
-  T:[[[.05,.91],[.97,1.04]],[[.49,.95],[.39,.03]]],
-  U:[[[.09,.94],[.08,.32],[.25,.12],[.66,.12],[.91,.34],[.98,1]]],
-  W:[[[.05,.96],[.19,.07],[.49,.61],[.73,.14],[.97,1.05]]]
+// Painted contours, including counters. The softer throw-up on the night
+// piece has a separate alphabet from the cut, interlocking industrial tags.
+const RIVER_INK={
+  D:'M1 7L55 1Q98 2 98 49L90 88L60 118L-4 124L7 95L12 27ZM39 34L34 89L56 80L64 53L59 32Z',
+  R:'M2 5L74 0L99 19L92 56L66 68L109 115L68 122L37 78L32 119L-3 125L10 22ZM42 28L38 53L63 44L66 27Z',
+  A:'M-8 124L36 10L78 -1L105 122L68 114L64 95L33 101L28 119ZM45 72L62 67L58 34Z',
+  I:'M8 3L97 0L88 26L64 30L58 89L94 91L84 119L-3 123L4 94L25 90L33 33L-4 38Z',
+  N:'M1 121L8 3L40 -3L69 63L69 7L105 0L90 117L59 125L33 62L34 115Z',
+  T:'M7 2L108 -3L96 34L69 32L58 121L21 127L31 34L-6 44Z',
+  E:'M3 9L104 0L91 31L38 36L36 51L85 44L79 71L33 78L32 94L97 79L90 118L1 124L8 29Z',
+  F:'M0 7L104 -1L95 28L42 34L40 53L85 44L79 78L37 79L31 122L-4 117L10 24Z',
+  L:'M16 3L54 -3L35 89L104 73L91 119L0 125Z',
+  O:'M31 3L80 0L104 27L93 96L69 119L18 123L-1 95L6 34ZM43 33L32 88L54 89L67 35Z',
+  U:'M4 5L44 0L33 86L55 81L72 3L106 -3L86 103L51 125L13 116L-2 86Z'
+};
+const RIVER_BUBBLES={
+  N:'M1 98Q-5 0 23 0Q41 -3 59 41Q59 -1 79 0Q106 0 97 91Q92 146 52 106L38 77Q35 123 17 121Q2 118 1 98Z',
+  O:'M1 60C0 -25 105 -21 99 57S-1 151 1 60ZM46 42Q37 90 53 73Q69 31 46 42Z',
+  S:'M12 82C-27 21 41 -18 88 8Q111 35 65 43C126 59 102 121 41 123Q-20 122 9 91Q21 83 45 87Z',
+  L:'M3 89Q-1 -12 32 0Q68 3 48 73C120 51 115 119 61 119Q2 129 3 89Z',
+  E:'M2 66Q1 -6 65 0C117 -2 100 39 52 39Q117 48 54 74C121 62 108 116 71 118Q-3 130 2 66Z',
+  P:'M0 61Q1 -4 57 1C117 2 111 79 51 83C49 133 -2 148 0 61ZM46 31L44 53Q77 29 46 31Z'
 };
 function riverBankPainter(course,index,side,half){
   const image=document.createElement('canvas');
-  image.width=512;image.height=128;
+  image.width=1024;image.height=256;
+  image.riverMuralIndex=index;
   const paint=image.getContext('2d'),toe=.39,top=5.52;
-  paint.setTransform(image.width/(2*half),0,0,-image.height/(top-toe),image.width*.5,image.height*top/(top-toe));
   // Split at the same deck diagonal so the texture lies on the actual mesh.
   const first=index-half/RIVER_STEP,last=index+half/RIVER_STEP,vertices=[];
   const start=RIVER_JOIN+Math.floor((first-RIVER_JOIN)/RIVER_DECK_STRIDE)*RIVER_DECK_STRIDE;
@@ -12861,108 +12969,157 @@ function riverBankPainter(course,index,side,half){
     }
   }
   course.decals.push({image,vertices,point:course.frames[index].point,radius:half+12});
-  const face=(points,color)=>{
-    paint.fillStyle=color;paint.beginPath();
-    points.forEach(([x,y],i)=>i?paint.lineTo(x,y):paint.moveTo(x,y));
-    paint.closePath();paint.fill();
-  };
-  const ellipse=(u,v,w,h,color)=>{
-    paint.fillStyle=color;paint.beginPath();paint.ellipse(u,v,w,h,0,0,Math.PI*2);paint.fill();
-  };
-  return {face,ellipse};
+  // Compensate for the foreshortening of the high edge from the car.
+  // Leave the UVs on the deck itself, including on the inside of a bend.
+  paint.translate(512,128);
+  paint.transform(.846,0,side*.54,1,0,0);
+  paint.translate(-512,-128);
+  paint.lineJoin='round';paint.lineCap='round';
+  return paint;
 }
-function buildRiverGraffiti(course,index,side,word,colors,style){
-  const [mist,shadow,trim,fill,flash]=colors,rounded=style==='bubble';
-  const advance=style==='wild'?4.42:style==='block'?4.10:3.92;
-  const {face,ellipse}=riverBankPainter(course,index,side,word.length*advance*.5+2.8);
-  let cursor=-word.length*advance*.5;
-  for(let letter=0;letter<word.length;letter++){
-    const glyph=RIVER_LETTER_STROKES[word[letter]];
-    if(!glyph){cursor+=advance*.58;continue;}
-    const x0=cursor,bob=.19*Math.sin(letter*1.7+index),y0=1.33+bob;
-    cursor+=advance;
-    const skew=style==='wild'?.78:rounded?-.20:.22;
-    const paths=glyph.map(path=>path.map(([x,y])=>[x0+x*(advance-.88)+skew*y,
-      y0+y*(2.85+.14*Math.cos(letter*1.6))+(x-.5)*bob]));
-    const stroke=(p,q,r,color,dx=0,dy=0,cap=rounded)=>{
-      const len=Math.hypot(q[0]-p[0],q[1]-p[1]),nx=(q[1]-p[1])*r/len,ny=(p[0]-q[0])*r/len;
-      const a=[p[0]+dx,p[1]+dy],b=[q[0]+dx,q[1]+dy];
-      face([[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]],color);
-      if(cap)ellipse(a[0],a[1],r,r,color);
-    };
-    const broad=rounded?.58:.47;
-    const layers=[
-      [.91,mist,0,0],[.78,shadow,.29,-.22],[.74,trim,0,0],[broad+.09,'#282336',0,0],
-      [broad,fill,0,0]
-    ];
-    for(const [r,tone,dx,dy] of layers){
-      for(const path of paths){
-        for(let j=1;j<path.length;j++)stroke(path[j-1],path[j],r,tone,dx,dy);
-        if(rounded){
-          const end=path.at(-1);
-          ellipse(end[0]+dx,end[1]+dy,r,r,tone);
-        }
-      }
-    }
-    for(const path of paths){
-      for(let j=1;j<path.length;j++){
-        const a=path[j-1],b=path[j];
-        if(a[1]<y0+.80&&b[1]<y0+.80)continue;
-        const mix=.15+(letter+j)%3*.11;
-        const cut=[a[0]+(b[0]-a[0])*mix,a[1]+(b[1]-a[1])*mix];
-        stroke([cut[0]-.14,cut[1]+.09],[b[0]-.14,b[1]+.09],.071,flash,0,0,false);
-      }
-    }
-    for(let j=0;j<4;j++){
-      const sx=x0+((j*2.17+letter*.63)%advance)-.32,sy=j%2===0?.65+j*.12:4.65+.09*(j%3);
-      ellipse(sx,sy,.061+.024*(j%3),.045+.02*(j%3),j===1?flash:trim);
-    }
-    if((letter+index)%3!==1){
-      const d=x0+.67+letter*.28%1.25,y=y0-.21;
-      face([[d-.11,y+.24],[d+.14,y+.25],[d+.066,y-.49],[d-.053,y-.42]],fill);
-      ellipse(d+.02,y-.62,.052,.071,fill);
-    }
+
+function buildRiverGraffiti(course,index,side,word,half,colors){
+  const g=riverBankPainter(course,index,side,half);
+  const [outline,low,mid,high,glint]=colors,ink='#211933';
+  const shape=(d,fill,border,width=6)=>{
+    const path=new Path2D(d);
+    if(fill){g.fillStyle=fill;g.fill(path);}
+    if(border){g.strokeStyle=border;g.lineWidth=width;g.stroke(path);}
+  };
+  const dot=(x,y,r,color)=>{
+    g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=color;g.fill();
+  };
+  const star=(x,y,size)=>{
+    g.save();g.translate(x,y);g.scale(size,size);
+    shape('M0 -1 L.16 -.18 1 0 .16 .12 0 1 -.15 .14 -1 0 -.16 -.14Z',glint);g.restore();
+  };
+  const left=side<0;
+  // Overspray is baked once with a local seed, independent of race randomness.
+  let seed=index;
+  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  for(let i=0;i<110;i++){
+    const x=32+960*rand(),y=85+rand()*120+27*Math.sin(x*.038);
+    dot(x,y,1+rand()**3*16,i%3?low:outline);
   }
-  // Chips and little streaks of exposed concrete break up the fresh paint.
-  const right=cursor-.45,left=-word.length*advance*.5-.86;
-  for(let k=0;k<word.length*13;k++){
-    const u=left+(right-left)*((k*.618+index*.17)%1),v=2.64+1.88*Math.sin(k*21.35+index);
-    const color=side<0?'#696479':'#536175';
-    ellipse(u,v,.037+.043*(k%3),.038,color);
-    if(k%7===0)face([[u-.04,v],[u+.071,v+.06],[u+.01,v-.33]],color);
+  for(let i=0;i<9;i++){
+    const x=96+rand()*826,y=169+rand()*58,r=rand()*3+1;
+    g.fillStyle=outline;g.fillRect(x,144,r,y-144);dot(x+r*.5,y,r,outline);
   }
-  if(style==='wild'){
-    face([[right-5.3,1.0],[right-.31,1.40],[right-1.12,1.86],[right+1.88,1.62],[right-.47,.33],[right-.15,.91]],shadow);
-    face([[right-5.1,.98],[right-.08,1.43],[right-.92,1.79],[right+1.65,1.60],[right-.39,.47],[right+.09,1.06]],trim);
+  if(word==='KOI'||word==='HERON'){
+    // Two canal murals. A banded sun behind a koi, a heron lifting off
+    // above a ribbon of water further downstream.
+    g.save();g.translate(word==='KOI'?541:426,119);
+    g.scale(1.42,1);dot(0,0,102,mid);
+    for(let i=0;i<5;i++){
+      const y=12+i*18,w=Math.sqrt(102**2-y*y);
+      g.fillStyle=low;g.fillRect(-w,y,2*w,4+i*1.2);
+    }
+    g.restore();
+    shape('M40 204Q176 158 389 198T977 169Q802 232 472 223T40 204Z',outline,ink,8);
+    shape('M85 210Q291 183 445 216Q191 198 127 225Z M566 225L966 191 776 223Z',glint);
+    if(word==='KOI'){
+      shape('M334 97Q299 24 179 41L223 67 114 76Q239 137 172 208L282 181 241 221Q338 204 353 132Z',mid,ink,12);
+      shape('M313 121Q281 77 186 88M320 139Q269 143 229 186',null,glint,7);
+      shape('M410 89Q431 22 616 30L580 78M445 159Q464 254 611 218L558 165',high,ink,12);
+      shape('M300 120Q480 42 633 72Q754 94 778 150Q704 224 532 171Q409 130 300 135Z',glint,ink,12);
+      shape('M384 94Q471 64 515 79Q469 128 411 142L440 107Z M557 68Q657 69 689 97Q621 89 598 137Q549 130 557 68Z M472 152Q503 120 556 142L577 182Z',mid);
+      shape('M682 103Q633 143 685 176M734 164Q793 148 824 190M742 153Q810 123 841 155',null,ink,6);
+      dot(709,129,14,ink);dot(713,125,5,glint);
+      for(const [x,y,r] of [[807,102,16],[844,62,11],[892,120,23],[276,50,12]]){
+        dot(x,y,r,outline);dot(x,y,r*.68,low);dot(x-r*.28,y-r*.26,r*.23,glint);
+      }
+    }else{
+      shape('M351 142Q259 22 76 41L175 82 73 84 200 119 141 134 347 168Z',high,ink,10);
+      shape('M92 184L380 151L617 160 296 210 386 173Z',low,ink,10);
+      shape('M333 157Q401 132 493 135Q619 186 651 96Q711 24 804 85L739 103Q691 184 598 197Q460 206 333 157Z',glint,ink,10);
+      shape('M390 157Q482 42 700 14L602 67 731 37 619 98 652 92Q573 174 390 157Z',glint,ink,9);
+      shape('M414 151L570 81 505 133 622 99 550 146Z',high);
+      shape('M783 84L981 111 777 104Z',mid,ink,6);
+      shape('M765 76L615 55 723 87Z',ink);
+      dot(755,82,9,ink);dot(758,80,3,glint);
+    }
+    star(98,145,22);star(914,54,23);
   }else{
-    face([[left,.73],[right,1.10],[right-1.03,.91],[left+1.87,.49]],trim);
-    for(const [u,v] of [[left+.13,3.87],[right-.34,3.95]]){
-      face([[u,v+.54],[u+.12,v+.12],[u+.61,v],[u+.14,v-.10],[u,v-.49],[u-.14,v-.10],[u-.62,v],[u-.12,v+.12]],flash);
+    const bubble=word==='NO SLEEP',letters=bubble?RIVER_BUBBLES:RIVER_INK;
+    const start=left?234:61,end=left?962:794;
+    const advance=(end-start)/(word.length-(bubble ? .70 : 0));
+    // A continuous silhouette behind separate faces keeps the interlocked
+    // letters legible even as they shrink towards the vanishing point.
+    if(!bubble)shape('M45 61L317 122 149 18 452 114 794 38 729 90 979 42 853 148 980 175 672 202 301 197 51 228 154 146Z',low,ink,8);
+    const paths=[];
+    let x=start;
+    for(const [i,letter] of [...word].entries()){
+      if(letter===' '){x+=advance*.30;continue;}
+      const path=new Path2D(),dy=9*Math.sin(i*2.7+index);
+      const matrix=new DOMMatrix().translate(x,44+dy).scale(advance/99,1.10-dy*.006)
+        .skewX(bubble?i%2?7:-6:word==='RUNOFF'?-12:-5).rotate(3.2*Math.sin(i*6.8+index));
+      path.addPath(new Path2D(letters[letter]),matrix);
+      paths.push(path);x+=advance;
     }
+    const edge=(w,ink,dx,dy)=>{
+      g.save();g.translate(dx,dy);g.strokeStyle=ink;g.lineWidth=w;
+      for(const path of paths)g.stroke(path);
+      g.restore();
+    };
+    edge(39,outline,3,9);edge(30,ink,4,11);edge(19,low,4,11);
+    const fill=g.createLinearGradient(0,30,0,197);
+    for(const [t,hue] of [[0,glint],[.23,high],[.52,high],[.53,mid],[.86,mid],[1,low]])fill.addColorStop(t,hue);
+    for(const path of paths){
+      g.strokeStyle=ink;g.lineWidth=14;g.stroke(path);
+      g.fillStyle=fill;g.fill(path,'evenodd');
+      g.save();g.clip(path,'evenodd');
+      g.translate(0,6);g.strokeStyle=glint;g.lineWidth=7;g.stroke(path);
+      g.translate(0,-14);g.strokeStyle=low;g.lineWidth=5;g.stroke(path);
+      g.restore();
+    }
+    if(!bubble){
+      shape('M97 210L654 183 606 204 911 175 807 207 841 199 504 229 556 208Z',outline,ink,6);
+      shape('M152 210L592 190 443 205Z',glint);
+    }
+    g.save();g.translate(left?132:895,130);
+    if(word==='DRAIN'){
+      // Masked raccoon in a crooked watch cap.
+      shape('M-80 -25Q-124 -102 -52 -70L49 -66Q124 -100 82 -18L106 34 71 29 85 61Q3 129 -95 52L-78 27 -110 29Z',high,ink,10);
+      shape('M-93 17Q-51 -31 0 5Q47 -32 95 14L62 47 0 31 -57 45Z',ink);
+      for(const s of [-1,1]){dot(s*43,15,12,glint);dot(s*41,13,7,ink);}
+      shape('M-61 61Q0 5 61 59Q2 114 -61 61Z',glint);
+      shape('M-27 41Q0 27 27 41Q2 84 -27 41Z',ink);
+      shape('M-82 -16Q-94 -130 18 -101Q87 -85 71 -40Z',mid,ink,10);
+      shape('M-92 -45L71 -67 87 -37 -86 -14Z',outline,ink,8);
+    }else if(word==='TIDE'){
+      shape('M-110 50Q-78 -114 44 -92Q93 -87 112 -15Q41 -58 30 9Q41 75 110 46Q-12 140 -146 60Z',mid,ink,11);
+      shape('M-110 42Q-36 -103 52 -48Q8 -49 -6 21L-19 2 -62 60 -49 22Z',high);
+      shape('M-56 -38Q38 -153 103 -23Q63 -72 26 -20L24 -50Q6 -69 -56 -38Z',glint);
+      for(const [u,v] of [[-90,-48],[63,16],[93,31],[100,-76]])dot(u,v,10,glint);
+    }else if(bubble){
+      // A very awake stray with two reflected streetlights in its eyes.
+      shape('M-89 16L-92 -94 -23 -59 31 -58 89 -104 92 32Q68 101 -3 92Q-90 88 -89 16Z',ink,outline,10);
+      for(const s of [-1,1]){
+        dot(s*40,0,34,mid);dot(s*40,0,25,glint);dot(s*36,0,16,ink);dot(s*31,-6,6,glint);
+        shape('M'+(s*27)+' 46l'+(s*90)+' -16 M'+(s*32)+' 56l'+(s*73)+' 15',null,glint,5);
+      }
+      shape('M-13 34L14 34 1 47Z',mid);
+      shape('M-20 62Q-4 72 0 55Q10 72 22 59',null,glint,5);
+    }else if(word==='RUNOFF'){
+      g.rotate(.30);
+      shape('M-76 -42L-46 -71 -37 -103 35 -103 45 -68 73 -42 73 89Q0 108 -76 86Z',mid,ink,10);
+      shape('M-74 -40L72 -40 72 -9 -72 19Z M-74 67L71 27 71 58 -74 82Z',high);
+      shape('M-62 -54L58 -54 M-56 37L43 9',null,ink,9);
+      dot(-6,-85,11,ink);
+      shape('M26 -86L103 -115 78 -91 138 -78Z',outline);
+    }else{
+      shape('M-95 7L-112 -38 -49 -32 -26 -108 24 -64Q108 -42 111 61Q8 129 -110 42Z',mid,ink,11);
+      shape('M-78 19L-5 36 96 4Q68 112 -23 81Z',ink);
+      shape('M-61 29L-42 53 -31 37 -9 63 8 40 31 58 45 30 68 45 86 13 -2 41Z',glint);
+      shape('M-30 -30L67 -44 21 -10Z',ink);dot(30,-29,9,glint);
+    }
+    g.restore();
+    star(start+advance*.85,36,22);star(end-42,174,16);
   }
-}
-function buildRiverKoi(course,index,side){
-  const {face:paint,ellipse}=riverBankPainter(course,index,side,12);
-  ellipse(-2.2,2.64,6.15,1.72,'#a95d91');
-  ellipse(-2.2,2.64,5.86,1.60,'#e391a6');
-  paint([[-8.1,2.94],[3.8,2.94],[3.52,2.75],[-8.1,2.75]],'#925b88');
-  paint([[-7.9,2.42],[3.46,2.42],[2.99,2.26],[-7.6,2.26]],'#a76289');
-  const body=[[-6.9,2.16],[-5.04,3.13],[-2.67,3.73],[.40,3.97],[3.28,3.56],[5.13,2.89],
-    [4.39,2.10],[1.93,1.62],[-1.08,1.62],[-4.17,1.81],[-6.9,2.16]];
-  ellipse(-.59,2.7,5.79,1.19,'#512f64');
-  paint(body,'#def3dd');
-  paint([[-5.04,3.13],[-5.61,4.02],[-3.45,4.66],[-2.13,3.62]],'#fa698b');
-  paint([[-2.20,1.70],[.76,.52],[1.62,1.63]],'#ff8eb0');
-  paint([[-6.87,2.17],[-10,.83],[-9.59,2.34],[-10.3,3.33],[-7.4,2.93],[-5.92,2.49]],'#ff9b92');
-  paint([[-4.81,2.86],[-3.71,3.54],[-2.49,3.77],[-2.13,3.12],[-2.68,2.29],[-4.47,2.38]],'#fb737d');
-  paint([[-.82,1.62],[.33,2.22],[1.79,2.34],[2.56,1.92],[1.92,1.62]],'#f173a3');
-  paint([[2.87,3.63],[3.73,3.34],[3.26,2.72],[2.61,2.71],[2.32,3.25]],'#f98a83');
-  ellipse(3.58,2.93,.30,.22,'#574165');
-  ellipse(3.67,2.98,.084,.068,'#fff5d1');
-  for(const [u,v,w] of [[5.78,2.70,.31],[7.10,3.08,.50],[8.58,3.85,.62],[6.8,4.46,.22],[-8.14,4.44,.21],[-5.4,.81,.23]]){
-    ellipse(u,v,w,w*.60,'#6df4df');ellipse(u,v,w*.68,w*.40,'#657a91');
-    ellipse(u-w*.27,v+w*.15,w*.19,w*.115,'#ddfff1');
-  }
+  // Flecks of concrete and uneven spray at the edges of the stencil.
+  g.globalCompositeOperation='destination-out';
+  for(let i=0;i<370;i++)dot(rand()*1024,rand()*256,.5+rand()**4*2.8,'#000');
+  g.globalCompositeOperation='source-over';
 }
 
 function buildRiverOutfall(course,index,side){
@@ -13585,14 +13742,15 @@ function buildRiverWorks(course){
   for(const [i,s] of [[174,-1],[1110,1],[1782,-1]])buildRiverTank(course,i,s);
   for(const [i,s] of [[390,1],[503,-1],[775,1],[1085,-1],[1425,1],[1690,-1],[2092,1]])buildRiverOutfall(course,i,s);
   const wallPieces=[
-    [451,-1,'DRAIN',['#7c577a','#533351','#ff86c1','#ffa379','#fff0b6'],'wild'],
-    [741,1,'TIDE',['#565b8b','#382d63','#bc9eff','#78eadc','#e0fff4'],'block'],
-    [833,-1,'NO SLEEP',['#765789','#492d60','#f883c0','#dcacd8','#ffe9e7'],'bubble'],
-    [1665,-1,'RUNOFF',['#605988','#443464','#83f6de','#c1e887','#ffffbd'],'wild'],
-    [2022,1,'FLOOD',['#86576e','#57344f','#ffce92','#ff83a3','#ffe9d2'],'block']
+    [451,-1,'DRAIN',18,['#ff789b','#a1356e','#ff8459','#ffcf69','#fff7cf']],
+    [741,1,'TIDE',17,['#7af3e3','#4d3e99','#4889c8','#6af5df','#e8fff3']],
+    [833,-1,'NO SLEEP',21,['#96c8ff','#7c3ba1','#f37eab','#ffd1d6','#fff6ae']],
+    [1008,1,'KOI',14,['#55e4d7','#9e4575','#ff7870','#ffd57e','#fff2dd']],
+    [1406,-1,'HERON',15,['#78ebed','#5954a8','#ff9469','#98d5e0','#fff3ce']],
+    [1665,-1,'RUNOFF',20,['#95ffdd','#38668b','#75d677','#e2f065','#fffbd2']],
+    [2022,1,'FLOOD',19,['#ffc773','#9d3370','#f45489','#ffb667','#ffefd2']]
   ];
   for(const placement of wallPieces)buildRiverGraffiti(course,...placement);
-  for(const [index,side] of [[1008,1],[1410,-1]])buildRiverKoi(course,index,side);
   for(let i=RIVER_JOIN+9,j=0;i<RIVER_FORK-18;i+=112+(j%3)*11,j++)buildRiverGauge(course,i,j%2?-1:1);
   for(let i=-15,j=0;i<RIVER_LENGTH+100;i+=i<280||i>2280?34:57+(j%3)*7,j++){
     if((i>RIVER_ENTRY_CROSS-8&&i<RIVER_JOIN)||(i>RIVER_FORK&&i<RIVER_EXIT_CROSS+8))continue;
@@ -13770,6 +13928,7 @@ function drawRiverMotion(course,painter,time){
   for(const gate of course.gates)if(index>gate.index-range&&index<gate.index+12)riverGateMotion(course,painter,gate);
   if(index<RIVER_RAIL.index+12&&index>RIVER_RAIL.index-range)drawRiverTrain(painter,course);
   if(index>RIVER_CART_DROP-range&&index<RIVER_CART_DROP+9)drawRiverCartThrow(painter,course);
+  if(index>RIVER_SKATERS-range&&index<RIVER_SKATE_EXIT+16)drawRiverSkaters(painter,course);
   for(const h of course.hazards){
     if(h.kind==='pillar'||Math.abs(index-h.index)>range||h.index<index-11)continue;
     if(h.kind==='water')drawRiverRipples(painter,course,h);
