@@ -1,4 +1,4 @@
-// Compare the rendered road with and without Coast to Coast scenery.
+// Compare the rendered road with and without scenery, then drive the closures.
 module.exports = async function runCoastToCoast(browser, baseUrl) {
   const results = [];
   for (const viewport of [{width:390,height:844}, {width:1280,height:800}]) {
@@ -31,7 +31,7 @@ module.exports = async function runCoastToCoast(browser, baseUrl) {
         const checks = [];
         try {
           for (const [index, subject] of [[548,'towboat'],[579,'towboat'],[668,'towboat'],[695,'towboat'],
-              [51,'land'],[197,'land'],[949,'land'],[1724,'land'],[1748,'land'],[2020,'land'],[2234,'land'],[2937,'land'],[2967,'land'],[3452,'land'],[3780,'land'],[3821,'land'],
+              [51,'land'],[197,'land'],[949,'land'],[1724,'land'],[1748,'land'],[2020,'land'],[2234,'land'],[2516,'land'],[2937,'land'],[2967,'land'],[3216,'land'],[3252,'land'],[3452,'land'],[3780,'land'],[3821,'land'],
               [3490,'sailboat'],[3497,'sailboat'],[3703,'sailboat'],[3717,'sailboat'],[3726,'sailboat']]) {
             player.z = (index + .35) * SEGMENT_LENGTH;
             player.x = 0;
@@ -94,6 +94,47 @@ module.exports = async function runCoastToCoast(browser, baseUrl) {
         name:'coast-to-coast-scenery-stays-off-the-road-'+viewport.width,
         pass: !errors.length && bridgeVisible && sailsVisible && frames.every(f=>f.onRoad===0&&f.onBank===0),
         actual: {frames,bridgeVisible,sailsVisible}, errors
+      });
+      const routes = await page.evaluate(() => {
+        const checks = [];
+        for (const index of COAST_GATES.keys()) {
+          for (const route of ['bypass','collect','turbo']) {
+            startRace();
+            state = 'playing';
+            opponents = [];
+            player.z = (index-54)*SEGMENT_LENGTH;
+            player.normalSpeed = player.speed = player.maxSpeed;
+            const lane = segments[index].lightning.x;
+            const contact = () => (player.z+getPlayerContactDistance())/SEGMENT_LENGTH;
+            let boostedAtPickup = false, clean = true;
+            if (route==='turbo') player.boosts = 1;
+            for (let i=0; i<600 && contact()<index+39; i++) {
+              const distance = index-contact();
+              keys.boost = route==='turbo' && distance<15 && distance>13;
+              // Keep steering down the lane until the last cone, then take
+              // a short reaction delay before returning to the open side.
+              const target = route!=='bypass' && distance>=-8 ? lane : -Math.sign(lane)*.32;
+              keys.left = player.x>target+.025;
+              keys.right = player.x<target-.025;
+              advanceRaceStep(1/120);
+              if (distance>0 && contact()>=index) boostedAtPickup = player.isBoosting;
+              if (player.collisionCooldown>0 || player.isSparking) clean = false;
+            }
+            const approach = segments.slice(index-15,index+32);
+            const cones = approach.filter(s=>s.pylon);
+            const blocked = approach.some(s=>s.barrier && Math.abs(s.barrier.x-lane)<barrierContactWidth(s.barrier,player));
+            const picked = raceScore.pickups===1;
+            const pass = contact()>=index+39 && clean && blocked && cones.length>0 && cones.every(s=>s.pylon.active)
+              && picked===(route!=='bypass') && (route!=='turbo'||boostedAtPickup);
+            checks.push({index,route,clean,blocked,picked,pass});
+          }
+        }
+        return {checks,bolts:segments.filter(s=>s.lightning).length};
+      });
+      results.push({
+        name:'coast-to-coast-turbo-lines-'+viewport.width,
+        pass: !errors.length && routes.bolts===9 && routes.checks.length===12 && routes.checks.every(r=>r.pass),
+        actual:routes, errors
       });
     } finally {
       await page.close();

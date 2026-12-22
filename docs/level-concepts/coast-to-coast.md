@@ -1,20 +1,48 @@
 # Coast to Coast
 
-Level 9 führt einmal von New York zum Pazifik. Die Strecke verdichtet die Reise
-auf etwa **2:10 Minuten inklusive Turbo**. Wie weit man die Landschaften
-auseinanderzieht, richtet sich nach dem Fahrgefühl und den Sichtachsen in den
-Kurven.
+Das Finale von Road Trip führt von Manhattan zum Pacific Pier. Die Fahrt
+mit fünf Gegnern dauert mit Turbo ungefähr **2:10 Minuten**. Das Rennen
+umfasst 3.830 Segmente plus Auslauf. Es endet nach einer Fahrt nach Westen.
 
-| Streckenabschnitt | Was man beim Fahren sieht |
+## Fahrlinie
+
+Auf kurze Kurvenfolgen folgen Geraden zum Überholen. Gelbe Pfeiltafeln
+markieren die Außenseite der engeren Kurven. Die Strecke nutzt die gemeinsame
+Lenkung, Kamera und Geschwindigkeitsberechnung des Spiels. Zwei der fünf
+Gegner starten mit 98,9 und 98,6 Prozent des Grundtempos des Spielers.
+Diese Werte stehen vor dem Rennen fest und hängen nicht von der Platzierung ab.
+
+Fünf freie Turbos liegen unter der Hochbahn, hinter Cedar Falls, am Pass,
+beim Motel und an der Küste. Vier weitere belohnen eine präzise Linie.
+
+| Abschnitt | Pylonengasse | Ausfahrt |
+| --- | --- | --- |
+| Mississippi-Brücke | rechts | vor dem Gitter nach links |
+| Cedar Falls | rechts | vor dem Getreidelaster nach links |
+| Canyon | links | vor dem Gitter nach rechts |
+| Las Vegas | links | vor dem Gitter nach rechts |
+
+Die Gassen stehen auf geraden Abschnitten. Je drei versetzte Pylonenpaare
+lassen die Spur durch den Blitz offen. Bis zum Gitter bleiben 24 Segmente,
+bis zum Getreidelaster 28. Wer den Blitz auslässt, kann auf der freien Seite
+durchfahren. Die letzte Ladung lässt sich bis zur Zielgeraden aufsparen.
+
+## Reise nach Westen
+
+| Abschnitt | Was man beim Fahren sieht |
 | --- | --- |
-| New York | Gestaffelte Skyline, enge Straßenzüge, erleuchtete Fenster und Dachwassertanks im Abendlicht |
-| Mississippi | Lange Stahlfachwerkbrücke mit Blick auf Schleppboote und Lastkähne unterhalb der Fahrbahn |
-| Great Plains und Main Street | Feldreihen, Silos und Scheunen. In Cedar Falls führt die Straße an Wasserturm, Diner, Läden, Werkstatt und Pick-ups vorbei. |
-| Rocky Mountains | Steigender Pass mit Tannen, grauem Fels, Bergketten und einer Felsdurchfahrt |
-| Grand Canyon und Route 66 | Geschichtete rote Felsen, Colorado River, Kakteen und das Starlite Motel mit Neonreklame und Tankstelle |
-| Las Vegas | Leuchtreklamen, Casinos und ein Riesenrad am Strip |
-| Kalifornien | Palmen und Pazifik im Abendlicht. Die letzte Kurve öffnet den Blick auf die Ziellinie an der Küste. |
+| New York | Die Morgensonne hinter der Skyline, Feuertreppen an den Häusern und das grüne West-Schild. Hinter der ersten Kurvenfolge kreuzt ein Zug auf der Hochbahn. |
+| Mississippi | Eine rote Stahlfachwerkbrücke über dem Fluss. Hinter dem ersten Gitter öffnet sich die Kurve zur zweiten Durchfahrt und den Lastkähnen. |
+| Great Plains | Ein gelbes Agrarflugzeug über den Feldern. Die Pfeile an der Main Street kündigen den Getreidelaster an. |
+| Rocky Mountains | Ein gestaffelter Anstieg mit Schneegalerie, roten Seilbahngondeln, einem Felsbogen und einer Links-rechts-Kombination hinter der Kuppe. |
+| Grand Canyon | Die Fahrt folgt der Felswand am Colorado. Nach der letzten Kuppe stehen sich das Schild der Route 66 und das Starlite Motel gegenüber. |
+| Las Vegas | Die Straße führt unter dem Leuchtdach hindurch und am Springbrunnen vorbei. Der Tunnel hinter den letzten beiden Kurven gibt den Blick auf den Pazifik frei. |
+| Kalifornien | Zwischen den Palmen geht es bergab zur Küste. Die letzte Linkskurve endet auf dem Holzpier. Der beleuchtete Zielbogen steht genau über der Ziellinie neben dem Riesenrad. |
 
-Die Strecke verwendet das bestehende Feld aus fünf Gegnern. Sie umfasst 3.830
-Rennsegmente plus Auslauf. Die Ziellinie liegt auf der Fahrbahn. Die lineare
-Fahrt endet mit der gemeinsamen Ergebnisliste.
+## Prüfen
+
+Der Browsertest `node scripts/assess-game.cjs coast-to-coast` prüft auf
+Handy- und Desktopgröße die Sicht auf die Boote, die freie Fahrbahn und
+jede Pylonengasse. Er fährt jeweils außen vorbei, durch den Blitz und mit
+aktivem Turbo durch den Blitz. Die Konfiguration steht in
+[assessment.md](../assessment.md).

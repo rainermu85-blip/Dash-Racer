@@ -296,7 +296,7 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
   <img data-course="8" src="./assets/courses/orbital-passage.webp" alt="Earth appears beyond a satellite dish on the station observation deck." width="768" height="576">
   <img data-course="20" src="./assets/courses/mars-colony.webp" alt="A yellow racer heads for the giant bucket wheel at Ares Minerals." width="768" height="576">
   <img data-course="21" src="./assets/courses/alien-paradise.webp" alt="The yellow racer crosses a living reef under the wings of a sky ray." width="768" height="576">
-  <img data-course="9" src="./assets/courses/coast-to-coast.webp" alt="The highway passes desert rock formations on the way west." width="768" height="576">
+  <img data-course="9" src="./assets/courses/coast-to-coast.webp" alt="A yellow racer passes the Route 66 shield and Starlite Motel at sunset." width="768" height="576">
   <img data-course="10" src="./assets/courses/drive-in-dreams.webp" alt="The illuminated Starlight marquee marks the entrance to a drive-in cinema." width="768" height="576">
   <img data-course="11" src="./assets/courses/redline-rush.webp" alt="The red track drops toward a fairground and its Ferris wheel." width="768" height="576">
   <img data-course="12" src="./assets/courses/backyard-blast.webp" alt="An orange toy track curves around a suburban backyard." width="768" height="576">
@@ -1048,8 +1048,8 @@ function drawOnyxSlice(r){
 // Coast to Coast uses the shared race projection and point-to-point finish.
 const COAST_LENGTH=3830,COAST_DRAW_DISTANCE=215;
 const COAST_RIVER_START=535,COAST_RIVER_END=748,COAST_PASS_ARCH=1728;
-const COAST_PACIFIC_START=3240,COAST_PIER_START=3722,COAST_PIER_RAIL_END=COAST_LENGTH+100;
-const COAST_PACIFIC_WATER_EDGE=-1.62,COAST_PACIFIC_SURF_EDGE=-1.82,COAST_PIER_DECK_EDGE=1.38;
+const COAST_PACIFIC_START=3253,COAST_PIER_START=3722,COAST_PIER_RAIL_END=COAST_LENGTH+100;
+const COAST_PACIFIC_SURF_EDGE=-1.82,COAST_PIER_DECK_EDGE=1.38;
 const COAST_TOWN_START=932,COAST_TOWN_END=1120,COAST_TRUCK=1009;
 const COAST_SUBWAY=288,COAST_CROP_PLANE=899;
 const COAST_CLIFF_START=2150,COAST_CLIFF_END=2336;
@@ -1059,13 +1059,18 @@ const COAST_TRUSS_TOP=[1560,2020,2870,3970,2920,2090,1880,2090,2920,3970,2870,20
 const COAST_RIVER_RAIL=1.27,COAST_PIER_RAIL=1.29,COAST_SHORE_RAIL=1.23;
 const COAST_ARCH_LEFT=1.22,COAST_ARCH_RIGHT=1.21;
 const COAST_SHED_LEFT=1.26,COAST_SHED_RIGHT=1.33;
+const COAST_TUNNEL_START=3186,COAST_TUNNEL_END=COAST_PACIFIC_START,COAST_TUNNEL_EDGE=1.31;
+const coastInTunnel=index=>index>=COAST_TUNNEL_START&&index<COAST_TUNNEL_END;
+const COAST_BORE=[[-COAST_TUNNEL_EDGE,0],[-COAST_TUNNEL_EDGE,1060],[-.93,1440],[-.53,1610],
+ [.53,1610],[.93,1440],[COAST_TUNNEL_EDGE,1060],[COAST_TUNNEL_EDGE,0]];
+const COAST_BORE_TONES=['#443656','#33284b','#251e3c','#191631','#251e3c','#33284b','#443656'];
 const coastCanyonGuard=index=>index>2110&&index<2475;
 const coastShoreGuard=index=>index>3280&&index<COAST_PIER_START&&(index<3380||index>=3524);
 
 function coastCliffProfile(index){
  const taper=paradiseSmooth(clamp(Math.min((index-COAST_CLIFF_START)/28,(COAST_CLIFF_END-index)/40),0,1));
- const ledge=Math.sin(index*.037)+.36*Math.sin(index*.12);
- return {edge:1.52+.16*ledge+.09*Math.cos(index*.21),height:taper*(1770+530*ledge)};
+ const ledge=Math.sin(index*.037)+.36*Math.sin(index*.12)+.19*Math.sin(index*.25);
+ return {edge:1.52+.16*ledge+.09*Math.cos(index*.21),height:taper*(1850+670*ledge)};
 }
 
 function coastFixedEdges(index){
@@ -1073,6 +1078,7 @@ function coastFixedEdges(index){
  if(index>=COAST_PIER_START&&index<COAST_PIER_RAIL_END)return [COAST_PIER_RAIL,COAST_PIER_RAIL];
  if(index>=COAST_PASS_ARCH&&index<=COAST_PASS_ARCH+6)return [COAST_ARCH_LEFT,COAST_ARCH_RIGHT];
  if(index>=1510&&index<1552)return [COAST_SHED_LEFT,COAST_SHED_RIGHT];
+ if(coastInTunnel(index))return [COAST_TUNNEL_EDGE,COAST_TUNNEL_EDGE];
  if(coastCanyonGuard(index)){
   const cliff=index>=COAST_CLIFF_START&&index<COAST_CLIFF_END?coastCliffProfile(index):null;
   return [COAST_SHORE_RAIL,cliff&&cliff.height>=290?cliff.edge:null];
@@ -1082,18 +1088,36 @@ function coastFixedEdges(index){
 }
 let coastTrainStart=null,coastPlaneStart=null;
 const COAST_DISTRICTS=[
- {key:'nyc',start:0,ground:'#3b3445',road:'#373340',edge:'#b8a6a2',sky:['#121631','#e78b83']},
- {key:'river',start:477,ground:'#727759',road:'#424854',edge:'#e0c29d',sky:['#4d345b','#edac8d']},
- {key:'plains',start:765,ground:'#666346',road:'#504a50',edge:'#ebcf94',sky:['#366a86','#ffd596']},
- {key:'rockies',start:1300,ground:'#425357',road:'#414650',edge:'#d1c5a7',sky:['#29436a','#c1d3d7']},
- {key:'canyon',start:1990,ground:'#8b503b',road:'#544547',edge:'#ebbc89',sky:['#712b63','#ffa258']},
- {key:'vegas',start:2740,ground:'#52405a',road:'#373345',edge:'#deadd1',sky:['#090e28','#663575']},
- {key:'pacific',start:COAST_PACIFIC_START,ground:'#745160',road:'#413845',edge:'#f0b6a5',sky:['#222652','#f4a5aa']}
+ {key:'nyc',start:0,ground:'#292443',road:'#2a233e',edge:'#ffba91',sky:['#19164e','#792975','#ff627a','#ffbb77']},
+ {key:'river',start:477,ground:'#535465',road:'#263149',edge:'#ffcb8f',sky:['#182458','#834187','#f88073','#ffd584']},
+ {key:'plains',start:765,ground:'#898041',road:'#3c3440',edge:'#ffe19b',sky:['#13356c','#2185ac','#75cdd2','#ffdd8e']},
+ {key:'rockies',start:1300,ground:'#29465a',road:'#28304a',edge:'#d8ebff',sky:['#1b255e','#535eb9','#f58ca6','#ffce90']},
+ {key:'canyon',start:1990,ground:'#a84734',road:'#40283d',edge:'#ffd186',sky:['#351653','#a33063','#ff614d','#ffae52']},
+ {key:'vegas',start:2740,ground:'#281839',road:'#1e1737',edge:'#ff65cd',sky:['#090e31','#2d1261','#692189','#fb468f']},
+ {key:'pacific',start:COAST_PACIFIC_START,ground:'#814568',road:'#372442',edge:'#ffd49d',sky:['#251957','#8f297a','#ff6580','#ffbc75']}
 ];
-// Authored lanes keep pickups readable on entry and leave room to pass.
+// Five open pickups. Four more require committing to a lane and pulling
+// back out before a closure. The Main Street closure is the grain truck.
+const COAST_TRUCK_GATE=COAST_TRUCK-28;
+const COAST_GATES=new Map([[602,.57],[COAST_TRUCK_GATE,.57],[2066,-.57],[2998,-.57]]);
 const COAST_BOOSTS=new Map([
- [155,-.60],[468,.59],[792,-.58],[1072,-.48],[1370,-.63],[1715,.55],
- [2060,.56],[2356,-.54],[2670,.52],[3028,-.58],[3356,.50],[3710,-.54]
+ [163,-.52],[1260,-.52],[1710,.54],[2558,.54],[3562,.51],...COAST_GATES
+]);
+function placeCoastGates(){
+ for(const [index,lane] of COAST_GATES){
+  const side=Math.sign(lane);
+  // Stagger the pairs along the road. Cones never sit on top of the bolt.
+  for(const delta of [-13,-6,1]){
+   segments[index+delta].pylon={active:true,x:lane+side*.37};
+   segments[index+delta+2].pylon={active:true,x:lane-side*.38};
+  }
+  if(index!==COAST_TRUCK_GATE){
+   segments[index+24].barrier={active:true,x:side*.68,permanent:true,visualHalfWidth:.27,state:'idle',timer:0,blinkCount:0};
+  }
+ }
+}
+const COAST_SPANS=new Map([
+ [64,['interstate',0]],[2888,['stripSpan',0]],[COAST_LENGTH,['finishSpan',0]]
 ]);
 const coastScenery=new Map(),coastPanoramas=new Map();
 let coastRoadPalette=[];
@@ -1111,21 +1135,25 @@ function coastSceneryNoise(seed){
  return value-Math.floor(value);
 }
 function buildCoastRoute(){
+ // Leave approach straights for the train, lane closures and landmark
+ // reveals. The tightest turns come in pairs with a reset between them.
  const corners=[
-  [84,189,.47,31],[198,253,-.53,22],[300,363,-.36,24],[397,469,.38,24],
-  [472,529,-.30,22],[725,829,.44,31],
-  [1017,1144,.90,33],[1220,1350,-.47,34],
-  [1370,1474,-.78,26],[1501,1598,.78,32],[1606,1668,-.46,22],
-  [1755,1825,-1.14,23],[1841,1945,.84,32],
-  [1980,2107,.55,43],[2140,2242,-.86,36],[2284,2410,.57,37],
-  [2432,2506,-.37,25],[2569,2649,.47,26],[2664,2736,-.54,25],
-  [2756,2864,-.50,35],[2894,2968,.63,26],[3023,3068,.32,17],
-  [3083,3165,-.41,29],[3265,3364,.48,32],[3400,3525,.69,40],[3600,3721,-.45,34]
+  [78,153,.65,26],[172,239,-.74,24],[297,366,-.58,23],[374,441,.81,24],[451,508,-.46,21],
+  [647,721,.18,29],[728,801,-.62,25],[806,852,.54,20],
+  [1028,1109,.79,29],[1119,1194,-.78,24],[1202,1256,.42,21],
+  [1282,1349,.60,24],[1357,1441,-.89,29],[1451,1514,.72,21],[1528,1582,.44,21],[1591,1658,-.70,24],
+  [1747,1818,-.98,25],[1830,1911,.93,28],[1921,1999,-.60,26],
+  [2101,2169,.68,26],[2180,2260,-.86,28],[2272,2341,.78,25],[2385,2457,-.72,24],
+  [2465,2513,.36,20],[2588,2657,.76,26],[2664,2734,-.75,24],
+  [2799,2870,-.66,26],[2897,2944,.40,19],[3032,3100,.81,26],[3109,3163,-.74,22],
+  [3280,3345,.70,24],[3354,3424,-.76,25],[3436,3513,.79,27],
+  [3574,3640,.57,23],[3644,3711,-.71,26]
  ];
  const rises=[
-  [382,877,780],[1144,1337,420],[1306,2003,3170],[1540,1696,680],
-  [1683,1855,630],[1871,2140,-1270],[2130,2450,1430],[2488,2663,680],[2636,2798,-550],
-  [3190,3722,2050],[3335,3580,1250]
+  [310,505,530],[485,819,1020],[814,958,395],[1100,1292,615],
+  [1275,2003,4430],[1333,1517,680],[1538,1700,825],[1710,1908,770],
+  [1855,2096,-1430],[2102,2467,1770],[2278,2390,465],[2470,2604,528],[2616,2830,-950],
+  [3075,3347,1540],[3300,3722,1890],[3374,3558,1150]
  ];
  const altitude=index=>rises.reduce((height,[start,end,amount])=>
   index<=start||index>=end?height:height+amount*Math.sin(Math.PI*(index-start)/(end-start))**2,0);
@@ -1135,7 +1163,6 @@ function buildCoastRoute(){
   if(corner){
    const [start,end,amount,ease]=corner;
    curve=amount*paradiseSmooth(clamp(Math.min(index-start,end-index)/ease,0,1));
-   if(start===1017)curve*=.68+.32*paradiseSmooth(clamp((index-1030)/65,0,1));
   }
   return {curve,hill:altitude(index+1)-altitude(index)};
  });
@@ -1161,6 +1188,7 @@ function buildCoastScenery(){
   segments[i].colorado={center:-7.15+1.9*bend,width:1.05+.30*Math.cos(i*.048)};
  }
  const add=(index,kind,lane,size=1,variant=0)=>{
+  if(coastInTunnel(index))return;
   const segment=segments[index];
   const art=kind==='palm'?null:getCoastScenery(kind,variant);
   if(kind!=='cropPlane'){
@@ -1183,25 +1211,32 @@ function buildCoastScenery(){
  }
  for(const [index,lane,variant] of [[391,-1.84,0],[404,1.96,1],[428,-2.15,1],[445,2.23,0],[482,-2.6,0]])add(index,'warehouse',lane,1.12,variant);
  add(3798,'pointLight',-3.25,1.72);
- add(3876,'pierPavilion',2.68,1.20);
- add(COAST_CROP_PLANE,'cropPlane',0,1.17);
- for(const [i,x,v] of [[3300,-10,0],[3608,-4.4,1],[3690,-4.78,1],[3790,-5.15,0]])add(i,'sailboat',x,1.04,v);
+ add(3866,'pierWheel',3.65,1.62);
+ add(3891,'pierPavilion',2.68,1.20);
+ add(3821,'pierCrowd',2.39,1.05);
+ add(COAST_CROP_PLANE,'cropPlane',0,1.51);
+ for(const [i,x,v] of [[3300,-10,0],[3580,-6.5,1],[3690,-4.78,1],[3790,-5.15,0]])add(i,'sailboat',x,1.04,v);
  add(72,'taxiStand',-1.72,1.10);add(218,'theater',2.05,1.42);
- for(const [at,side] of [[1744,1],[1762,1],[1780,1],[1830,-1],[1848,-1]])add(at,'passChevron',side*1.42,.79,side<0?1:0);
+ // Outside boards point into the next bend; keep the inside open.
+ for(const [at,side] of [[744,1],[1043,-1],[1133,1],[1373,1],[1464,-1],[1605,1],
+  [1758,1],[1842,-1],[1934,1],[2194,1],[2286,-1],[2398,1],[2602,-1],[2679,1],
+  [3046,-1],[3119,1],[3368,1],[3450,-1],[3659,1]]){
+  for(const d of [0,16])add(at+d,'passChevron',side*1.39,.76,side<0?1:0);
+ }
  add(2998,'fountain',-2.86,1.75);
  add(3847,'pierCrowd',2.37,1.24);
  add(131,'waterTower',-4.9,1.2);add(493,'bridgeSign',-1.70,1.28);
- add(605,'towboat',-3.42,2.02);add(716,'towboat',3.67,1.72,1);
+ add(605,'towboat',-3.42,2.02);add(716,'towboat',-5.8,1.72,1);
  add(752,'riverElevator',-3.8,1.50);add(764,'dock',-4.7,1.03,1);
  for(const i of [766,794,835,880,1205,1255]){
   add(i,'fields',i%2?3.1:-3.1,1.33,i%2);
  }
- add(810,'silo',3.15,1.25);add(869,'barn',-2.7,1.1);
- add(901,'waterTower',2.65,1.20,1);
+ add(810,'silo',3.15,1.25);add(902,'barn',-2.7,1.49);
+ add(923,'waterTower',2.65,1.45,1);
  add(946,'silo',-2.25,1.46,1);
  for(const [at,lane] of [[886,3.8],[912,-3.4],[933,3.43]])add(at,'shelterbelt',lane,1.3);
  add(939,'mainStreetSign',1.69,.83);
- add(978,'diner',2.17,1.06);add(990,'pickup',-1.60,.77);
+ add(966,'diner',2.17,1.06);add(990,'pickup',-1.60,.77);
  add(1003,'warehouse',-1.97,.86,1);add(1020,'store',2.13,1.05,1);
  add(966,'store',-1.94,1.02,1);add(982,'cityBlock',-2.18,.96,0);
  add(COAST_TRUCK+4,'grainMarket',2.19,1.03);
@@ -1211,6 +1246,7 @@ function buildCoastScenery(){
  segments[COAST_TRUCK].barrier={active:true,x:.80,halfWidth,visualHalfWidth:halfWidth,
   permanent:true,grainTruck:true,state:'idle',timer:0,blinkCount:0};
  getCoastScenery('grainTruck',0);
+ placeCoastGates();
  add(1036,'garage',-2.21,1.03);add(1042,'pickup',-1.52,.71,1);
  add(972,'store',-2.42,.91,3);add(986,'store',2.49,.94,2);
  add(995,'store',-2.45,.97,1);add(1014,'store',-2.54,.90,2);
@@ -1230,12 +1266,13 @@ function buildCoastScenery(){
  for(const [i,x,size,v] of [[1675,2.3,1.2,0],[1695,-2.5,1.4,1],[1721,-2.4,1.5,1],[1729,2.6,1.4,2],[1798,-2.4,1.0,0],[1915,2.9,1.2,2]])add(i,'boulder',x,size,v);
  for(let i=1995;i<2738;i+=18){
   const seed=coastSceneryNoise(i),side=seed>.55?-1:1;
-  add(i,'scrub',side*(1.47+seed*1.25),.57+seed*.34,Math.floor(seed*3));
-  if(i%5<3)add(i+5,'cactus',-side*(1.72+seed*1.95),.78+seed*.46,Math.floor(seed*3));
+  if(side<0||i<COAST_CLIFF_START||i>=COAST_CLIFF_END)
+   add(i,'scrub',side*(1.47+seed*1.25),.57+seed*.34,Math.floor(seed*3));
+  if(i%5<3&&(side>0||i+5<COAST_CLIFF_START||i+5>=COAST_CLIFF_END))add(i+5,'cactus',-side*(1.72+seed*1.95),.78+seed*.46,Math.floor(seed*3));
  }
  for(const [i,x,size,v] of [[2050,3.2,1.55,0],[2112,2.7,1.39,1],[2198,-4.6,1.65,2],[2280,3.45,1.6,2],[2375,-3.7,1.59,1],[2454,3.1,1.8,0]])add(i,'mesa',x,size,v);
  add(2130,'canyonSign',-1.62,.75);
- add(2518,'routeSign',-1.59,1.05);add(2548,'motelSign',1.66,1.58);
+ add(2545,'routeSign',-1.59,1.52);add(2552,'motelSign',1.66,1.48);
  add(2559,'motel',2.38,1.53);add(2561,'pickup',1.75,.76,1);
  add(2568,'gas',2.49,1.35);add(2603,'farmStand',2.94,.74,1);
  add(2785,'vegasSign',-1.81,1.51);
@@ -1254,8 +1291,11 @@ function buildCoastScenery(){
   if(i<3660)add(i+6,'scrub',1.60+seed*.56,.57,2);
  }
  for(const [i,lane,size] of [[3302,2.25,1.0],[3446,2.25,.98],[3563,2.35,1.06]])add(i,'coastHouse',lane,size);
- add(3330,'pacificSign',-1.65,.85);
+ add(3314,'pacificSign',1.65,.98);
+ add(3293,'palm',-1.67,1.17,42);
+ add(3321,'palm',-2.22,1.13,54);
  addCoastRoadsideScenes(add);
+ for(const args of COAST_SPANS.values())getCoastScenery(...args);
  for(const district of COAST_DISTRICTS)getCoastPanorama(district.key);
 }
 function addCoastRoadsideScenes(add){
@@ -1266,21 +1306,21 @@ function addCoastRoadsideScenes(add){
   [390,'cityBlock',2.08,1.10,2],[464,'cityBlock',1.99,1.02,1],[489,'dock',-2.86,1.03,0],
   [533,'dock',-4.65,1.30,1],[752,'dock',2.94,1.16,0],
   [795,'farmStand',-1.89,1.03,0],[851,'farmStand',2.22,1.20,1],
-  [874,'windmill',2.97,1.19,0],[915,'farmStand',-2.41,1.08,1],
+  [882,'windmill',2.97,1.36,0],[915,'farmStand',-2.41,1.08,1],
   [1175,'grainTrain',-3.12,1.29,0],[1212,'grainTrain',2.89,1.20,1],
   [944,'store',-2.10,.96,0],[953,'garage',2.20,.94,0],[959,'pickup',1.57,.68,1],
   [1057,'cityBlock',-2.16,.81,2],[1084,'farmStand',2.0,.91,0],[1124,'waterTower',-2.40,.90,1],
-  [1141,'barn',2.22,1.02,0],[1153,'windmill',2.53,1.38,1],[1210,'farmStand',-2.25,1.16,1],
-  [1229,'silo',2.82,1.03,0],[1251,'barn',-2.79,1.12,0],[1277,'windmill',-3.45,1.28,0],
+  [1141,'barn',2.22,1.41,0],[1153,'windmill',2.53,1.38,1],[1210,'farmStand',-2.25,1.16,1],
+  [1229,'silo',2.82,1.03,0],[1251,'barn',-2.79,1.43,0],[1277,'windmill',-3.45,1.28,0],
   [1362,'lodge',2.01,1.04,0],[1470,'lodge',2.22,1.16,1],[1577,'lodge',-2.25,1.20,0],
   [1619,'rockCut',-2.49,1.52,0],[1690,'rockCut',2.24,1.49,1],[1735,'rockCut',2.33,1.64,2],
   [1782,'rockCut',-2.34,1.34,1],[1826,'lodge',-1.98,1.07,1],[1903,'lodge',2.14,1.19,0],
   [1940,'rockCut',-2.15,1.42,0],[1974,'rockCut',2.40,1.15,2],
-  [2042,'rockCut',-2.48,1.28,3],[2080,'mesa',2.63,1.52,2],[2122,'lookout',-1.81,1.19,0],
+  [2052,'butte',-3.74,1.51,0],[2080,'butte',3.39,1.72,1],[2122,'lookout',-1.81,1.19,0],
   [2174,'rockCut',2.54,1.45,3],[2220,'mesa',2.61,1.36,1],[2244,'lookout',-1.78,1.21,1],
   [2292,'rockCut',2.45,1.47,3],[2324,'mesa',-7.85,1.27,2],[2360,'lookout',-1.87,1.17,0],
-  [2394,'mesa',2.70,1.53,1],[2442,'rockCut',2.33,1.29,3],[2480,'lookout',-1.80,1.03,1],
-  [2620,'rockCut',-2.65,.92,3],
+  [2389,'butte',3.32,1.36,0],[2442,'rockCut',2.33,1.29,3],[2480,'lookout',-1.80,1.03,1],
+  [2604,'butte',-3.53,1.63,1],[2623,'butte',4.42,1.36,0],
   [2809,'neonMarquee',-1.76,1.16,0],[2860,'neonMarquee',2.06,1.16,1],
   [2904,'casinoPyramid',2.47,1.33,0],[3014,'casinoPyramid',-2.53,1.25,1],
   [2940,'neonMarquee',-1.81,1.18,2],[2988,'neonMarquee',2.0,1.23,0],
@@ -1330,6 +1370,7 @@ function getCoastScenery(kind,variant){
  const key=kind+variant;
  if(coastScenery.has(key))return coastScenery.get(key);
  const dimensions={
+  butte:[562,632],pierWheel:[506,568],interstate:[636,320],finishSpan:[636,330],stripSpan:[636,330],
   taxiStand:[350,152],theater:[415,374],passChevron:[110,164],snowCut:[375,112],fountain:[510,284],pierCrowd:[330,125],
   warehouse:[442,228],grainTruck:[232,225],grainMarket:[394,316],truckNotice:[218,260],
   shelterbelt:[416,142],pierPavilion:[374,245],stripMarquee:[235,395],
@@ -1345,7 +1386,8 @@ function getCoastScenery(kind,variant){
  };
  const [w,h]=dimensions[kind];
  const image=document.createElement('canvas');
- const large=w*h>95000, density=large?.50:.64;
+ const overhead=kind==='interstate'||kind.endsWith('Span');
+ const density=overhead?1.5:w*h>95000?.50:.64;
  image.width=Math.ceil(w*density);image.height=Math.ceil(h*density);
  const g=image.getContext('2d');g.scale(density,density);g.translate(w/2,h-2);
  const rect=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h);};
@@ -1385,7 +1427,88 @@ function getCoastScenery(kind,variant){
   line([[x+7,y-26],[x+14,y-23-phase]],shirt,4);
   oval(x,y-37,6,7,'#ddb08c');line([[x-6,y-41],[x+6,y-41]],'#65545d',4);
  };
- if(kind==='warehouse'){
+ // All overhead artwork is centred on a road slice.
+ if(kind==='interstate'){
+  rect(-304,-255,608,24,'#252341');rect(-302,-249,605,3,'#e58d6f');
+  for(let i=-299;i<=280;i+=38)line([[i,-232],[i+19,-254],[i+38,-232]],'#956875',3);
+  for(const s of [-1,1]){
+   rect(s*281-6,-261,12,261,'#49394f');rect(s*281,-260,4,259,'#f59679');
+   rect(s*281-12,-39,24,39,'#836875');
+   line([[s*281,-181],[s*231,-232]],'#7f5767',7);
+  }
+  rect(-232,-303,464,121,'#14152c');rect(-229,-302,458,114,'#ffecb6');
+  rect(-225,-298,450,106,'#085558');rect(-224,-295,448,53,'#0d6868');
+  poly([[-200,-280],[-166,-284],[-131,-280],[-134,-234],[-166,-217],[-198,-234]],'#fff9cd');
+  poly([[-196,-277],[-166,-280],[-135,-277],[-138,-236],[-166,-222],[-194,-236]],'#213371');
+  rect(-195,-276,58,12,'#d94a4b');
+  letters('80',-166,-235,34,'#ffffe4');
+  g.font='900 48px sans-serif';g.textAlign='center';g.fillStyle='#fffee3';
+  g.fillText('WEST',8,-230,185);
+  for(const x of [133,176]){
+   line([[x,-265],[x,-224]],'#fffcd8',7);
+   line([[x-12,-237],[x,-223],[x+12,-237]],'#fffcd8',7);
+  }
+  for(const x of [-158,0,158]){
+   rect(x-26,-309,52,10,'#2c2340');rect(x-21,-302,42,4,'#fff09c');
+  }
+ }else if(kind==='finishSpan'||kind==='stripSpan'){
+  const finish=kind==='finishSpan',ink=finish?'#411d44':'#221341';
+  const neon=finish?'#ff664a':'#fe32af',trim=finish?'#ffcd57':'#38edff';
+  for(const s of [-1,1]){
+   const x=s*(finish?258:306);
+   rect(x-13,-294,26,294,ink);rect(x-8,-279,16,279,neon);rect(x-4,-269,8,268,ink);
+   for(let j=12;j<259;j+=16)oval(x,-j,2.7,2.7,'#fffaca');
+   line([[x,-148],[s*191,-208]],ink,11);line([[x,-148],[s*191,-208]],trim,4);
+   for(const base of [287,265,243]){
+    const len=base-216;
+    rect(s*247-(s<0?len:0),-base,len,11,ink);rect(s*247-(s<0?len:0),-base+2,len,5,trim);
+   }
+  }
+  const border=[[-263,-269],[-188,-274],[-140,-310],[140,-310],[188,-274],[263,-269],[263,-201],[167,-201],[139,-183],[-139,-183],[-167,-201],[-263,-201],[-263,-269]];
+  if(!finish)rect(-311,-258,622,44,ink);
+  for(const [width,col] of [[24,ink],[15,neon],[5,'#fff1c1']])line(border,col,width);
+  poly(border,ink);
+  rect(-146,-267,292,64,finish?'#861c42':'#521261');
+  for(const s of [-1,1]){
+   if(finish){
+    for(let i=0;i<5;i++)for(let j=0;j<3;j++)if((i+j)%2===0)rect(s*205+(i-2.5)*16,-259+j*16,16,16,'#fff3c9');
+   }else{
+    poly([[s*207,-265],[s*233,-234],[s*207,-207],[s*181,-234]],neon);
+    poly([[s*207,-257],[s*225,-234],[s*207,-213],[s*189,-234]],'#fff9a6');
+   }
+  }
+  letters(finish?'PACIFIC PIER':'DOWNTOWN',0,-281,24,trim,252);
+  g.shadowColor=neon;g.shadowBlur=10;
+  g.font='900 64px "Gravity Pixel", monospace';g.fillStyle='#fff9cb';g.textAlign='center';
+  g.fillText(finish?'FINISH':'LAS VEGAS',0,-208,271);
+  g.shadowBlur=0;
+  for(let x=-128;x<=128;x+=16)oval(x,-193,2.6,2.6,trim);
+ }else if(kind==='butte'){
+  // Sunlit steps and dark vertical cuts on either side of the canyon road.
+  if(variant)g.scale(-1,1);
+  poly([[-275,0],[-208,-85],[-162,-131],[-147,-346],[-118,-364],[-112,-514],[-60,-535],[-56,-613],[48,-605],[57,-467],[112,-453],[119,-282],[142,-269],[158,-104],[270,0]],'#9c2735');
+  poly([[-275,0],[-162,-131],[-147,-346],[-118,-364],[-112,-514],[-60,-535],[-56,-613],[-17,-605],[-29,-359],[-52,-342],[-65,-155],[-104,-80]],'#f27235');
+  poly([[-113,-513],[-70,-518],[-85,-370],[-101,-379]],'#b93622');
+  poly([[-53,-613],[48,-605],[7,-584],[-52,-590]],'#ffac55');
+  poly([[-24,-564],[1,-586],[13,-170],[-31,-82]],'#c73e21');
+  poly([[47,-458],[112,-453],[119,-282],[142,-269],[159,-105],[269,-1],[83,-33],[59,-152]],'#631f3a');
+  for(const [x,y,width] of [[-60,-524,52],[-146,-342,130],[22,-265,110],[-149,-163,153]]){
+   poly([[x,y],[x+width,y+3],[x+width-19,y+16],[x+36,y+10],[x,y+21]],'#ff8340');
+  }
+  poly([[-266,0],[-158,-100],[-42,-115],[86,-75],[208,-43],[261,0]],'#cb4730');
+  poly([[-142,0],[-42,-115],[86,-75],[208,-43],[261,0]],'#882333');
+  for(let j=0;j<20;j++){
+   const x=-190+coastSceneryNoise(j+31)*353,y=-coastSceneryNoise(j+6)*41;
+   poly([[x,y],[x+9,y-9],[x+23,y-7],[x+30,y]],j%2?'#e56c39':'#63233b');
+  }
+ }else if(kind==='pierWheel'){
+  for(const s of [-1,1]){
+   line([[s*163,0],[0,-312],[s*60,0]],'#532653',16);
+   line([[s*163,0],[0,-312],[s*60,0]],'#ffaa7d',5);
+  }
+  rect(-191,-45,383,45,'#431d41');rect(-201,-40,399,11,'#ff616d');
+  for(let j=-164;j<184;j+=29)rect(j,-22,14,17,'#ffbe77');
+ }else if(kind==='warehouse'){
   const brick=variant?'#886452':'#765464';
   slab(-193,-165,332,165,44,brick,'#494256','#b68c78');
   rect(-199,-170,336,8,'#a07a6f');
@@ -1525,7 +1648,10 @@ function getCoastScenery(kind,variant){
   poly([[-36,-55],[-22,-75],[2,-71],[19,-53]],'#304e65');
   poly([[-39,-49],[9,-50],[-91,-7],[-124,-8]],'#ffdf60');
   line([[75,-35],[74,-21],[47,-21],[40,-36]],'#493e4a',3);
-  oval(72,-21,8,8,'#272439');oval(111,-46,3,28,'#d8d4b0');
+  oval(72,-21,8,8,'#272439');oval(111,-46,4,36,'#ffebc4ac');
+  line([[-91,-44],[70,-42],[105,-46]],'#be331f',5);
+  poly([[-112,-20],[-93,-20],[-82,-13],[-102,-13]],'#f27226');
+  rect(89,-52,8,16,'#a6392c');
  }else if(kind==='sailboat'){
   poly([[-104,-21],[95,-24],[63,-3],[-72,-3]],'#383858');
   line([[-99,-21],[90,-24]],'#ffe6bf',5);
@@ -1747,8 +1873,10 @@ function getCoastScenery(kind,variant){
   oval(124,-3,10,10,'#e6b2a1');
  }else if(kind==='tower'){
   const top=-270-variant*43,left=-126,width=206+variant*5;
-  const face=['#534150','#4b495e','#665064','#55495c','#635063'][variant];
-  slab(left,top,width,-top,37,face,'#353147','#89707a');
+  const face=['#512344','#2e2345','#692b48','#3b2852','#5a2c57'][variant];
+  slab(left,top,width,-top,37,face,'#19172e','#f1886c');
+  rect(left+width-7,top,7,-top,'#a84356');
+  rect(left,top+7,width,6,'#251935');
   if(variant%2===0){
    slab(-82,top-29,126,29,20,'#6a5766','#3d344b','#9b7882');
    rect(-19,top-64,6,36,'#9b7b7a');
@@ -1757,10 +1885,19 @@ function getCoastScenery(kind,variant){
   }
   for(let y=top+21;y<-55;y+=25)for(let x=left+16;x<left+width-20;x+=26){
    const lit=coastSceneryNoise(x+y*1.9+variant)>.56;
-   rect(x,y,12,15,lit?'#d8ad87':'#303549');
+   rect(x,y,12,15,lit?'#ffba65':'#161831');
    if(lit)rect(x+3,y+3,6,2,'#f6d3a4');
   }
-  rect(left,-51,width,51,'#3b384b');
+  if(variant%2===0){
+   // Iron fire escapes catching the first light on the brickwork.
+   for(let y=-85,k=0;y>top+24;y-=50,k++){
+    line([[-85,y],[-85,y-17],[-5,y-17],[-5,y]],'#191531',3);
+    rect(-90,y,91,5,'#17152a');rect(-90,y+4,91,2,'#be5058');
+    for(let x=-81;x<-3;x+=10)rect(x,y-16,2,16,'#191531');
+    if(y>top+73)line([[-70+k%2*52,y],[-18-k%2*52,y-50]],'#21142e',7);
+   }
+  }
+  rect(left,-51,width,51,'#271931');
   for(let x=left+9;x<left+width-20;x+=45)glass(x,-40,34,33,variant%2?'#bd746e':'#7593a2');
   rect(left,-47,width,5,['#cf8786','#ca9aa7','#9bb0a8','#bd7391','#9398af'][variant]);
  }else if(kind==='streetlight'){
@@ -1777,9 +1914,10 @@ function getCoastScenery(kind,variant){
  }else if(kind==='pacificSign'){
   sign('PACIFIC COAST','CALIFORNIA','#494068','#f9c4d5');
  }else if(kind==='routeSign'){
-  poly([[-70,-132],[0,-144],[70,-132],[65,-81],[0,-59],[-65,-81]],'#ebd6a7');
-  poly([[-62,-127],[0,-136],[62,-127],[57,-86],[0,-68],[-57,-86]],'#473c4a');
-  rect(-4,-64,8,64,'#86737a');letters('ROUTE',0,-111,17,'#efd6a4');letters('66',0,-85,29,'#ffdca5');
+  const shield=[[-64,-138],[-33,-148],[0,-138],[33,-148],[64,-138],[56,-105],[62,-76],[47,-45],[0,-25],[-47,-45],[-62,-76],[-56,-105],[-64,-138]];
+  rect(-5,-41,10,41,'#572a36');poly(shield,'#ffedb9');line(shield,'#432135',6);
+  line([[-56,-104],[56,-104]],'#432135',4);
+  letters('ROUTE',0,-110,23,'#432135');letters('66',0,-50,60,'#432135');
  }else if(kind==='riverElevator'){
   // The conveyor slopes down towards the berth from the headhouse.
   rect(-252,-12,498,12,'#655653');
@@ -1816,25 +1954,32 @@ function getCoastScenery(kind,variant){
   glass(-170,-115,39,23,'#80bbc0');rect(-156,-147,4,26,'#c7b5aa');
   oval(-149,-150,12,4,'#e9c97c');
  }else if(kind==='fields'){
-  const soil=variant?'#81734f':'#74744e';
+  const soil=variant?'#a27331':'#667638';
   poly([[-232,-1],[-191,-65],[177,-65],[235,-1]],soil);
   for(let row=0;row<9;row++){
    const x=-222+row*52,lean=(4-row)*6;
-   poly([[x,-1],[x+31,-1],[x+lean+24,-64],[x+lean+8,-64]],row%2?'#8d9153':'#797d49');
+   poly([[x,-1],[x+31,-1],[x+lean+24,-64],[x+lean+8,-64]],row%2?'#8f962f':'#82832b');
    for(let j=3;j>=0;j--){
     const n=coastSceneryNoise(row*23+j+variant*77),y=-7-j*15;
     const stem=x+13+lean*j*.24+n*9,h=11+n*17;
-    line([[stem,y],[stem-2,y-h]],variant?'#bcab70':'#a1ad64',2.8);
+    line([[stem,y],[stem-2,y-h]],variant?'#ffcd53':'#b0c647',2.8);
     line([[stem,y-4],[stem-8,y-10],[stem-12,y-11]],'#bbb36b',2.4);
     line([[stem,y-9],[stem+7,y-13]],'#c6b978',2.8);
-    if(variant)oval(stem-2,y-h,2.6,4.8,'#ceb078');
+    if(variant){
+     oval(stem-2,y-h,6.1,5.7,'#ffc725');oval(stem-2,y-h,3,3,'#7b3920');
+    }
    }
   }
  }else if(kind==='barn'||kind==='silo'){
-  slab(-145,-111,215,111,64,kind==='barn'?'#985854':'#a3897a','#68525b','#c79a7c');
+  slab(-145,-111,215,111,64,kind==='barn'?'#bd3227':'#a3897a','#68525b','#c79a7c');
   poly([[-153,-109],[-109,-161],[-57,-191],[-5,-161],[82,-109]],'#654c5a');
   poly([[-56,-191],[9,-206],[80,-175],[141,-141],[82,-109]],'#866674');
-  rect(-89,-74,57,74,'#523f4b');line([[-88,-69],[-31,-6],[-31,-69],[-88,-6]],'#aa7b73',4);
+  if(kind==='barn'){
+   line([[-148,-109],[-108,-156],[-57,-186],[-7,-155],[77,-109]],'#fff0c1',6);
+   rect(-144,-110,219,7,'#ffecb3');rect(-98,-83,76,83,'#ffe5ac');
+   rect(-71,-155,28,28,'#efca85');rect(-67,-151,20,20,'#70202d');
+  }
+  rect(-89,-74,57,74,'#862a33');line([[-88,-69],[-31,-6],[-31,-69],[-88,-6]],'#ffe0a6',5);
   rect(14,-75,23,24,'#d4bb83');
   if(kind==='silo')for(const x of [83,126]){
    slab(x,-198,36,198,12,'#b4aeb0','#786c78','#cbc2b6');
@@ -1885,7 +2030,7 @@ function getCoastScenery(kind,variant){
   }
  }else if(kind==='boulder'||kind==='mesa'){
   const big=kind==='mesa',top=-h*(.75+variant*.075);
-  const left=-w*.49,right=w*.47,colors=big?['#b77a62','#966052','#724d55']:['#7b7b87','#626b7b','#535d6f'];
+  const left=-w*.49,right=w*.47,colors=big?['#ff7a3d','#bc392d','#722843']:['#807f9c','#566186','#37476c'];
   poly([[left,0],[left+w*.10,top*.58],[-w*.23,top],[-w*.06,top-13],[w*.31,top+10],[right,0]],colors[1]);
   poly([[left,0],[left+w*.10,top*.58],[-w*.23,top],[-w*.06,top-13],[-w*.012,top*.60],[-w*.063,0]],colors[0]);
   poly([[w*.31,top+10],[right,0],[w*.12,0],[w*.19,top*.58]],colors[2]);
@@ -1944,14 +2089,15 @@ function getCoastScenery(kind,variant){
   oval(-7,-241,15,15,'#dab7df');
   slab(-107,-29,206,29,23,'#645879','#413757','#987a96');
  }else if(kind==='casino'){
-  const base=-203-variant*32,left=-140,width=224;
-  const face=['#58476b','#646180','#6e465b','#4e546b'][variant],neon=['#f08ab5','#7dd5d9','#f5ba7e','#baa4ee'][variant];
+  const base=-220-variant*36,left=-140,width=224;
+  const face=['#321345','#242256','#4a1843','#271c57'][variant],neon=['#ff379c','#44ffff','#ffad25','#cb61ff'][variant];
+  g.shadowColor=neon;g.shadowBlur=6;
   slab(left,base,width,-base,45,face,'#37334f','#847a97');
   for(let x=left+14;x<left+width-5;x+=24){
    rect(x,base+10,5,-base-59,neon);
    for(let y=base+19;y<-87;y+=22)rect(x+8,y,9,8,'#c3a7ac');
   }
-  rect(left-5,-89,width+20,51,'#3c344c');
+  g.shadowBlur=0;rect(left-5,-89,width+20,51,'#271332');
   line([[left-6,-91],[left+width+14,-91],[left+width+14,-41],[left-6,-41],[left-6,-91]],neon,3);
   letters(['SUNDOWN','THE NOVA','GOLD DUST','MOON PALACE'][variant],left+width*.5,-59,22,'#fce0b9');
   for(let x=left+17;x<left+width-10;x+=17)oval(x,-36,3,3,'#ffdc9a');
@@ -1999,14 +2145,28 @@ function getCoastPanorama(key){
   shape([...points.map(([x,y])=>[x,y+offset]),[1230,448],[-30,448]],color);
  };
  if(key==='nyc'){
-  skyline(25,[72,182],['#8d6d7f','#8b7289','#a67988'],false);
-  skyline(20,[78,225],['#58475d','#665368','#716071','#575368'],true);
-  const tower=662;
-  shape([[tower-30,370],[tower-30,173],[tower-15,165],[tower-15,132],[tower-8,126],[tower-3,75],[tower+3,75],[tower+8,126],[tower+16,132],[tower+16,165],[tower+32,173],[tower+32,370]],'#695368');
-  for(let y=183;y<361;y+=15)for(let x=tower-21;x<tower+27;x+=12)block(x,y,4,6,'#e3bb96');
+  block(0,356,1200,92,'#372048');
+  skyline(30,[62,163],['#ab4269','#ca546e','#873767'],false);
+  // A stepped Art Deco crown in front of the dawn haze.
+  const tower=540;
+  for(const [width,y] of [[29,196],[21,147],[13,118],[7,96],[2,52]]){
+   block(tower-width,y,width*2,380-y,'#3c214f');
+   block(tower-width,y,width*1.35,380-y,'#753462');
+   block(tower+width-2,y,2,380-y,'#ff996a');
+  }
+  for(let x=-18;x<=18;x+=6)block(tower+x,153+Math.abs(x)*2,2,120,'#ffc77c');
+  for(const y of [100,109,122,129,150])block(tower-6,y,12,3,'#ffdb98');
+  skyline(22,[63,138],['#35204c','#361d40','#53254c','#242342'],true);
+  for(let x=14;x<1200;x+=91){
+   const y=235+coastSceneryNoise(x)*58;
+   for(const side of [-1,1])block(x+side*7,y,2,40,'#372143');
+   block(x-11,y-15,22,22,'#251637');
+   shape([[x-14,y-15],[x,y-24],[x+14,y-15]],'#362249');
+   block(x+8,y-15,3,22,'#d35468');
+  }
  }else if(key==='river'||key==='plains'){
-  ridge([[-30,327],[136,323],[244,312],[371,328],[510,304],[653,320],[810,312],[975,319],[1230,313]],key==='river'?'#725d74':'#988071');
-  ridge([[-30,365],[99,354],[280,340],[430,361],[568,337],[690,348],[840,328],[970,344],[1230,352]],key==='river'?'#566578':'#7a7860');
+  ridge([[-30,327],[136,323],[244,312],[371,328],[510,304],[653,320],[810,312],[975,319],[1230,313]],key==='river'?'#964665':'#988071');
+  ridge([[-30,365],[99,354],[280,340],[430,361],[568,337],[690,348],[840,328],[970,344],[1230,352]],key==='river'?'#584067':'#7a7860');
   if(key==='plains'){
    ridge([[-30,377],[212,356],[407,377],[675,360],[910,381],[1230,356]],'#858451');
    for(const x of [188,820,860,1055]){
@@ -2022,126 +2182,158 @@ function getCoastPanorama(key){
     const crown=4*Math.sin(x*.038)+5*coastSceneryNoise(x+80);
     bank.push([x,344+6*Math.cos(x*.011)-crown]);
    }
-   ridge(bank,'#495e63');
-   block(0,351,1200,97,'#59858b');
+   ridge(bank,'#343752');
+   block(0,351,1200,97,'#227086');
    for(let i=0;i<45;i++){
     const x=coastSceneryNoise(i)*1200,y=357+coastSceneryNoise(i+2)*80;
-    block(x,y,22+coastSceneryNoise(i+5)*56,1.1,'#809ba6');
+    block(x,y,22+coastSceneryNoise(i+5)*56,1.1,'#77c6bb');
    }
   }
  }else if(key==='rockies'){
-  const peaks=[[-35,342],[85,268],[145,227],[239,128],[303,195],[368,155],[404,163],[505,78],[566,164],[627,205],[718,121],[783,176],[828,148],[963,211],[1049,145],[1115,229],[1230,305]];
-  ridge(peaks,'#858096',-15);
-  for(let i=2;i<peaks.length-1;i+=2){
-   const p=peaks[i],q=peaks[i+1],prev=peaks[i-1];
-   if(p[1]<224)shape([[prev[0]+18,prev[1]+4],[p[0],p[1]-15],[q[0]-3,q[1]-14],[p[0]+20,p[1]+12],[p[0]+9,p[1]+28],[p[0]-8,p[1]+20]],'#d4c3c1');
+  // Distinct sunlit faces, shaded gullies and torn snow lines rather
+  // than one continuous zigzag. These are drawn once, into the panorama.
+  ridge([[-25,240],[80,161],[191,253],[299,140],[364,209],[440,123],[635,226],[758,105],[830,193],[942,138],[1085,249],[1210,133]],'#828ac3');
+  for(const [x,y,w] of [[96,132,161],[317,103,179],[651,151,154],[915,68,198],[1141,131,186],[487,54,213],[758,123,170]]){
+   const face=(points,color)=>shape(points.map(([u,v])=>[x+u*w,y+v*(357-y)]),color);
+   face([[-1,1],[-.65,.53],[-.51,.49],[-.26,.19],[-.18,.2],[0,0],[.21,.22],[.29,.21],[.61,.62],[1,1]],'#576297');
+   face([[0,0],[-.18,.2],[-.26,.19],[-.51,.49],[-.65,.53],[-1,1],[-.42,.84],[-.23,.54],[-.16,.65],[-.09,.27]],'#9c93bb');
+   face([[0,0],[.08,.32],[.03,.29],[-.01,.44],[-.1,.35],[-.21,.68],[-.19,.44],[-.45,.71],[-.31,.43],[-.67,.62],[-.51,.49],[-.26,.19],[-.18,.20]],'#ffddbd');
+   face([[0,0],[.21,.22],[.29,.21],[.61,.62],[.32,.37],[.35,.49],[.15,.26],[.22,.54],[.02,.16],[.09,.34],[-.05,.23]],'#b2c7ee');
+   face([[.15,.34],[.24,.57],[.36,.63],[.51,.87],[.31,.73],[.15,.57]],'#364578');
+   face([[-.06,.47],[.01,.53],[-.17,.92],[-.12,.62]],'#8087ba');
   }
-  ridge([[-30,346],[85,320],[188,216],[283,285],[352,300],[518,234],[617,318],[755,254],[847,314],[963,260],[1066,221],[1230,339]],'#5b6479');
-  ridge([[-30,383],[109,357],[192,328],[276,353],[414,341],[527,374],[701,316],[820,343],[933,334],[1072,369],[1230,332]],'#465764');
+  ridge([[-30,337],[121,225],[242,296],[303,283],[480,332],[671,234],[798,330],[994,266],[1220,327]],'#394f79');
+  const woods=[];
+  for(let x=-16;x<1220;x+=5){
+   const y=333+19*Math.sin(x*.021)+8*Math.cos(x*.033);
+   woods.push([x,y],[x+2,y-5-13*coastSceneryNoise(x+39)],[x+4,y]);
+  }
+  ridge(woods,'#233c59');
  }else if(key==='canyon'){
   const mesas=[[-30,303],[85,267],[105,241],[227,251],[261,291],[349,318],[393,256],[432,223],[548,225],[577,273],[642,319],[711,273],[776,270],[801,226],[918,226],[957,279],[1046,278],[1079,258],[1182,263],[1230,317]];
-  ridge(mesas,'#ae796f');
+  for(const [x,h,w] of [[175,128,26],[233,106,38],[412,125,34],[474,183,58],[755,124,39],[837,171,60],[980,119,38]]){
+   shape([[x-w*2,327],[x-w,290],[x-w*.73,276],[x-w*.58,317-h],[x,308-h],[x+w*.48,312-h],[x+w*.53,241],[x+w,280],[x+w*2,327]],'#a33e49');
+   shape([[x,308-h],[x+w*.48,312-h],[x+w*.53,241],[x+w,280],[x-w*.15,270]],'#762944');
+   block(x-w*.58,317-h,w*.52,6,'#ff9859');
+  }
+  ridge(mesas,'#c35240');
   for(const [x,y,w,h] of [[108,242,114,55],[432,226,109,66],[802,228,109,57],[1081,261,95,42]]){
-   shape([[x,y],[x+w,y+2],[x+w*.73,y+10],[x+w*.77,y+h*.48],[x+w*.34,y+h],[x+w*.19,y+h*.77],[x+w*.12,y+12]],'#be8371');
-   shape([[x+w,y+2],[x+w+17,y+h*.69],[x+w*.76,y+h],[x+w*.70,y+h*.38],[x+w*.73,y+10]],'#91606a');
+   shape([[x,y],[x+w,y+2],[x+w*.73,y+10],[x+w*.77,y+h*.48],[x+w*.34,y+h],[x+w*.19,y+h*.77],[x+w*.12,y+12]],'#ed693c');
+   shape([[x+w,y+2],[x+w+17,y+h*.69],[x+w*.76,y+h],[x+w*.70,y+h*.38],[x+w*.73,y+10]],'#84304c');
    for(const [offset,length] of [[.22,.66],[.51,.49],[.65,.39]]){
     const sy=y+h*offset;
-    shape([[x+w*.19,sy],[x+w*(length+.18),sy+1],[x+w*length,sy+4],[x+w*.2,sy+3]],'#d29278');
+    shape([[x+w*.19,sy],[x+w*(length+.18),sy+1],[x+w*length,sy+4],[x+w*.2,sy+3]],'#ffa05a');
    }
   }
-  ridge([[-30,391],[89,363],[166,323],[253,332],[337,381],[448,375],[501,329],[567,304],[661,309],[731,348],[788,355],[864,308],[990,318],[1096,365],[1230,347]],'#996060');
+  ridge([[-30,391],[89,363],[166,323],[253,332],[337,381],[448,375],[501,329],[567,304],[661,309],[731,348],[788,355],[864,308],[990,318],[1096,365],[1230,347]],'#942e44');
   // The distant Colorado doubles back between terraces before disappearing behind the near rim.
   const channel=[[0,370],[171,366],[298,371],[381,362],[321,354],[407,345],[614,339],[693,329],[627,324],[689,317],[821,316]];
   for(const [width,color] of [[2.0,'#c08472'],[1,'#72a4a4']]){
    const farBank=channel.map(([x,y],j)=>[x,y-width*(1-j/channel.length)*4.5]);
    shape([...farBank,...channel.slice().reverse().map(([x,y])=>[x,y+1])],color);
   }
-  ridge([[-30,426],[141,389],[230,410],[353,398],[512,419],[666,394],[809,402],[910,371],[1005,383],[1230,401]],'#714a57');
+  ridge([[-30,426],[141,389],[230,410],[353,398],[512,419],[666,394],[809,402],[910,371],[1005,383],[1230,401]],'#591f40');
   for(let i=0;i<15;i++){
    const x=coastSceneryNoise(i)*1200,y=311+coastSceneryNoise(i+3)*51;
    block(x,y,30+coastSceneryNoise(i+2)*96,2,'rgba(236,171,129,.23)');
   }
  }else if(key==='vegas'){
-  ridge([[-30,365],[102,313],[208,335],[265,306],[393,333],[530,294],[679,332],[723,303],[889,316],[1024,291],[1133,319],[1230,355]],'#5b4a6a');
-  skyline(19,[26,125],['#594463','#543b61','#61556d'],true);
-  block(738,232,9,149,'#65556f');block(719,226,47,20,'#9a718c');block(735,205,4,27,'#ac87a0');
+  ridge([[-30,365],[102,313],[208,335],[265,306],[393,333],[530,294],[679,332],[723,303],[889,316],[1024,291],[1133,319],[1230,355]],'#3e1758');
+  block(0,355,1200,93,'#2c1740');
+  skyline(19,[26,125],['#321347','#25173e','#3d1852'],true);
+  for(let i=0;i<20;i++){
+   const x=i*63,y=224+coastSceneryNoise(i+70)*110,lit=['#ff619f','#65ddfe','#ffad69'][i%3];
+   block(x,y,39,371-y,'#1c153d');block(x,y,39,2,lit);block(x+36,y,2,371-y,lit);
+   for(let j=y+10;j<356;j+=9)block(x+4,j,24,2,j%2<1?'#564576':lit);
+  }
+  block(738,232,9,149,'#291540');block(719,226,47,20,'#f564a6');block(735,205,4,27,'#95f4ff');
   for(let i=0;i<37;i++)block(coastSceneryNoise(i+7)*1200,379+coastSceneryNoise(i+31)*24,3,2,i%2?'#e8a9a0':'#90cbd2');
  }else{
-  ridge([[-30,330],[85,350],[269,359],[498,352],[622,343],[695,316],[748,303],[803,243],[861,267],[909,248],[985,269],[1098,222],[1230,283]],'#926c84');
-  ridge([[-30,381],[125,371],[346,364],[558,378],[711,353],[817,331],[906,313],[1057,339],[1123,313],[1230,329]],'#694f71');
+  ridge([[-30,330],[85,350],[269,359],[498,352],[622,343],[695,316],[748,303],[803,243],[861,267],[909,248],[985,269],[1098,222],[1230,283]],'#a04273');
+  ridge([[-30,381],[125,371],[346,364],[558,378],[711,353],[817,331],[906,313],[1057,339],[1123,313],[1230,329]],'#562854');
   for(let i=0;i<34;i++){
    const x=710+i*16,y=369-coastSceneryNoise(i+31)*33;
    const h=6+coastSceneryNoise(i+18)*15;
-   block(x,y-h,13,h,'#645775');
+   block(x,y-h,13,h,'#392348');
    shape([[x-2,y-h],[x+5,y-h-5],[x+15,y-h]],'#534760');
-   if(i%3)block(x+3,y-h+3,2,3,'#e9af98');
+   if(i%3)block(x+3,y-h+3,2,3,'#ffb770');
   }
  }
  coastPanoramas.set(key,canvas);return canvas;
 }
+function coastSun(index,horizon){
+ const trip=clamp(index/COAST_LENGTH,0,1);
+ const night=paradiseSmooth((index-2540)/206),morning=Number(index>=COAST_TUNNEL_START);
+ // Keep the sun in the open water to the left of the pier, even on the final turn.
+ const x=W*(.68-.14*trip-.27*morning-.11*Math.tanh(bgOffset*.00047)*(1-morning*.7));
+ const y=horizon-H*(.176-.046*trip-.071*night+.053*morning);
+ const radius=Math.min(W*(.166+.048*trip+.065*morning),H*(.099+.026*morning));
+ return {x,y,radius,night:night*(1-morning)};
+}
 function drawCoastBackdrop(horizon,index){
- const region=coastDistrictIndex(index),district=COAST_DISTRICTS[region],previous=COAST_DISTRICTS[Math.max(0,region-1)];
- const transition=region?paradiseSmooth((index-district.start)/100):1;
- const sky=ctx.createLinearGradient(0,0,0,horizon+36);
- const vegasApproach=index>=2530&&index<COAST_PACIFIC_START;
- for(let stop=0;stop<2;stop++){
-  const color=vegasApproach?interpolateColor(COAST_DISTRICTS[4].sky[stop],COAST_DISTRICTS[5].sky[stop],
-   paradiseSmooth(clamp((index-2530)/250,0,1))):interpolateColor(previous.sky[stop],district.sky[stop],transition);
-  sky.addColorStop(stop,color);
+ // A continuous dissolve between neighbouring horizons. A long twilight
+ // before Vegas lets the city lights come up behind the last desert curve.
+ let region=0,mix=0;
+ for(let j=1;j<COAST_DISTRICTS.length;j++){
+  if(j===6){
+   if(index>=COAST_TUNNEL_START){region=j;mix=1;}
+   break;
+  }
+  const start=COAST_DISTRICTS[j].start,approach=j===5?200:65;
+  if(index<start-approach)break;
+  region=j;mix=paradiseSmooth((index-start+approach)/(approach+54));
+ }
+ const district=COAST_DISTRICTS[region],previous=COAST_DISTRICTS[Math.max(0,region-1)];
+ const sky=ctx.createLinearGradient(0,0,0,horizon+6);
+ for(const [i,t] of [0,.49,.79,1].entries()){
+  sky.addColorStop(t,interpolateColor(previous.sky[i],district.sky[i],mix));
  }
  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
- const trip=clamp(index/COAST_LENGTH,0,1);
- const radius=Math.min(W*(.156+trip*.05),H*.105);
- const sx=W*(.66-.15*trip-.24*paradiseSmooth(clamp((index-3250)/310,0,1)))+W*.22*Math.tanh(-bgOffset*.00023);
- const dawn=paradiseSmooth(clamp((index-3300)/470,0,1));
- const dusk=paradiseSmooth(clamp((index-2590)/230,0,1));
- const sy=horizon-H*(.18-.065*trip)+H*(.035*dusk-.023*dawn);
- ctx.save();
- ctx.beginPath();ctx.arc(sx,sy,radius,0,Math.PI*2);ctx.clip();
- ctx.globalAlpha=1-dusk*(1-dawn*.83);
- const sunHeat=paradiseSmooth(clamp((index-1760)/510,0,1));
- ctx.fillStyle=interpolateColor(interpolateColor('#ffe3aa','#ffce80',sunHeat),'#ffd3c2',dawn);
- for(let i=0;i<6;i++)ctx.fillRect(sx-radius,sy-radius+i*.40*radius,radius*2,radius*(i?.31:.50));
- ctx.restore();
- const night=dusk*(1-dawn);
- if(night>0){
-  ctx.save();ctx.globalAlpha=night;
-  for(let j=0;j<42;j++){
-   const x=(coastSceneryNoise(j+710)*1.3-.15)*W+(sx-W*.5)*.24;
-   const y=coastSceneryNoise(j+880)*horizon*.84;
-   ctx.fillStyle=j%4?'#9c91b4':'#ffdfc1';ctx.fillRect(x,y,j%4?1:2,j%4?1:2);
+ const {x:sx,y:sy,radius,night}=coastSun(index,horizon);
+ if(night<1){
+  ctx.save();ctx.globalAlpha=1-night;
+  const glow=ctx.createRadialGradient(sx,sy,radius*.73,sx,sy,radius*2.35);
+  glow.addColorStop(0,'#ffec92c9');glow.addColorStop(.24,'#ff9b586e');glow.addColorStop(1,'#ff616700');
+  sceneRect(sx-2.4*radius,sy-2.4*radius,4.8*radius,4.8*radius,glow);
+  ctx.beginPath();ctx.arc(sx,sy,radius,0,Math.PI*2);ctx.clip();
+  const disk=ctx.createLinearGradient(0,sy-radius,0,sy+radius);
+  disk.addColorStop(0,'#fffad1');disk.addColorStop(.5,'#ffdf78');disk.addColorStop(1,'#ff785f');
+  // The same banded sun bookends the journey.
+  ctx.fillStyle=disk;
+  for(const [a,b] of [[-1.01,-.14],[-.103,.105],[.155,.346],[.413,.57],[.652,.77],[.855,1.01]]){
+   ctx.fillRect(sx-radius,sy+a*radius,radius*2,(b-a)*radius);
   }
   ctx.restore();
  }
- // Only one landscape is opaque at a time. Low haze covers the cut,
- // instead of showing two mountain ranges through one another.
- const next=COAST_DISTRICTS[region+1];
- const boundary=next&&next.start-index<45?next:district;
- const art=getCoastPanorama(district.key),scale=Math.max(W/790,H/940);
- const width=art.width*scale,height=art.height*scale;
- const travel=.50+.48*Math.tanh(bgOffset*.00090);
- const stripStart=COAST_DISTRICTS[5].start;
- if(index>=2550&&index<stripStart){
-  // Over the desert crest the far mesas sink below the valley skyline.
-  // Draw opaque silhouettes across the viewport, even on the outside of the S-bend.
-  const reveal=paradiseSmooth((index-2550)/(stripStart-2550));
-  const mesaHeight=height*(1-.94*reveal);
-  ctx.drawImage(art,-(width-W)*travel,horizon-mesaHeight*.87,width,mesaHeight);
-  if(reveal>0){
-   const cityHeight=height*reveal,cityWidth=W+(width-W)*(.32+.68*reveal);
-   ctx.drawImage(getCoastPanorama('vegas'),-(cityWidth-W)*travel,horizon-cityHeight*.87,cityWidth,cityHeight);
+ if(night>0){
+  ctx.save();ctx.globalAlpha=night;
+  for(let j=0;j<68;j++){
+   const x=(coastSceneryNoise(j+710)*1.3-.15)*W+(sx-W*.5)*.24;
+   const y=coastSceneryNoise(j+880)*horizon*.84;
+   sceneRect(x,y,j%4?1:2,j%4?1:2,j%4?'#9695ee':'#ffeada');
   }
- }else ctx.drawImage(art,-(width-W)*travel,horizon-height*.87,width,height);
- if(boundary.start>0&&boundary.key!=='vegas'){
-  const haze=(1-paradiseSmooth(clamp(Math.abs(index-boundary.start)/45,0,1)))*.85;
-  if(haze>0){
-   const wash=ctx.createLinearGradient(0,horizon-H*.53,0,horizon+40);
-   wash.addColorStop(0,'rgba(255,231,218,0)');
-   wash.addColorStop(.37,'rgba(224,201,210,.25)');
-   wash.addColorStop(1,'rgba(219,187,194,.98)');
-   ctx.save();ctx.globalAlpha=haze;ctx.fillStyle=wash;ctx.fillRect(0,0,W,horizon+40);ctx.restore();
+  for(const side of [-1,1]){
+   const x=W*(.5+side*.27),tip=x+side*W*.53*Math.sin(raceElapsed*.00069+side*.48);
+   const beam=ctx.createLinearGradient(0,horizon,0,horizon*.18);
+   beam.addColorStop(0,'#87efff90');beam.addColorStop(1,'#c4daff00');
+   scenePoly([[x-3,horizon],[tip-W*.075,horizon*.18],[tip+W*.075,horizon*.18],[x+3,horizon]],beam);
   }
+  ctx.restore();
  }
+ const scale=Math.max(W/880,H/980);
+ const travel=.50+.29*Math.tanh(bgOffset*.00047);
+ const layer=(key,alpha,drop)=>{
+  if(alpha<=0)return;
+  const art=getCoastPanorama(key),width=art.width*scale,height=art.height*scale;
+  ctx.save();ctx.globalAlpha=alpha;
+  ctx.drawImage(art,-(width-W)*travel,horizon-height*(.87-drop),width,height);
+  ctx.restore();
+ };
+ // Let the taller peaks drop behind the next ridge before fading them
+ // out, so the sun clears their outlines without shining through the snow.
+ const descent = previous.key==='rockies' ? .74 : previous.key==='nyc' ? .51 : .27;
+ layer(previous.key,1-paradiseSmooth((mix-.52)/.48),mix*descent);
+ layer(district.key,paradiseSmooth(mix/.32),(region===3 ? .42 : .21)*(1-mix));
 }
 function coastDeckSlices(roads){
  return roads.map(road=>{
@@ -2192,7 +2384,47 @@ function coastPacificWater(roads){
  }
  return {surface,view};
 }
-function drawCoastDeck(roads){
+function drawCoastReflection(roads,first,last,sun,shore){
+ const a=roads[first],b=roads[last];
+ if(a.y1-b.y2<1)return;
+ ctx.save();ctx.beginPath();
+ if(shore)traceCoastRibbon(ctx,roads,first,last,-120,COAST_PACIFIC_SURF_EDGE);
+ else ctx.rect(0,b.y2,W,a.y1-b.y2);
+ ctx.clip();
+ const gradient=ctx.createLinearGradient(0,H*.46,0,H*.75);
+ gradient.addColorStop(0,shore?'#eb7682':'#c36a71');
+ gradient.addColorStop(.38,shore?'#395f89':'#267186');
+ gradient.addColorStop(1,'#153457');
+ sceneRect(0,b.y2,W,a.y1-b.y2,gradient);
+ const spread=sun.radius*1.15;
+ const light=ctx.createLinearGradient(sun.x-spread,0,sun.x+spread,0);
+ light.addColorStop(0,'#ffb15e00');light.addColorStop(.5,'#ffbf6da3');light.addColorStop(1,'#ffb15e00');
+ sceneRect(0,b.y2,W,a.y1-b.y2,light);
+ // Low horizontal glints are reflected sunlight, not road-space stripes.
+ for(let i=0;i<41;i++){
+  const t=i/41,y=H*(.443+.48*t*t);
+  if(y<b.y2-2||y>a.y1)continue;
+  const x=sun.x+(coastSceneryNoise(i+70)-.5)*spread*.79+Math.sin(i*1.7+raceElapsed*.002)*spread*.10;
+  const width=spread*(.16+.52*coastSceneryNoise(i+45))*(1-.59*t);
+  sceneRect(x-width/2,y,width,.9+t*2.7,i%3?'#ffe899ba':'#ffb46ea6');
+ }
+ ctx.restore();
+}
+function drawCoastDeck(roads,horizon){
+ if(!roads.length)return;
+ const camera=player.z/SEGMENT_LENGTH;
+ // The far portal looks onto the coast even while the driver is still
+ // outside in Vegas. Mask the second sky by the projected tunnel opening.
+ if(camera<COAST_TUNNEL_START&&roads[roads.length-1].segIdx>=COAST_TUNNEL_END){
+  const exit=roads.find(r=>r.segIdx===COAST_TUNNEL_END);
+  if(exit){
+   ctx.save();ctx.beginPath();
+   for(const [x,h] of COAST_BORE)ctx.lineTo(exit.rx1+x*exit.w1,exit.y1-h*exit.p1Scale*H/2);
+   ctx.closePath();ctx.clip();drawCoastBackdrop(horizon,COAST_PACIFIC_START);ctx.restore();
+  }
+ }
+ const sun=coastSun(camera,horizon);
+ const nearby=coastSurface(roads[0].segIdx);
  const ribbon=(first,last,left,right,color)=>{
   ctx.fillStyle=color;ctx.beginPath();
   traceCoastRibbon(ctx,roads,first,last,left,right);
@@ -2215,8 +2447,14 @@ function drawCoastDeck(roads){
   }
   const last=i++;
   const wide=roads[first].y1,far=roads[last].y2;
-  ctx.fillStyle=pier?'#526e89':river?'#548189':palette.ground;
-  ctx.fillRect(0,far,W,wide-far+.65);
+  // A distant bend can be hundreds of pixels outside the view. Do not
+  // let the next region's ground form a stripe across the current valley.
+  const distant=paradiseSmooth((index-camera-45)/85);
+  sceneRect(0,far,W,wide-far+.65,distant?interpolateColor(palette.ground,nearby.ground,distant):palette.ground);
+  if(pier||river||zone===6){
+   const reflected=zone===6&&camera<COAST_TUNNEL_START?coastSun(COAST_PACIFIC_START,horizon):sun;
+   drawCoastReflection(roads,first,last,reflected,zone===6&&!pier);
+  }
   if(river){
    // Broken current lines, locked to river segments. The deck is painted over them.
    for(let j=first;j<=last;j++){
@@ -2266,11 +2504,9 @@ function drawCoastDeck(roads){
    ribbon(first,last,-COAST_PIER_DECK_EDGE,-1.31,'#795f72');
    ribbon(first,last,1.31,COAST_PIER_DECK_EDGE,'#795f72');
   }else if(zone===6){
-   ribbon(first,last,-28,COAST_PACIFIC_WATER_EDGE,'#506985');
-   ribbon(first,last,-4.0,-3.89,'#687f9c');
-   ribbon(first,last,-2.41,-2.33,'#8596ac');
-   ribbon(first,last,-1.73,-1.14,'#a88087');
-   ribbon(first,last,COAST_PACIFIC_SURF_EDGE,-1.69,'#c5bcba');
+   ribbon(first,last,-2.41,-2.33,'#83deec51');
+   ribbon(first,last,COAST_PACIFIC_SURF_EDGE,-1.14,'#cb7968');
+   ribbon(first,last,COAST_PACIFIC_SURF_EDGE,-1.69,'#ffe3bd');
    ribbon(first,last,-1.53,-1.39,'#c5a6a1');
    ribbon(first,last,1.07,1.75,'#8b6670');
   }else if(zone===0||zone===5){
@@ -2297,11 +2533,11 @@ function drawCoastDeck(roads){
    }
   }
   const shoulder=river?COAST_RIVER_RAIL:1.19;
-  ribbon(first,last,-shoulder,shoulder,river?'#79838d':'#655763');
+  ribbon(first,last,-shoulder,shoulder,river?'#4b4358':zone===5?'#382557':zone===0?'#4a3656':'#655063');
  }
  // Paint the asphalt as one uninterrupted ribbon per viewable stretch.
  // A gradient carries regional tones through it without transverse joins.
- const roadPaint=index=>index>=COAST_PIER_START?'#625669':coastSurface(index).road;
+ const roadPaint=index=>coastSurface(index).road;
  for(let i=0;i<roads.length;){
   if(!roads[i].isVisible){i++;continue;}
   const first=i;
@@ -2332,18 +2568,76 @@ function drawCoastDeck(roads){
    start=end+1;
   }
  }
+ // Shade continuous spans in one pass so seams don't flash at high speed.
+ // All light, shadow and plank positions belong to the same road as the cars.
+ for(let i=0;i<roads.length;){
+  const first=i,r=roads[first];
+  if(!r.isVisible){i++;continue;}
+  const index=r.segIdx,zone=coastDistrictIndex(index),pier=index>=COAST_PIER_START;
+  while(i+1<roads.length&&roads[i+1].isVisible&&coastDistrictIndex(roads[i+1].segIdx)===zone&&
+   (roads[i+1].segIdx>=COAST_PIER_START)===pier)i++;
+  const last=i++,vegas=zone===5;
+  if(pier){
+   ribbon(first,last,-1.27,1.27,'#885059');
+   for(let j=first;j<=last;j++){
+    const plank=roads[j],y=plank.y1-plank.y2;
+    if(y<1.6)continue;
+    const k=plank.segIdx;
+    if(k%3)ribbon(j,j,-1.27,1.27,k%2?'#965959':'#8f5254');
+    const seam=k%2?.38:-.54;
+    ribbon(j,j,seam,seam+.008,'#663d50');
+    sceneLine([[plank.rx2-plank.w2*1.27,plank.y2],[plank.rx2+plank.w2*1.27,plank.y2]],'#603648',Math.min(y*.17,1.8));
+   }
+   for(const side of [-1,1]){
+    ribbon(first,last,side*.95,side*.99,'#f7b478');
+    ribbon(first,last,side*1.02,side*1.24,'#63374a');
+    ribbon(first,last,side*1.19,side*1.21,'#e17461');
+   }
+   continue;
+  }
+  for(const side of [-1,1]){
+   const neon=side<0?'#fa3a9d':'#26ddff';
+   if(vegas){
+    for(const [x,opacity] of [[.42,'0c'],[.60,'10'],[.76,'1e'],[.88,'32']]){
+     ribbon(first,last,side*x,side*1.17,neon+opacity);
+    }
+    ribbon(first,last,side*1.04,side*1.09,neon);
+    ribbon(first,last,side*.95,side*.97,'#ffe0dc');
+   }else{
+    ribbon(first,last,side*.82,side*.95,'#140c2c24');
+    ribbon(first,last,side*1.02,side*1.08,'#160d3045');
+   }
+   ribbon(first,last,side*.48,side*.79,'#fff1c007');
+  }
+  ribbon(first,last,-.16,.16,'#fff1c007');
+ }
+ // The steelwork casts bands of shadow. Leave long gaps between them.
+ for(const [from,to] of [[62,65],[105,186],[284,291],[1510,1552],[1728,1734],[COAST_TUNNEL_START,COAST_TUNNEL_END-1]]){
+  if(from>roads[roads.length-1].segIdx||to<roads[0].segIdx)continue;
+  const start=Math.max(0,from-roads[0].segIdx),end=Math.min(roads.length-1,to-roads[0].segIdx);
+  if(roads[start].isVisible&&roads[end].isVisible)ribbon(start,end,-1.18,1.18,'#0e072668');
+ }
  for(let i=0;i<roads.length;){
   const a=roads[i];
-  if(!a.isVisible||a.segIdx%14>=6){i++;continue;}
+  if(!a.isVisible||a.segIdx>=COAST_PIER_START||a.segIdx%14>=6){i++;continue;}
   const first=i;
-  while(i+1<roads.length&&roads[i+1].isVisible&&roads[i+1].segIdx%14<6)i++;
+  while(i+1<roads.length&&roads[i+1].isVisible&&roads[i+1].segIdx<COAST_PIER_START&&roads[i+1].segIdx%14<6)i++;
   const last=i++;
-  for(const side of [-1,1])ribbon(first,last,side/3-.009,side/3+.009,'#d0bbb0');
+  for(const side of [-1,1])ribbon(first,last,side/3-.009,side/3+.009,'#e6c6b8');
  }
  for(let i=0;i<roads.length;i++){
   const {isVisible,segIdx}=roads[i];
   if(!isVisible)continue;
-  if(segIdx===COAST_PIER_START)ribbon(i,i,-1.32,1.32,'#af9692');
+  if(segIdx===COAST_PIER_START)ribbon(i,i,-1.32,1.32,'#ffad73');
+  if(segIdx>=COAST_TRUSS_START&&segIdx<COAST_RIVER_END&&segIdx%30===8){
+   ribbon(i,i,-1.24,1.24,'#130d264a');
+  }
+  // Alternate concrete and ochre kerbs along the outside of fast bends.
+  const curve=segments[segIdx].curve;
+  if(Math.abs(curve)>.32&&segIdx>1100&&segIdx<2740&&segIdx%12<6){
+   const side=-Math.sign(curve);
+   ribbon(i,i,side*1.02,side*1.11,segIdx<1990?'#e7d5ac':'#f69956');
+  }
   if(segIdx>=COAST_TRUCK-36&&segIdx<COAST_TRUCK&&segIdx%6<3){
    const offset=(segIdx-COAST_TRUCK+36)/36;
    ribbon(i,i,.98-.63*offset,1.01-.63*offset,'#f0b576');
@@ -2372,15 +2666,22 @@ function drawCoastSubway(x,y,w){
   sceneLine([[post,-101],[post-side*39,-150]],'#64736c',5);
  }
  // Move on race time so the train keeps travelling independently of steering.
- const lead=coastTrainStart===null?-630:(raceElapsed-coastTrainStart)*.273-520;
- for(let i=0;i<5;i++){
+ const lead=coastTrainStart===null?-1450:(raceElapsed-coastTrainStart)*.325-745;
+ for(let i=0;i<7;i++){
   const car=lead-i*108;
   if(car<left-5||car-106>right)continue;
   sceneRect(car-103,-198,103,27,'#bcc2bc');sceneRect(car-97,-201,90,3,'#687880');
-  sceneRect(car-102,-179,100,3,'#956257');
+  sceneRect(car-102,-179,100,4,'#c63839');
+  sceneRect(car-104,-172,103,2,'#242432');
+  for(const x of [car-79,car-43]){
+   sceneRect(x-2,-196,15,21,'#869392');sceneRect(x+5,-195,1,20,'#525e63');
+  }
   for(let j=0;j<8;j++)sceneRect(car-97+j*12,-194,8,10,j%3?'#f9d699':'#72858a');
   for(const dx of [-88,-13])sceneRect(car+dx,-171,10,3,'#242936');
-  if(!i)sceneRect(car-4,-181,4,4,'#fff2ba');
+  if(!i){
+   sceneRect(car-5,-194,5,21,'#31314d');
+   sceneEllipse(car-1,-180,9,7,'#ffce7466');sceneRect(car-4,-182,5,4,'#fff2ba');
+  }
  }
  ctx.restore();
 }
@@ -2422,8 +2723,8 @@ function drawCoastGallery(index,point,w){
   }
  }else{
   const panel=Math.floor((index-start)/6);
-  const palette=['#403078','#553582','#783873','#874075','#723887','#3e4286','#295e83','#34587e'];
-  const light=['#e883da','#ffb25f','#79e7da'];
+  const palette=['#211658','#321965','#661566','#a82079','#612481','#302189','#143b87','#195694'];
+  const light=['#ff3eb7','#ffc05f','#49fff6'];
   for(const side of [-1,1]){
    face(side*1.53,lip,side*.83,lip+545,palette[panel%8]);
    face(side*.83,lip+545,0,lip+690,palette[(panel+2)%8]);
@@ -2467,7 +2768,7 @@ function drawCoastCanyonWall(index,point){
  // Eroded sandstone on the uphill side. Shared boundary samples keep every
  // stratum connected when the camera rounds the cliff.
  const strata=[0,.19,.27,.60,.67,.88,1];
- const colors=['#96514b','#bc7359','#af624d','#ce8063','#b96b53','#d58b69'];
+ const colors=['#75223c','#d04b31','#a9312b','#e75b2e','#b63d2b','#ff8942'];
  const a=coastCliffProfile(index),b=coastCliffProfile(index+1);
  const vertex=(far,profile,j)=>{
   const band=strata[j]+Math.sin((index+Number(far))*.065+j)*.027*strata[j];
@@ -2486,16 +2787,16 @@ function drawCoastRiverSpan(road,point){
   point(true,edge,h2-depth),point(false,edge,h1-depth)],color);
  for(const side of [-1,1]){
   const edge=side*rail;
-  member(edge,135,135,135,'#514d57');
-  member(edge,145,145,30,'#e3b492');
+  member(edge,135,135,135,'#2e2342');
+  member(edge,145,145,30,'#ffb656');
   if(panel<0||panel>last)continue;
   const height=COAST_TRUSS_TOP[panel];
   const tower=panel===3||panel===9;
   if(joint){
    const base=point(false,edge,135),top=point(false,edge,height);
-   sceneLine([base,top],tower?'#593e4d':'#754c52',Math.max(.85,w1*(tower?.094:.049)));
+   sceneLine([base,top],tower?'#4a1b37':'#942c34',Math.max(.85,w1*(tower?.123:.068)));
    if(tower){
-    sceneLine([point(false,edge-side*.026,135),point(false,edge-side*.026,height)],'#c78166',Math.max(.7,w1*.019));
+    sceneLine([point(false,edge-side*.026,135),point(false,edge-side*.026,height)],'#ff7b37',Math.max(.7,w1*.019));
     const [x,y]=point(false,edge,height+50),r=Math.max(1,w1*.025);
     sceneEllipse(x,y,r,r,'#ffb78b');
    }
@@ -2506,9 +2807,9 @@ function drawCoastRiverSpan(road,point){
   const ascending=panel%2===0;
   const brace=t=>ascending?175+(peak-175)*t:height+(175-height)*t;
   const near=u+(v-u)*(segments[index].frameRoadT1||0);
-  member(edge,at(near),at(v),146,'#945756');
-  member(edge,at(near),at(v),31,'#d99479');
-  member(edge,brace(near),brace(v),105,'#734b53');
+  member(edge,at(near),at(v),164,'#bd3631');
+  member(edge,at(near),at(v),31,'#ff9651');
+  member(edge,brace(near),brace(v),118,'#802039');
  }
  if(!joint||panel<0||panel>last||panel%3!==0)return;
  const height=COAST_TRUSS_TOP[panel],tower=panel===3||panel===9;
@@ -2516,8 +2817,8 @@ function drawCoastRiverSpan(road,point){
  if(panel===0){
   const left=point(false,-rail,height+260),right=point(false,rail,height+260);
   const bottom=point(false,rail,height-36),h=bottom[1]-right[1],span=right[0]-left[0];
-  ctx.fillStyle='#4e3945';ctx.fillRect(left[0],left[1],span,h);
-  ctx.fillStyle='#cd8a70';ctx.fillRect(left[0],left[1],span,Math.max(.6,h*.12));
+  ctx.fillStyle='#3e1831';ctx.fillRect(left[0],left[1],span,h);
+  ctx.fillStyle='#f26934';ctx.fillRect(left[0],left[1],span,Math.max(.6,h*.12));
   if(h>=5&&left[1]<H&&bottom[1]>0){
    ctx.save();ctx.font='bold '+h*.76+'px monospace';ctx.fillStyle='#fae0b6';
    ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('MISSISSIPPI',(left[0]+right[0])*.5,left[1]+h*.56,span*.80);ctx.restore();
@@ -2525,8 +2826,8 @@ function drawCoastRiverSpan(road,point){
  }else{
   const depth=tower?290:110;
   scenePoly([point(false,-rail,height+46),point(false,rail,height+46),
-   point(false,rail,height+46-depth),point(false,-rail,height+46-depth)],'#744c51');
-  sceneLine([point(false,-rail,height+47),point(false,rail,height+47)],'#e6a17c',Math.max(.7,w1*.018));
+   point(false,rail,height+46-depth),point(false,-rail,height+46-depth)],'#88253b');
+  sceneLine([point(false,-rail,height+47),point(false,rail,height+47)],'#ffac53',Math.max(.7,w1*.018));
   if(tower){
    for(let bay=0;bay<8;bay++){
     const edge=-rail+2*rail*bay/8;
@@ -2536,7 +2837,97 @@ function drawCoastRiverSpan(road,point){
   }
  }
  for(const side of [-1,1]){
-  sceneLine([point(false,side*rail,height-(tower?740:365)),point(false,side*.87,height-45)],'#996359',Math.max(.8,w2*.046));
+  sceneLine([point(false,side*rail,height-(tower?740:365)),point(false,side*.87,height-45)],'#891937',Math.max(.8,w2*.046));
+ }
+}
+function drawCoastTram(x,y,w){
+ // Cable cars stay upright as the sloping haul rope moves overhead.
+ const scale=w/200;
+ ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+ const cable=u=>-527-clamp(u,-1160,1160)*.18;
+ for(const u of [-544,544]){
+  sceneLine([[u,0],[u,cable(u)-25]],'#232343',21);
+  sceneLine([[u-45,cable(u)+6],[u+45,cable(u)-8]],'#32314f',15);
+ }
+ for(const offset of [0,-15]){
+  const ends=[Math.min(-1160,-x/scale-60),-1160,1160,Math.max(1160,(W-x)/scale+60)];
+  sceneLine(ends.map(u=>[u,cable(u)+offset]),'#311e3c',4);
+ }
+ const shift=raceElapsed*.063%664;
+ const first=Math.floor(((-x/scale-60)-shift)/664);
+ for(let u=first*664+shift;u<(W-x)/scale+60;u+=664){
+  const high=cable(u);
+  sceneLine([[u-18,high+3],[u+16,high-3]],'#292141',10);
+  sceneLine([[u,high],[u,high+45]],'#22213b',6);
+  scenePoly([[u-59,high+41],[u+59,high+41],[u+61,high+91],[u+47,high+111],[u-47,high+111],[u-61,high+91]],'#df3031');
+  sceneRect(u-56,high+52,111,34,'#212246');
+  for(let j=-2;j<=2;j++){
+   sceneRect(u+22*j-9,high+55,17,21,'#89dce6');
+   sceneEllipse(u+22*j,high+75,6,8,'#212246');
+  }
+  sceneRect(u-63,high+37,126,9,'#ffdda0');sceneRect(u-51,high+91,102,4,'#ffb34e');
+ }
+ ctx.restore();
+}
+function drawCoastPierWheel(x,y,scale){
+ ctx.save();ctx.translate(x,y-312*scale);ctx.scale(scale,scale);
+ const angle=raceElapsed*.00014;
+ for(const r of [224,202,68]){
+  ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);
+  ctx.strokeStyle='#66205d';ctx.lineWidth=10;ctx.stroke();
+  ctx.strokeStyle=r===224?'#ffe784':'#ff8480';ctx.lineWidth=4;ctx.stroke();
+ }
+ for(let j=0;j<16;j++){
+  const t=angle+j*Math.PI/8,dx=224*Math.cos(t),dy=224*Math.sin(t);
+  sceneLine([[0,0],[dx,dy]],'#652258',5);
+  sceneLine([[0,0],[dx,dy]],j%2?'#ffcd72':'#f28598',2);
+  sceneEllipse(dx,dy,14,12,'#46204b');sceneRect(dx-14,dy,28,12,j%2?'#ff4479':'#36e8e2');
+  sceneRect(dx-11,dy-8,22,6,'#ffe289');
+  sceneEllipse(dx*.9,dy*.9,5,5,'#fff797');
+ }
+ sceneEllipse(0,0,39,39,'#991c4b');sceneEllipse(0,0,28,28,'#ffda51');
+ ctx.restore();
+}
+function drawCoastTunnel(road,point){
+ const {segIdx:index,rx1,rx2,w1}=road;
+ if(index!==COAST_TUNNEL_START&&(Math.max(rx1,rx2)+w1*COAST_TUNNEL_EDGE<0||Math.min(rx1,rx2)-w1*COAST_TUNNEL_EDGE>W))return;
+ const step=index-COAST_TUNNEL_START,exit=COAST_TUNNEL_END-index;
+ const profile=COAST_BORE;
+ if(step===0){
+  // The cut in the ridge hides the change from the Strip to open sea.
+  const rock=[[-6,0],[-5,1740],[-3.4,2670],[-1.95,2850],[.35,3090],[2.65,2820],[4.54,1900],[6,0]];
+  for(let i=0;i<profile.length-1;i++){
+   const a=profile[i],b=profile[i+1];
+   const project=([x,h],s)=>point(false,x*s,h*s);
+   scenePoly([project(a,1),project(b,1),project(rock[i+1],1),project(rock[i],1)],i%2?'#36204a':'#2e2045');
+   for(const [inner,outer,c] of [[1,1.16,'#43375e'],[1.16,1.20,'#ea7798'],[1.20,1.30,'#221530']]){
+    scenePoly([project(a,inner),project(b,inner),project(b,outer),project(a,outer)],c);
+   }
+  }
+  const [x,y]=point(false,0,2220);
+  ctx.save();ctx.translate(x,y);ctx.scale(w1/200,w1/200);
+  sceneRect(-178,-42,356,83,'#0f1026');sceneRect(-175,-39,350,77,'#ffdea6');sceneRect(-171,-35,342,69,'#07555e');
+  ctx.fillStyle='#fffee0';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 43px sans-serif';
+  ctx.fillText('PACIFIC COAST',0,2,312);
+  ctx.restore();
+ }
+ const panel=(a,b,c)=>{
+  const p=point(false,...a),q=point(false,...b);
+  ctx.lineWidth=.65;scenePoly([p,point(true,...a),point(true,...b),q],c,c);
+ };
+ for(let i=0;i<profile.length-1;i++){
+  const color=exit<=3?'#d28e85':exit<=10?'#855569':step%14===0?'#281c3a':COAST_BORE_TONES[i];
+  panel(profile[i],profile[i+1],color);
+ }
+ for(const s of [-1,1]){
+  const side=s*COAST_TUNNEL_EDGE;
+  panel([side,250],[side,290],exit<=10?'#ffe9b0':'#ee856c');
+  if(step%8<5){
+   panel([s*.74,1529],[s*.86,1477],'#ffe8ae');
+  }
+  if(step%14===0){
+   sceneLine([point(false,side,0),point(false,side,1030)],'#997581',Math.max(.5,w1*.019));
+  }
  }
 }
 function drawCoastStructure(road){
@@ -2546,8 +2937,29 @@ function drawCoastStructure(road){
   drawCoastGallery(index,point,w1);
  }
  if(index>=COAST_CLIFF_START&&index<COAST_CLIFF_END&&road.isVisible)drawCoastCanyonWall(index,point);
+ if(index===1703&&road.distance<90){
+  ctx.save();ctx.globalAlpha*=paradiseSmooth((90-road.distance)/34);
+  drawCoastTram(x1,y1,w1);ctx.restore();
+ }
+ if(coastInTunnel(index))drawCoastTunnel(road,point);
  if(index===COAST_SUBWAY)drawCoastSubway(x1,y1,w1);
- if(index===961){
+ // A cone struck by a rival belongs at the impact point, including when
+ // the rival is behind the camera. Never throw it across the player's HUD.
+ const cone=segments[index].pylon;
+ if(cone?.knockedAt!=null&&road.isVisible){
+  const t=(raceElapsed-cone.knockedAt)/620;
+  if(t<1){
+   const side=Math.sign(cone.x);
+   const scale=Math.min(1.25,s2*2800)*clamp(W/1000,.85,1);
+   drawPylonSprite(x2+w2*(cone.x+side*.78*t),y2-w2*1.35*t*(1-t),scale*(1-t*t),side*11*t);
+  }
+ }
+ const span=COAST_SPANS.get(index);
+ if(span){
+  const art=getCoastScenery(...span),scale=w1/200;
+  ctx.drawImage(art.image,x1-art.w*.5*scale,y1-(art.h-2)*scale,art.w*scale,art.h*scale);
+ }
+ if(index===961||index===206||index===81){
   const left=point(false,-1.37,1430),mid=point(false,0,1170),right=point(false,1.37,1430);
   for(const side of [-1,1])sceneLine([point(false,side*1.37,0),point(false,side*1.37,1460)],'#5e5764',Math.max(.8,w1*.028));
   ctx.beginPath();ctx.moveTo(...left);ctx.quadraticCurveTo(mid[0],2*mid[1]-left[1],...right);
@@ -2595,9 +3007,11 @@ function drawCoastStructure(road){
   for(let j=0;j<hole.length-1;j++){
    const inner=point(false,...hole[j]),next=point(false,...hole[j+1]);
    const outer=point(false,...silhouette[j]),nextOuter=point(false,...silhouette[j+1]);
-   scenePoly([inner,next,nextOuter,outer],(face?['#7d7883','#8c828a','#a39090','#b19d9b','#897985','#716a7b','#675f71']:['#5d5e71','#656476','#797383','#817585','#786e7e','#635f72','#57596a'])[j]);
-   sceneLine([inner,next],face?'#69616e':'#544e63',Math.max(.7,w1*.055));
+   scenePoly([inner,next,nextOuter,outer],(face?['#424969','#6c7094','#a98ab5','#bc9ba9','#82638e','#594970','#363355']:['#2b2c52','#3a4166','#494a75','#595379','#454168','#383d66','#282a4d'])[j]);
+   sceneLine([inner,next],face?'#494265':'#333452',Math.max(.7,w1*.055));
   }
+  if(face)scenePoly([[-2.48,2050],[-1.55,2650],[1.05,2750],[1.98,2330],[1.38,2356],[1.04,2223],
+   [.95,2430],[.44,2464],[.12,2377],[-.26,2485],[-1.37,2460],[-1.8,2198],[-1.72,2310]].map(a=>point(false,...a)),'#ffe2c6');
  }else if(road.isVisible){
   const ranch=(index>=774&&index<934)||(index>=1120&&index<1297);
   const canyon=coastCanyonGuard(index);
@@ -2647,6 +3061,7 @@ function drawCoastScenery(sprite,visibleArea,waterSurface){
   scenePoly([[lampX,lampY],[lampX+reach,lampY-12*sc],[lampX+reach,lampY+7*sc]],'rgba(255,226,176,.22)');
  }
  if(art)ctx.drawImage(art.image,left,top,art.w*sc,art.h*sc);
+ if(item.kind==='pierWheel')drawCoastPierWheel(x,y,sc);
  if(item.kind==='fountain'||item.kind==='boardwalkRide'){
   ctx.save();ctx.translate(x,y);ctx.scale(sc,sc);
   if(item.kind==='fountain'){
@@ -5514,7 +5929,7 @@ const LEVELS = [
   { id: LEVEL_ALIEN, name:'ALIEN PARADISE', tag:'THE GREAT MIGRATION', color:'#76f5cf', segments:ALIEN_LENGTH,
     description:"Follow the sky rays over a living sea. Take the wide Crystal Hall on the left or thread the Needle on the right. On the last lap, look up as you leave the caves." },
   { id: LEVEL_COAST, name: 'COAST TO COAST', tag: 'NEW YORK / PACIFIC', color: '#f6aa90', segments: COAST_LENGTH,
-    description: "Manhattan wakes up in the rearview mirror. Across the Mississippi, grain silos give way to mountain passes and red canyon walls. One more night in Vegas, then the Pacific is waiting at the end of the pier." },
+    description: "Chase the sun from Manhattan to the Pacific Pier. Slip past the grain truck in Cedar Falls, climb the Rockies and take Route 66 into the neon of Vegas. Save a turbo for the coast." },
   { id: LEVEL_DRIVE_IN, name: 'DRIVE-IN DREAMS', tag: 'NOW SHOWING / 1987', color: '#ff86c0', segments: DRIVE_IN_LENGTH,
     description: "Tonight at the Starlight, a triple feature. Blast through the screen, race a steam train across the canyon and slip past a silver-screen monster. Catch the last saucer home." },
   { id: LEVEL_COASTER, name: 'REDLINE RUSH', tag: 'FAIRGROUND', color: '#ff746d', segments: COASTER_LENGTH,
@@ -6335,10 +6750,11 @@ function initOpponents() {
   opponentContacts.clear();respawningPickups.clear();
   opponents = OPP_COLORS.map((color, i) => {
     const startX = currentLevel===LEVEL_PARADISE?(i%2===0?1/3:1):[-.55,.55,0,-.55,.55][i];
-    // The final circuit gives two rivals the player's base pace. Their
-    // cornering losses, turbo limits, traffic and contact rules still apply.
-    const profile=currentLevel===LEVEL_ALIEN&&(i===1||i===4)?
-      {...OPP_PROFILES[i],pace:1,form:0}:OPP_PROFILES[i];
+    // Two rivals on these long courses have a fixed pace from the start.
+    // They still lose time in corners, behind traffic and on contact.
+    const fixedRival=(currentLevel===LEVEL_ALIEN||currentLevel===LEVEL_COAST)&&(i===1||i===4);
+    const pace = currentLevel === LEVEL_ALIEN ? 1 : (i === 1 ? .989 : .986);
+    const profile=fixedRival?{...OPP_PROFILES[i],pace,form:0}:OPP_PROFILES[i];
     const car = {
       oppIdx: i,
       color, x: startX, baseX: startX, targetX: startX, z: SEGMENT_LENGTH * ((currentLevel===LEVEL_PARADISE?8:4) + i * 5),
@@ -6348,7 +6764,7 @@ function initOpponents() {
       collisionCooldown: 0, contactSide: 0, contactAxis: null,
     };
     initRacecraft(car,i);
-    if(currentLevel===LEVEL_ALIEN&&profile.pace===1)car.raceForm=1;
+    if(fixedRival)car.raceForm=1;
     return car;
   });
 }
@@ -30716,7 +31132,7 @@ function render(ts) {
   if(isWorldCourse()){renderWorldCourse(activeWorldCourse());return;}
   worldDepthRenderer?.hide();
   if(currentLevel===LEVEL_ONYX)drawOnyxSky(horizonY,startSegIdx+percent);
-  else if(currentLevel===LEVEL_COAST){drawCoastBackdrop(horizonY,startSegIdx);}
+  else if(currentLevel===LEVEL_COAST){drawCoastBackdrop(horizonY,startSegIdx+percent);}
   else if(currentLevel===LEVEL_ORBITAL){drawOrbitalBackdrop(horizonY);}
   else {
   const sunBuffer = sunR * 2, sunLoopW = W + sunBuffer * 2;
@@ -32054,7 +32470,7 @@ function render(ts) {
   const coastSnowShed=currentLevel===LEVEL_COAST?segmentsToDraw.filter(road=>road.segIdx>=1510&&road.segIdx<1552):null;
   if(currentLevel===LEVEL_COAST){
     const deck=coastDeckSlices(segmentsToDraw);
-    drawCoastDeck(deck);
+    drawCoastDeck(deck,horizonY);
     coastRoadsideClip=coastOutsideDeck(deck,1.02);
     // The hulls sit out in the channel and the deck cuts off anything it
     // occludes in projection. Steelwork and railings are painted over boats.
@@ -33590,7 +34006,8 @@ function advanceRaceStep(dt){
           const impactSpeed=opp.speed;
           applyPylonPenalty(opp);
           opponentTravel-=(impactSpeed-opp.speed)*dt*(1-contact.time);
-          activeFlyingPylons.push({
+          if(currentLevel===LEVEL_COAST)object.knockedAt=raceElapsed;
+          else activeFlyingPylons.push({
             x: W/2 + object.x * W * 0.55, y: H * 0.65,
             vx: (Math.random()-0.5)*800, vy: -1500, scale: 1.0, rot: 0, rotSpeed: 15
           });
