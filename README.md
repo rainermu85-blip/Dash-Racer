@@ -126,6 +126,7 @@ den Pages-Einstellungen und im Deployment des Workflows.
 
 ## Ausgangspunkt für die Weiterentwicklung
 
+- [Reihenfolge der Streckenüberarbeitungen](docs/streckenplan.md)
 - [Architektur und Spielregeln](docs/architecture.md)
 - [NEON AFTERGLOW und die neuen Strecken](docs/neon-afterglow.md)
 - [Bestandsaufnahme, Prüfungen und priorisierte Aufgaben](docs/assessment.md)
