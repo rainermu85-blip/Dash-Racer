@@ -28,9 +28,9 @@ module.exports=async function runPolish(browser,baseUrl){
     tick(.10);record('ice-affects-both-cars-without-consuming-patch',player.iceTimer>0&&opp.iceTimer>0,{player:player.iceTimer,opponent:opp.iceTimer});
     for(const patch of DREAM_PUDDLES){
      reset(5);player.z=patch.start*SEGMENT_LENGTH-getPlayerContactDistance()-5;player.x=patch.x;player.speed=4320;tick(.1);
-     record(`clock-puddle-triggers-five-second-vision-${patch.start}`,player.dreamEffectTimer>4.8&&player.dreamEffectTimer<=5,{timer:player.dreamEffectTimer,type:player.dreamEffectType});
+     record(`clock-puddle-triggers-3.5-second-vision-${patch.start}`,player.dreamEffectTimer>3.3&&player.dreamEffectTimer<=3.5,{timer:player.dreamEffectTimer,type:player.dreamEffectType});
      const before=player.dreamEffectTimer;paused=true;tick(.5);paused=false;record(`vision-freezes-in-pause-${patch.start}`,player.dreamEffectTimer===before);
-     tick(5.1);record(`vision-expires-${patch.start}`,player.dreamEffectTimer===0);
+     tick(3.5);record(`vision-expires-${patch.start}`,player.dreamEffectTimer===0);
     }
     reset(5);initOpponents();opponents.length=1;const dreamOpp=opponents[0],clock=DREAM_PUDDLES[0];resetPolishCar(dreamOpp);dreamOpp.profile={...dreamOpp.profile,turboRate:0};dreamOpp.x=dreamOpp.baseX=dreamOpp.targetX=clock.x;dreamOpp.z=clock.start*SEGMENT_LENGTH-5;dreamOpp.speed=3600;player.z=dreamOpp.z-getPlayerContactDistance();player.x=clock.x;player.speed=3600;tick(.1);
     record('clock-vision-applies-to-both-cars',player.dreamEffectTimer>0&&dreamOpp.dreamEffectTimer>0,{player:player.dreamEffectTimer,opponent:dreamOpp.dreamEffectTimer});
@@ -44,10 +44,22 @@ module.exports=async function runPolish(browser,baseUrl){
       Math.random=()=>value;reset(5);player.z=DREAM_PUDDLES[0].start*SEGMENT_LENGTH-getPlayerContactDistance()-5;player.x=DREAM_PUDDLES[0].x;player.speed=4320;tick(.05);
       record('random-clock-vision-'+value,player.dreamEffectTimer>0&&player.dreamEffectType===Math.floor(value*3),{type:player.dreamEffectType});
     }
+    for(const value of [.1,.5,.9]){
+      reset(5);Math.random=()=>value;
+      const modes=[];
+      for(const patch of DREAM_PUDDLES){
+        player.z=patch.start*SEGMENT_LENGTH-getPlayerContactDistance()-5;
+        player.x=patch.x;player.speed=4320;tick(.1);
+        modes.push(player.dreamEffectType);
+        record('clock-keeps-full-steering-'+value+'-'+patch.start,player.dreamEffectTimer>3&&polishSteeringGrip(player)===1);
+        tick(3.5);
+      }
+      record('distinct-visions-'+value,modes[0]!==modes[1],modes);
+    }
     Math.random=()=>.25;
     reset(3);initOpponents();opponents.length=1;const parkedOpp=opponents[0];resetPolishCar(parkedOpp);parkedOpp.profile={...parkedOpp.profile,turboRate:0};parkedOpp.z=605*SEGMENT_LENGTH-80;parkedOpp.x=parkedOpp.baseX=parkedOpp.targetX=segments[605].parkedCar.x;parkedOpp.speed=3600;player.z=parkedOpp.z-9000;tick(1/60);
     record('opponents-also-collide-with-parked-cars',parkedOpp.speed<2500&&parkedOpp.collisionCooldown>0,{speed:parkedOpp.speed});
-    reset(5);player.iceTimer=.4;player.dreamEffectTimer=4;startRace();record('restart-clears-new-effects',player.iceTimer===0&&player.dreamEffectTimer===0&&player.surfaceVisits.size===0);
+    reset(5);player.iceTimer=.4;player.dreamEffectTimer=2;startRace();record('restart-clears-new-effects',player.iceTimer===0&&player.dreamEffectTimer===0&&player.surfaceVisits.size===0);
     const motion=[];
     for(const fps of[30,60,120]){
       const samples=[];
@@ -95,7 +107,7 @@ module.exports=async function runPolish(browser,baseUrl){
    const checks=[],record=(name,pass,actual)=>checks.push({name,pass,actual});
    const difference=(a,b)=>{let count=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2])count++;return count;};
    const pixels=()=>ctx.getImageData(0,0,W,H).data;
-   for(const [level,kind,index]of[[4,'substation',918],[5,'observatory',802],[5,'forest_deer',1005],[5,'reindeer_crossing',1215],[5,'deep_diver',2450],[3,'hotel',135],[3,'tennis',325],[3,'hill_mansion',490],[1,'neon_records',120],[1,'neon_arcade',374],[1,'neon_radio',550],[1,'neon_motel',782],[1,'neon_prism',1104],[6,'asteroid_cluster',745]]){
+   for(const [level,kind,index]of[[4,'substation',918],[5,'observatory',802],[5,'forest_deer',1005],[5,'reindeer_crossing',1215],[5,'deep_diver',2804],[3,'hotel',135],[3,'tennis',325],[3,'hill_mansion',490],[1,'neon_records',120],[1,'neon_arcade',374],[1,'neon_radio',550],[1,'neon_motel',782],[1,'neon_prism',1104],[6,'asteroid_cluster',745]]){
     selectLevel(level);startRace();state='playing';opponents.length=0;player.speed=4320;player.pitch=0;chapterTime=5000;weatherParticles=[];
     const draw=drawPolishScene,random=Math.random;Math.random=()=>.5;const samples=[];
     try{for(const distance of[85,65,45,30,20,12]){
@@ -128,17 +140,17 @@ module.exports=async function runPolish(browser,baseUrl){
    }}finally{drawAstronaut=astro;drawSpaceGasGiant=giant;}
    record('space-astronaut-remains-in-front-of-planet',foreground.every(s=>s.expected>150&&s.visible>.95),foreground);
    const hullDraw=drawNautilus,headings=[];
-   try{drawNautilus=()=>{const m=ctx.getTransform();headings.push({center:m.e,bow:m.a*143+m.e,stern:m.a*-180+m.e});};drawNautilusPassage(2710,6000);drawNautilusPassage(2730,6000);}
+   try{drawNautilus=()=>{const m=ctx.getTransform();headings.push({center:m.e,bow:m.a*143+m.e,stern:m.a*-180+m.e});};drawNautilusPassage(2800,6000);drawNautilusPassage(2820,8000);}
    finally{drawNautilus=hullDraw;}
-   record('nautilus-travels-bow-first',headings.length===2&&headings[1].center<headings[0].center&&headings.every(h=>h.bow<h.stern),headings);
-   selectLevel(5);startRace();state='playing';opponents.length=0;player.speed=4320;player.z=2720*SEGMENT_LENGTH;chapterTime=6000;
+   record('nautilus-moored-behind-the-diver',headings.length===2&&headings[1].center===headings[0].center&&headings.every(h=>h.bow<h.stern),headings);
+   selectLevel(5);startRace();state='playing';opponents.length=0;player.speed=4320;player.z=2800*SEGMENT_LENGTH;chapterTime=6000;
    render(6000);const submarine=pixels(),submarineDraw=drawNautilusPassage;drawNautilusPassage=()=>{};render(6000);const withoutSubmarine=pixels();drawNautilusPassage=submarineDraw;
-   record('nautilus-readable-during-crossing',difference(submarine,withoutSubmarine)>3000,{pixels:difference(submarine,withoutSubmarine)});
+   record('nautilus-readable-approaching-the-diver',difference(submarine,withoutSubmarine)>3000,{pixels:difference(submarine,withoutSubmarine)});
    selectLevel(5);startRace();state='playing';opponents.length=0;player.speed=4320;player.z=1750*SEGMENT_LENGTH;chapterTime=6000;
    const random=Math.random;Math.random=()=>.5;
    try{
     for(const type of[0,1,2]){
-     player.dreamEffectTimer=0;render(6000);const before=pixels();player.dreamEffectTimer=4;player.dreamEffectType=type;render(6000);const after=pixels();
+     player.dreamEffectTimer=0;render(6000);const before=pixels();player.dreamEffectTimer=2;player.dreamEffectType=type;render(6000);const after=pixels();
      record(`vision-${type}-strongly-changes-the-picture`,difference(before,after)>W*H*.08,{changed:difference(before,after),total:W*H});
     }
    }finally{Math.random=random;}
@@ -199,7 +211,7 @@ module.exports=async function runPolish(browser,baseUrl){
   }
   await page.setViewportSize({width:390,height:844});
   for(const type of[0,1,2]){
-   await page.evaluate(type=>{selectLevel(5);startRace();state='playing';player.z=1830*SEGMENT_LENGTH;player.speed=4320;chapterTime=6000;player.dreamEffectTimer=4;player.dreamEffectType=type;document.getElementById('cntNum').classList.remove('pop');updateHUD(6000);render(6000);},type);
+   await page.evaluate(type=>{selectLevel(5);startRace();state='playing';player.z=1830*SEGMENT_LENGTH;player.speed=4320;chapterTime=6000;player.dreamEffectTimer=2;player.dreamEffectType=type;document.getElementById('cntNum').classList.remove('pop');updateHUD(6000);render(6000);},type);
    await page.screenshot({path:'/tmp/odyssey-filter-'+type+'.png'});
   }
   return [...checks,...visuals,...placement].map(c=>({...c,errors,pass:c.pass&&errors.length===0}));

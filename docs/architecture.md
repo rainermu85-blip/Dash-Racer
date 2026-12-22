@@ -115,7 +115,7 @@ Ein Segment hat 150 interne Längeneinheiten; dies sind keine belegten Meter.
 | --- | ---: | --- | --- |
 | Neon City | 1.150 | 3 Runden | Stadt, Hügel, Brücke |
 | Coastal Highway | 1.150 | 3 Runden | Küste, Felswand, Strand, wechselnder Himmel |
-| Arctic Tunnel | 2.875 + 200 Auslauf | Eine durchgehende Strecke | Steppe → Tunnel → Arktis → Tunnel → Dalí → Tunnel → Unterwasser |
+| Dream Odyssey | 3.195 + 200 Auslauf | Eine durchgehende Strecke | Steppe → Tunnel → Arktis → Tunnel → Dalí → Tunnel → Unterwasser |
 | Space Wave | 1.350 | 3 Runden | Sinus-Geometrie, Energiekugeln und Pfeilfelder |
 
 Level 1–3 bestehen aus festen Abschnitten, Level 4 verwendet harmonische

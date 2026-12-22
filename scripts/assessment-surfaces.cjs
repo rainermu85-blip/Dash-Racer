@@ -44,7 +44,7 @@ module.exports=async function runSurfaces(browser,baseUrl){
        }
        const raster=painted/foot.width;
        checkPolishContacts(player,{x:player.x,z:player.z+getPlayerContactDistance()},{x:player.x,z:player.z+getPlayerContactDistance()});
-       const triggered=kind==='ice'?player.iceTimer>0:player.dreamEffectTimer===5;
+       const triggered=kind==='ice'?player.iceTimer>0:player.dreamEffectTimer===3.5;
        record(`${kind}-${patch.start}-${above?'above':'below'}-five-percent`,triggered===above&&(above?raster>=.05:raster<.05),{ratio:sample.ratio,raster,triggered,x:sample.x});
        resetPolishCar(player);player.z=anchor.z;player.pitch=anchor.pitch;curveCamera.look=anchor.look;
       }
@@ -95,23 +95,24 @@ module.exports=async function runSurfaces(browser,baseUrl){
      }
      Math.random=()=>.5;reset();
      const capture=index=>{
-      player.z=index*SEGMENT_LENGTH;const calls={},saved={whale:drawWhale,manta:drawManta,shark:drawReefShark,fish:drawFishSchool,squid:drawSquid,sub:drawNautilusInWater};
+      player.z=index*SEGMENT_LENGTH;const calls={},saved={whale:drawWhale,manta:drawManta,shark:drawReefShark,fish:drawFishSchool,squid:drawAbyssSquid,sub:drawNautilus};
       const collect=(name,draw)=>(x,...args)=>{(calls[name]??=[]).push(x);draw(x,...args);};
-      drawWhale=collect('whale',saved.whale);drawManta=collect('manta',saved.manta);drawReefShark=collect('shark',saved.shark);drawFishSchool=collect('fish',saved.fish);drawSquid=collect('squid',saved.squid);drawNautilusInWater=collect('sub',saved.sub);
-      try{render(6000);}finally{drawWhale=saved.whale;drawManta=saved.manta;drawReefShark=saved.shark;drawFishSchool=saved.fish;drawSquid=saved.squid;drawNautilusInWater=saved.sub;}
+      drawWhale=collect('whale',saved.whale);drawManta=collect('manta',saved.manta);drawReefShark=collect('shark',saved.shark);drawFishSchool=collect('fish',saved.fish);drawAbyssSquid=collect('squid',saved.squid);
+      drawNautilus=t=>{calls.sub=[ctx.getTransform().e];saved.sub(t);};
+      try{render(6000);}finally{drawWhale=saved.whale;drawManta=saved.manta;drawReefShark=saved.shark;drawFishSchool=saved.fish;drawAbyssSquid=saved.squid;drawNautilus=saved.sub;}
       return calls;
      };
      const wrapped=(a,b,span)=>((b-a+span*1.5)%span)-span*.5;
-     for(const index of[2500,2700]){
+     for(const index of[2710,2750,2810,3090]){
       bgOffset=0;const a=capture(index);bgOffset=100;const b=capture(index);bgOffset=-100;const c=capture(index);
       const motion=Object.keys(a).map(name=>({name,right:wrapped(a[name][0],b[name][0],name==='sub'?W+440*Math.min(W,H)/460:W*3.2),left:wrapped(a[name][0],c[name][0],name==='sub'?W+440*Math.min(W,H)/460:W*3.2)}));
-      record(`marine-${index}-all-animals-pan-with-turn-direction`,motion.every(m=>m.right<-10&&m.left>10),motion);
-      record(`marine-${index}-depth-ordered`,Math.abs(motion.find(m=>m.name==='fish').right)>Math.abs(motion.find(m=>m.name==='whale').right)*2,motion);
-      if(index===2500)record('large-squid-now-has-parallax',a.squid.length===3&&Math.abs(wrapped(a.squid[2],b.squid[2],W+440*Math.min(W,H)/460)+40)<.01);
+      record(`marine-${index}-all-animals-pan-with-turn-direction`,motion.length>0&&motion.every(m=>m.right<-10&&m.left>10),motion);
+      if(index<2790)record(`marine-${index}-depth-ordered`,Math.abs(motion.find(m=>m.name==='fish').right)>Math.abs(motion.find(m=>m.name==='whale').right)*2,motion);
+      if(index===3090)record('large-squid-now-has-parallax',a.squid.length===1&&Math.abs(wrapped(a.squid[0],b.squid[0],W+440*Math.min(W,H)/460)+40)<.01);
      }
      const marineFrames=[];
      for(const fps of[30,60,120])for(const curve of[-.35,0,.35]){
-      reset();for(const s of segments)s.curve=curve;player.z=2500*SEGMENT_LENGTH;player.speed=4320;player.cleanSpeedBonus=.2;smoothedDt=1/fps;tick(.1,fps);
+      reset();for(const s of segments)s.curve=curve;player.z=2710*SEGMENT_LENGTH;player.speed=4320;player.cleanSpeedBonus=.2;smoothedDt=1/fps;tick(.1,fps);
       marineFrames.push({fps,curve,offset:bgOffset});
      }
      record('marine-pan-uses-signed-driving-curves',marineFrames.every(m=>m.curve===0?m.offset===0:m.offset*m.curve>0),marineFrames);

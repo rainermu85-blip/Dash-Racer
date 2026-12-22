@@ -82,7 +82,7 @@ module.exports = async function runMechanics(browser, baseUrl) {
       player.lap=2;state='playing';player.z=TRACK_LENGTH-getPlayerContactDistance()-1;player.speed=3600;tick();exitRace();
       record('last-lap-clears-on-exit',lastLapElapsed===null,{elapsed:lastLapElapsed});
       reset(5);
-      const zones = [0, 450, 660, 1320, 1490, 2140, 2310].map(i => getDreamZone(i));
+      const zones = [0, 450, 660, 1320, 1490, 2460, 2630].map(i => getDreamZone(i));
       record('dream-odyssey-zones', JSON.stringify(zones) === JSON.stringify(['steppe', 'tunnel', 'arctic', 'tunnel', 'dali', 'tunnel', 'underwater']), { zones, segments: segments.length });
       const finishIndices = [SEGMENT_COUNT - 1, SEGMENT_COUNT, segments.length - 1, SEGMENT_COUNT + 600];
       const finishWorlds = finishIndices.map(index => ({
@@ -128,7 +128,7 @@ module.exports = async function runMechanics(browser, baseUrl) {
       // The exit climbs over a crest. Glass ribs above the hidden road must
       // already be painted while the camera is still inside the opaque tunnel.
       reset(5); opponents.length = 0;
-      player.z = 2290 * SEGMENT_LENGTH; player.pitch = 32;
+      player.z = 2610 * SEGMENT_LENGTH; player.pitch = 32;
       const drawRoad = drawRoadSegment;
       const curve = ctx.bezierCurveTo;
       const hiddenRoadArches = [];
@@ -139,14 +139,14 @@ module.exports = async function runMechanics(browser, baseUrl) {
         finally { drawingSegment = null; }
       };
       ctx.bezierCurveTo = function (...args) {
-        if (drawingSegment && drawingSegment.index >= 2310 && drawingSegment.index < 2360 && !drawingSegment.roadVisible) {
+        if (drawingSegment && drawingSegment.index >= 2630 && drawingSegment.index < 2680 && !drawingSegment.roadVisible) {
           hiddenRoadArches.push(drawingSegment.index);
         }
         return curve.apply(this, args);
       };
       try {
         render(ts);
-        record('underwater-glass-visible-over-exit-crest', hiddenRoadArches.length > 0 && player.z < 2310 * SEGMENT_LENGTH, { cameraSegment: player.z / SEGMENT_LENGTH, hiddenRoadArches });
+        record('underwater-glass-visible-over-exit-crest', hiddenRoadArches.length > 0 && player.z < 2630 * SEGMENT_LENGTH, { cameraSegment: player.z / SEGMENT_LENGTH, hiddenRoadArches });
       } finally {
         window.drawRoadSegment = drawRoad;
         ctx.bezierCurveTo = curve;
@@ -205,7 +205,7 @@ module.exports = async function runMechanics(browser, baseUrl) {
       for (const side of [-1, 1]) {
         for (const boosted of [false, true]) {
           reset(5); opponents.length = 0;
-          player.z = 2650 * SEGMENT_LENGTH; player.x = side * 0.79;
+          player.z = 2970 * SEGMENT_LENGTH; player.x = side * 0.79;
           player.speed = player.maxSpeed; player.boosts = boosted ? 1 : 0;
           keys.left = side < 0; keys.right = side > 0; keys.boost = boosted;
           let furthest = 0, collisionFeedback = false;
@@ -222,7 +222,7 @@ module.exports = async function runMechanics(browser, baseUrl) {
       const entries = [];
       for (const side of [-1, 1]) {
         reset(5); opponents.length = 0;
-        player.z = 2310 * SEGMENT_LENGTH - 1; player.x = side * 1.02;
+        player.z = 2630 * SEGMENT_LENGTH - 1; player.x = side * 1.02;
         player.speed = player.maxSpeed; tick();
         entries.push({ side, zone: getDreamZone(Math.floor(player.z / SEGMENT_LENGTH)), x: player.x });
       }
@@ -232,11 +232,13 @@ module.exports = async function runMechanics(browser, baseUrl) {
       for (const side of [-1, 1]) {
         reset(5);
         const opponent = opponents[0]; opponents.length = 1;
-        player.z = 2820 * SEGMENT_LENGTH; player.x = side * 0.799;
+        player.z = 3140 * SEGMENT_LENGTH; player.x = side * 0.799;
         player.speed = player.maxSpeed;
-        opponent.x = side * 0.5595;
+        // Place the rival at the actual body edge and hold its line for this tick.
+        opponent.x = getPlayerCollisionX() - side * (getCarCollisionRange(player,opponent) + .001);
+        opponent.decisionTimer = 1;
         opponent.baseX = opponent.targetX = side * 0.8;
-        opponent.z = player.z + contactDistance();
+        opponent.z = player.z + getPlayerContactDistance();
         opponent.speed = opponent.maxSpeed = player.speed;
         opponent.isBoosting = opponent.isChevronBoosting = false;
         tick();
@@ -254,7 +256,7 @@ module.exports = async function runMechanics(browser, baseUrl) {
       record('underwater-glass-walls-continue-after-finish', runout.every(sample => sample.finished && Math.abs(sample.x) <= glassWall), runout);
 
       const otherZones = [];
-      for (const segment of [100, 1100, 1750, 2250]) {
+      for (const segment of [100, 1100, 1750, 2570]) {
         reset(5); opponents.length = 0;
         player.z = segment * SEGMENT_LENGTH; player.x = 1.02;
         player.speed = 0; tick();

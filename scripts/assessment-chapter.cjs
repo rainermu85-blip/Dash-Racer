@@ -24,10 +24,10 @@ module.exports = async function runChapter(browser, baseUrl) {
         [...world.querySelectorAll('.level-card')].map(card => card.id)
       ]);
       const expected = [
-        ['NIGHT RUN', ['lvl1Btn', 'lvl13Btn', 'lvl4Btn']],
+        ['NIGHT RUN', ['lvl1Btn', 'lvl13Btn', 'lvl4Btn', 'lvl19Btn']],
         ['ROAD TRIP', ['lvl2Btn', 'lvl3Btn', 'lvl7Btn', 'lvl9Btn']],
         ['DREAMLAND', ['lvl12Btn', 'lvl11Btn', 'lvl5Btn', 'lvl10Btn']],
-        ['DEEP SPACE', ['lvl6Btn', 'lvl8Btn']],
+        ['DEEP SPACE', ['lvl6Btn', 'lvl8Btn', 'lvl20Btn', 'lvl21Btn']],
         ['WORLD WONDERS', ['lvl14Btn', 'lvl15Btn', 'lvl16Btn', 'lvl18Btn']]
       ];
       record('world-menu-headings-and-order', JSON.stringify(worlds) === JSON.stringify(expected), worlds);
@@ -177,7 +177,7 @@ module.exports = async function runChapter(browser, baseUrl) {
       record('hills-traffic-reset', highwayTraffic.length === 0 && crossingEvents.size === 0 && highwayPolice === null && highwayPoliceLaps.size === 0 && chapterTime === 0 && getRoadLimits(0).left === 1.27, { traffic: highwayTraffic.length, events: crossingEvents.size, limits: getRoadLimits(0) });
       for (const level of [5, 6]) {
         reset(level);
-        record(`preserved-world-${level}`, level === 5 ? segments.length === 3075 && getDreamZone(1750) === 'dali' && getDreamWorld(SEGMENT_COUNT + 40) === 'underwater' : segments.length === 1350 && segments.some(s => s.pylon?.active) && getComputedStyle(document.getElementById('energyBoard')).display !== 'none', { count: segments.length, energy: getComputedStyle(document.getElementById('energyBoard')).display });
+        record(`preserved-world-${level}`, level === 5 ? segments.length === 3395 && getDreamZone(1750) === 'dali' && getDreamWorld(SEGMENT_COUNT + 40) === 'underwater' : segments.length === 1350 && segments.some(s => s.pylon?.active) && getComputedStyle(document.getElementById('energyBoard')).display !== 'none', { count: segments.length, energy: getComputedStyle(document.getElementById('energyBoard')).display });
       }
       reset(3);
       exitRace();

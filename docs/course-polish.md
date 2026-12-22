@@ -23,8 +23,8 @@ Stand. Die verschobene lokale Pierbucht verwendet die vorhandene Uferfunktion.
 
 ## Dream Odyssey
 
-Gesamtlänge und Ziel bleiben bei 2.875 Segmenten, dazu 200 Segmente Auslauf.
-Die verkürzten Tunnel geben den offenen Landschaften mehr Raum:
+Die Strecke hat 3.195 Segmente und 200 Segmente Auslauf. Der verlängerte
+Dalí-Abschnitt bringt bei Höchsttempo rund elf Sekunden zusätzliche Fahrzeit.
 
 | Abschnitt | Segmente | Ungefähre Dauer bei 402 km/h |
 | --- | --- | ---: |
@@ -32,47 +32,42 @@ Die verkürzten Tunnel geben den offenen Landschaften mehr Raum:
 | Granitpass | 450–659 | 7,3 s |
 | Schneewald | 660–1319 | 22,9 s |
 | Dalí-Portal | 1320–1489 | 5,9 s |
-| Dalí-Landschaft | 1490–2139 | 22,6 s |
-| Meeresschleuse | 2140–2309 | 5,9 s |
-| Unterwasserwelt | 2310–2874 | 19,6 s |
+| Dalí-Landschaft | 1490–2459 | 33,7 s |
+| Meeresschleuse | 2460–2629 | 5,9 s |
+| Unterwasserwelt | 2630–3194 | 19,6 s |
 
-Die Tundra behält niedrige Büsche und Geröll, ergänzt durch wenige Steinhaufen.
-Im Schnee stehen Waldgruppen und dichtere entfernte Waldsäume. Eine Sternwarte
-mit Kuppel und herausragendem Teleskop liegt in einer Lichtung. Rentierherde,
-fliehendes Reh und kreisender Adler sind Dekoration ohne Kollision. Ihre
-Bewegung richtet sich nach der Annäherung; die Tiere verlassen die Szene früh.
+Die weiße Wintersonne begleitet die Fahrt aus der Steppe durch den vereisenden
+Granitpass in den Schneewald. Über Sternwarte und zugefrorenen Seen kreist
+ein Adler mit räumlich projizierten Schwingen. Das Polarlicht wechselt im
+zweiten Tunnel zu farbigen Prismen.
 
-Dalí-Motive stehen in Gruppen mit Bögen, Augen, Elefanten, Eiern und Schatten.
-Der Kronleuchter im Portal hängt tiefer, ist deutlich größer und trägt sichtbare
-Kristalltropfen; Nischen und Bullaugen sind ebenfalls größer. Zwei Uhren tropfen
-von Ästen in sichtbare Pfützen auf der Fahrbahn.
+Hinter den Pylonen bei 1850 führen zwei Kurvenfolgen durch die Dünen.
+Dazwischen liegt die Gerade unter der umgedrehten Pyramide bei 2196.
+Die Monumente werden als räumliche Körper relativ zu ihrer jeweiligen
+Straßenposition projiziert. Der Nebel wird zu den unteren Kanten hin dichter.
 
-Unter Wasser ergänzen Rochen die bisherigen Haie, Fische und den Wal.
-Der große Kalmar zieht zwischen Segment 2370 und 2620 vorbei. Ein Tiefseetaucher
-mit Helm und Luftschlauch nach oben steht außerhalb des Glases. Die Nautilus
-kreuzt die offene Wasserkulisse vor dem Ziel. Neue Dekoration bleibt außerhalb
-des fahrbaren Glastunnels.
+Im letzten Tunnel steigt das Wasser hinter den Bullaugen. Nach dem Riff
+zieht ein Wal über die Glaskuppel. Links bei 2804 steht der Taucher mit
+Messinghelm und Laterne vor der verankerten Nautilus. In der Tiefsee teilt
+sich der Leuchtfischschwarm, dann zieht der Kalmar vor dem Korallenziel vorbei.
 
 ### Eis und Uhrenpfützen
 
 Drei Eisflächen bei 735–747, 995–1008 und 1200–1214 belegen abwechselnd eine
-Fahrbahnhälfte. Kontakt löst für 0,62 Sekunden einen zufälligen seitlichen
+Fahrbahnhälfte. Kontakt löst für 0,44 Sekunden einen zufälligen seitlichen
 Ausbruch aus. Die Lenkung ist zunächst stark reduziert und greift zum Ende
 wieder vollständig. Es gibt keine zusätzliche pauschale Tempostrafe.
 
-Die Uhrenpfützen bei 1700–1711 und 1990–2001 lösen jeweils fünf Sekunden
-Bildverfremdung aus. Zufällig erscheint ein farbiges Kugelraster, eine wandernde
-Flüssigverzerrung oder eine prismatische Spiegelung in Bildstreifen. Eine
-0,3 Sekunden kurze weiße Überblendung führt hinein; das Ende blendet weich aus.
-Das gesamte Canvas einschließlich Straße und Wagen wird verfremdet, das HUD
-bleibt als separates DOM-Element klar. Kamera und Fahrtrichtung ändern sich
-dabei nicht.
+Die Uhrenpfützen bei 1700–1711 und 1990–2001 lösen jeweils 3,5 Sekunden
+Bildverfremdung aus. Nach einem irisierenden Lichtimpuls erscheint ein
+Kugelraster, eine Flüssigverzerrung oder eine Spiegelung an den Rändern.
+Der zweite Treffer wählt einen der beiden übrigen Effekte. Die Stärke nimmt
+zur Straße hin ab. Das Spiel zeichnet den eigenen Wagen nach dem Effekt.
+Die Lenkung bleibt voll wirksam. Die Gegner reagieren während dieser Zeit
+mit verzögerter und leicht schwankender Spurführung.
 
-Jeder Wagen kann jede Fläche unabhängig treffen; eine Berührung verbraucht
-das Hindernis nicht für die anderen. Die Erfassung prüft den zurückgelegten
-Weg. Pro Wagen wird jede Fläche einmal pro Rennen ausgelöst. Gegner bekommen
-dieselbe Eisdrift und fünf Sekunden verzögerte, ungenauere Spurführung als
-Entsprechung zur gestörten Sicht. Pause friert Zeiten ein, Neustart löscht sie.
+Jeder Wagen kann jede Fläche einmal treffen. Die Pause friert die Dauer
+ein, ein Neustart löscht die Treffer und die Effektauswahl.
 
 ## Neon City und Space Wave
 

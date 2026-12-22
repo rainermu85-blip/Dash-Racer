@@ -1,11 +1,10 @@
 # Dream Odyssey: Weltenportale
 
-Das Level beginnt wieder in der kargen Tundra (0–449), mit wenigen Büschen
-und Felsen. Ein Granittunnel (450–659) führt in die verschneite Landschaft
-mit Tannen (660–1319). Danach folgen das Dalí-Portal (1320–1489), die
-Dalí-Landschaft (1490–2139), die Meeresschleuse (2140–2309) und die
-Unterwasserwelt bis zum Ziel. Kurven, Höhenprofil, Streckenlänge,
-Itempositionen und Zielposition bleiben erhalten.
+Die drei Tunnel verbinden die Steppe mit dem Schneewald (450–659), den
+Schneewald mit der Dalí-Landschaft (1320–1489) und die Dünen mit dem Meer
+(2460–2629). Die Unterwasserfahrt beginnt bei 2630 und endet bei 3195.
+Die [Streckenübersicht](course-polish.md#dream-odyssey) beschreibt die
+Verwandlungen, die neuen Kurven und die Uhrenpfützen.
 
 Die Tunnel besitzen gewölbte, facettierte Querschnitte und eigene massive
 Fassaden. Gleichmäßige Wandmaterialien ersetzen die wechselnden hellen und
