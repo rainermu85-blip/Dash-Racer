@@ -6,7 +6,7 @@ Bei jeder Fahrt prüfen, ob man die Kurven rechtzeitig lesen kann, wo sich
 
 ## Road Trip und Dreamland
 
-- [ ] **1. Paradise Circuit** – Die fünf Inseln stärker unterscheiden. Kurven und Fahrbahnbreite variieren. Den Gegenverkehr für bewusst riskante Überholmanöver und Turbos nutzen.
+- [x] **1. [Paradise Circuit](paradise-circuit.md)** – Fünf karibische Inseln mit eigenen Kurvenfolgen und wechselnder Fahrbahnbreite. Vier freie Blitze, drei zwischen Pylonen und zwei auf der Gegenfahrbahn.
 - [ ] **2. Dream Odyssey** – Steppe, Eiswelt, surrealistische Landschaft und Unterwasserwelt stärker miteinander verbinden. Die drei Tunnel als Verwandlungen inszenieren und die besonderen Fahrbeläge erhalten.
 - [ ] **3. Redline Rush** – Den Rummel unter der Achterbahn beleben und den Ausblick vom höchsten Punkt aufwerten. Streckenverlauf und Geisterbahn weitgehend erhalten. Freie Turbos reduzieren.
 - [ ] **4. Ocean Drive** – Wasser, Brandung, Felsen und Strandparty aufwerten. Den Sonnenuntergang über drei Runden entwickeln. Kurven und Turboverteilung beibehalten.

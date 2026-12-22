@@ -21,12 +21,17 @@ module.exports=async function(browser,baseUrl,output){
    try{for(const lane of[1/3,1]){
     start();opponents=[];visible=new Map();let minimum=4320;
     const land=[0,0,0,0,0],bridges=[0,0,0,0,0],met=new Set(),saved=new Set();
-    for(let f=0;f<15000&&!player.finished;f++){
-      const x=getPlayerCollisionX();keys.left=x>lane+.04;keys.right=x<lane-.04;
+    for(let f=0;f<20500&&!player.finished;f++){
+      // Follow each legal line as the carriageway narrows. Test the outside
+      // lane with the intended dive past the signed maintenance closures.
+      const here=racePosition(player)/SEGMENT_LENGTH;
+      const taper=PARADISE_GATES.some(i=>here>i-42&&here<i+35);
+      const target=(taper?1/3:lane)*.75*paradiseRoadScale(here);
+      const x=player.x;keys.left=x>target+.025;keys.right=x<target-.025;
       advanceRaceStep(1/120);if(raceElapsed>16000)minimum=Math.min(minimum,player.speed);
       for(const c of paradiseTraffic)if(!met.has(c.id)&&c.z<racePosition(player)){
         met.add(c.id);const island=Math.floor(player.z/150/PARADISE_STRIDE);
-        (player.z/150%PARADISE_STRIDE<350?land:bridges)[island]++;
+        (player.z/150%PARADISE_STRIDE<PARADISE_LAND?land:bridges)[island]++;
       }
       if(f%12===0)render(raceElapsed);
       const island=Math.floor(player.z/150/PARADISE_STRIDE),local=player.z/150%PARADISE_STRIDE;
@@ -39,11 +44,11 @@ module.exports=async function(browser,baseUrl,output){
     if(lane===1/3)record('traffic-meets-driver-on-every-island-and-bridge',land.every(n=>n>0)&&bridges.every(n=>n>0),{land,bridges,met:met.size});
    }}finally{drawParadiseOncoming=original;}
    start();const geometry=[];
-   for(let island=0;island<5;island++)for(const local of[175,435]){
+   for(let island=0;island<5;island++)for(const local of[175,302,435,642]){
     const index=island*PARADISE_STRIDE+local,width=paradiseRoadScale(index),limit=getRoadLimits(index*150),soft=roadSoftLimit(index*150);
     geometry.push({index,width,limit,soft});
    }
-   record('four-lane-road-and-limits-for-all-islands-and-bridges',geometry.every(g=>g.width===4/3&&g.limit.right>1.2&&g.soft>1.25),{geometry});
+   record('four-lane-road-and-limits-for-all-islands-and-bridges',geometry.some(g=>g.width<1.17)&&geometry.every(g=>g.width>=1.12&&g.width<=4/3&&g.limit.right>.75*g.width&&g.limit.left===g.limit.right&&g.soft>g.limit.right&&g.soft<g.width),{geometry});
    record('start-grid-clear-on-own-carriageway',player.x>0&&opponents.every(c=>c.x>0&&Math.abs(racePosition(c)-racePosition(player))>COLLISION_Z_RANGE),{});
    // Deliberately cross the entire longitudinal contact box in one step.
    const impact=(rival,edge,options={})=>{
@@ -108,7 +113,7 @@ module.exports=async function(browser,baseUrl,output){
    }
    render(raceElapsed);shots.push({name:'returned-from-overtake',image:C.toDataURL()});
    record('player-can-pass-two-abreast-and-return',wentLeft&&returned&&used,{wentLeft,returned,used,index:player.z/150});
-   start();record('restart-resets-traffic',!paradiseTrafficActive&&paradiseTraffic.length===23&&paradiseTraffic.every(c=>!c.hits.size&&!c.frontalHits.size&&!c.departed),{});
+   start();record('restart-resets-traffic',!paradiseTrafficActive&&paradiseTraffic.length===24&&paradiseTraffic.every(c=>!c.hits.size&&!c.frontalHits.size&&!c.departed),{});
    for(const level of[1,2,3,4,5,6]){selectLevel(level);startRace();record('no-paradise-traffic-level-'+level,paradiseTraffic.length===0&&roadSoftLimit(1600*150)===.94,{});}
    return{checks,shots};
   });

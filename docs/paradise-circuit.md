@@ -1,5 +1,54 @@
 # Paradise Circuit
 
+Eine Runde führt über fünf Inseln zum Ausgangspunkt in Havana Bay zurück.
+Die 3.800 Segmente verteilen sich auf je 590 Segmente Land und 170 Segmente
+Brücke. Eine saubere Fahrt ohne Turbo dauert rund 2 Minuten und 14 Sekunden.
+Das Licht wechselt auf den Brücken vom Nachmittag bis zum Sonnenuntergang.
+
+| Segmente | Insel | Fahrt |
+| --- | --- | --- |
+| 0–589 | Havana Bay | Zwischen Balkonen und Oldtimern zur Hafenmauer. Vor der Festung wartet die erste Baustelle. |
+| 760–1349 | Monkey Island | Bergauf unter Lianen und Affen hindurch. Nach der Zuckerrohrmühle öffnet sich die Kurve zum Wasserfall am Felsbogen. |
+| 1520–2109 | Ghost Lagoon | Auf dem flachen Damm am rostigen Bug eines fiktiven Kreuzers vorbei. Am Ende der Lagune zieht die Straße wieder an. |
+| 2280–2869 | Pelican Key | Die Super Constellation quert die Gerade von links und setzt auf der Landebahn rechts auf. Erst danach folgt der erste Blitz im Gegenverkehr. |
+| 3040–3629 | Sunset Royale | Durch die überdachte Hotelvorfahrt an der Marina entlang und auf der letzten Brücke ins Ziel. |
+
+## Linienwahl
+
+Die Straße hat durchgehend zwei Spuren je Richtung. Ihre Breite ändert sich
+stufenlos. Die gelbe Doppellinie darf überfahren werden. Die 24 Fahrzeuge im
+Gegenverkehr bewegen sich ab dem Start unabhängig vom Spieler. Die Lücken
+verschieben sich deshalb, wenn man Zeit verliert oder einen Turbo einsetzt.
+
+- Vier Blitze liegen frei bei 106, 1251, 1639 und 3645.
+- Bei 402, 946 und 2077 führt die äußere Spur zwischen Pylonen hindurch
+  zum Blitz. Nach der Aufnahme bleiben 26 Segmente bis zur Absperrung.
+  Auf der inneren rechten Spur kann man die Baustellen komplett umfahren.
+- Bei 2682 und 3313 lohnt sich der Blick auf die innere Gegenspur. Nach dem
+  Blitz wieder rechts einordnen.
+
+Die Position der Super Constellation folgt dem Fortschritt auf der
+Flughafengeraden. So bleibt die Landung auch beim Einsatz eines Turbos
+im Blick. Die Propeller und die anderen beweglichen Details der Inseln
+verwenden die Rennzeit.
+
+## Prüfungen
+
+Mit laufendem Spiel und gesetzter Umgebungsvariable `BASE_URL` prüfen
+`node scripts/assess-game.cjs paradise` und
+`node scripts/assess-game.cjs paradise-traffic` unter anderem die
+Durchfahrten, die Fahrzeit, den Anflug, Sichtweiten und Kollisionen.
+`node scripts/profile-paradise.cjs` misst separat die Darstellung im Browser.
+
+## Archiv der früheren Streckenführung
+
+Die folgenden Abschnitte sowie die Berichte über [Port Azure](port-azure.md)
+und [den früheren Flughafen](paradise-island-life.md) dokumentieren den alten
+Stand. Die Segmentangaben und Messwerte dort gelten für die frühere Fassung.
+
+<details>
+<summary>Frühere Inseln, Verteilung und Messungen</summary>
+
 Seventh level under **Beyond the Neon**, one closed lap across five tropical
 islands. The shortened route has 2,625 segments (393,750 world units): each
 island keeps its 350 segments, each bridge now has 175 instead of 350. A clean,
@@ -209,3 +258,5 @@ references and the 14 MiB cache budget. New level concepts are indexed in
 Port Azure now has a distinct small working-harbour identity; see
 [Port Azure](port-azure.md) for the waterfront layout, cached artwork and
 visibility/performance checks.
+
+</details>
