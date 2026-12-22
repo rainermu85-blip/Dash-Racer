@@ -8,18 +8,19 @@ module.exports=async function(browser,baseUrl,output){
   const result=await page.evaluate(()=>{
    const checks=[],shots=[],record=(name,pass,actual)=>checks.push({name,pass,actual});
    const start=()=>{selectLevel(7);startRace();state='playing';for(const id of['introScreen','overlay','cntNum'])document.getElementById(id).style.display='none';};
-   start();const original=drawParadiseOncoming;let visible=new Map();
-   drawParadiseOncoming=(x,y,sc,color,style)=>{
-    const c=paradiseTraffic.filter(c=>!c.departed&&c.color===color&&c.z>player.z).sort((a,b)=>a.z-b.z)[0];
-    if(c&&!visible.has(c.id)){
-      const clip=segments[Math.floor(c.z/150)%SEGMENT_COUNT].clipY;
-      if(Math.min(W,x+31*sc)-Math.max(0,x-31*sc)>8&&Math.min(y,clip)-Math.max(0,y-(style===1?73:49)*sc)>8)
-        visible.set(c.id,(c.z-racePosition(player))/(player.speed+c.speed));
-    }
-    original(x,y,sc,color,style);
+   // Capture both canvases in the same animation tick, before WebGL swaps.
+   const scene=document.createElement('canvas');scene.width=W;scene.height=H;
+   const pixels=scene.getContext('2d',{willReadFrequently:true});
+   const composite=()=>{
+     pixels.drawImage(C,0,0);
+     const surface=document.getElementById('worldScene');
+     if(surface&&!surface.hidden)pixels.drawImage(surface,0,0);
+     return scene;
    };
-   try{for(const lane of[1/3,1]){
-    start();opponents=[];visible=new Map();let minimum=4320;
+   start();
+   const visible=new Map();
+   for(const lane of[1/3,1]){
+    start();opponents=[];visible.clear();let minimum=4320;
     const land=[0,0,0,0,0],bridges=[0,0,0,0,0],met=new Set(),saved=new Set();
     for(let f=0;f<20500&&!player.finished;f++){
       // Follow each legal line as the carriageway narrows. Test the outside
@@ -33,16 +34,28 @@ module.exports=async function(browser,baseUrl,output){
         met.add(c.id);const island=Math.floor(player.z/150/PARADISE_STRIDE);
         (player.z/150%PARADISE_STRIDE<PARADISE_LAND?land:bridges)[island]++;
       }
-      if(f%12===0)render(raceElapsed);
+      // At least 1.8 s ahead, the car must actually clear the crest and
+      // occupy pixels in the final depth-tested image on both legal lines.
+      if(f%6===0)for(const car of paradiseTraffic){
+        const lead=(car.z-racePosition(player))/(player.speed+car.speed);
+        if(visible.has(car.id)||lead>2.04||lead<1.80)continue;
+        render(raceElapsed);composite();
+        const withCar=pixels.getImageData(0,0,W,H).data;
+        car.departed=true;render(raceElapsed);composite();car.departed=false;
+        const without=pixels.getImageData(0,0,W,H).data;
+        let area=0;
+        for(let j=0;j<without.length;j+=4)if(Math.abs(withCar[j]-without[j])+Math.abs(withCar[j+1]-without[j+1])+Math.abs(withCar[j+2]-without[j+2])>54)area++;
+        if(area>=10)visible.set(car.id,lead);
+      }
       const island=Math.floor(player.z/150/PARADISE_STRIDE),local=player.z/150%PARADISE_STRIDE;
-      if(lane===1/3&&local>175&&!saved.has(island)){render(raceElapsed);saved.add(island);shots.push({name:'traffic-island-'+island,image:C.toDataURL()});}
+      if(lane===1/3&&local>175&&!saved.has(island)){render(raceElapsed);saved.add(island);shots.push({name:'traffic-island-'+island,image:composite().toDataURL()});}
     }
     clearTimeout(resultTimer);resultTimer=null;
     const hits=paradiseTraffic.reduce((n,c)=>n+c.hits.size,0);
     record('legal-lane-'+lane+'-retains-speed-for-complete-lap',minimum>4300&&hits===0&&player.finished,{minimum,hits,seconds:raceElapsed/1000});
-    record('oncoming-sightlines-lane-'+lane,visible.size===paradiseTraffic.length&&Math.min(...visible.values())>1.8,{count:visible.size,leadSeconds:[...visible.values()]});
+    record('oncoming-sightlines-lane-'+lane,visible.size===paradiseTraffic.length&&Math.min(...visible.values())>1.8,{count:visible.size,missing:paradiseTraffic.filter(v=>!visible.has(v.id)).map(v=>v.id),leadSeconds:[...visible.values()]});
     if(lane===1/3)record('traffic-meets-driver-on-every-island-and-bridge',land.every(n=>n>0)&&bridges.every(n=>n>0),{land,bridges,met:met.size});
-   }}finally{drawParadiseOncoming=original;}
+   }
    start();const geometry=[];
    for(let island=0;island<5;island++)for(const local of[175,302,435,642]){
     const index=island*PARADISE_STRIDE+local,width=paradiseRoadScale(index),limit=getRoadLimits(index*150),soft=roadSoftLimit(index*150);
@@ -88,7 +101,7 @@ module.exports=async function(browser,baseUrl,output){
    for(let f=0;f<1400&&!driven;f++){
     const x=getPlayerCollisionX();keys.left=x>-1/3+.025;keys.right=x<-1/3-.025;advanceRaceStep(1/120);
     if(paradiseTraffic[0].frontalHits.has(player)){
-      updateHUD(0);render(raceElapsed);shots.push({name:'head-on-60-kmh',image:C.toDataURL()});
+      updateHUD(0);render(raceElapsed);shots.push({name:'head-on-60-kmh',image:composite().toDataURL()});
       const hud=document.getElementById('spdVal').textContent,speed=player.speed,normal=player.normalSpeed;
       advanceRaceStep(1/120);driven={hud,kmh:speed*335/3600,normal,nextKmh:player.speed*335/3600};
     }
@@ -111,7 +124,7 @@ module.exports=async function(browser,baseUrl,output){
     advanceRaceStep(1/120);wentLeft||=getPlayerCollisionX()<-.4;
     returned=passed&&player.x>.25;
    }
-   render(raceElapsed);shots.push({name:'returned-from-overtake',image:C.toDataURL()});
+   render(raceElapsed);shots.push({name:'returned-from-overtake',image:composite().toDataURL()});
    record('player-can-pass-two-abreast-and-return',wentLeft&&returned&&used,{wentLeft,returned,used,index:player.z/150});
    start();record('restart-resets-traffic',!paradiseTrafficActive&&paradiseTraffic.length===24&&paradiseTraffic.every(c=>!c.hits.size&&!c.frontalHits.size&&!c.departed),{});
    for(const level of[1,2,3,4,5,6]){selectLevel(level);startRace();record('no-paradise-traffic-level-'+level,paradiseTraffic.length===0&&roadSoftLimit(1600*150)===.94,{});}

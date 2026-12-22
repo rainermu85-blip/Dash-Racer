@@ -1,6 +1,6 @@
 # Paradise Circuit
 
-Eine Runde führt über fünf Inseln zum Ausgangspunkt in Havana Bay zurück.
+Eine geschlossene 3D-Runde führt über fünf Inseln zum Ausgangspunkt in Havana Bay zurück.
 Die 3.800 Segmente verteilen sich auf je 590 Segmente Land und 170 Segmente
 Brücke. Eine saubere Fahrt ohne Turbo dauert rund 2 Minuten und 14 Sekunden.
 Das Licht wechselt auf den Brücken vom Nachmittag bis zum Sonnenuntergang.
@@ -8,10 +8,30 @@ Das Licht wechselt auf den Brücken vom Nachmittag bis zum Sonnenuntergang.
 | Segmente | Insel | Fahrt |
 | --- | --- | --- |
 | 0–589 | Havana Bay | Zwischen Balkonen und Oldtimern zur Hafenmauer. Vor der Festung wartet die erste Baustelle. |
-| 760–1349 | Monkey Island | Bergauf unter Lianen und Affen hindurch. Nach der Zuckerrohrmühle öffnet sich die Kurve zum Wasserfall am Felsbogen. |
+| 760–1349 | Monkey Island | Durch den Dschungel am Wasserfall vorbei und durch den Felsbogen. Hinter der Kuppe sieht man die Lagune, den Damm und das Wrack, bevor die Straße an der Felsküste abfällt. |
 | 1520–2109 | Ghost Lagoon | Auf dem flachen Damm am rostigen Bug eines fiktiven Kreuzers vorbei. Am Ende der Lagune zieht die Straße wieder an. |
 | 2280–2869 | Pelican Key | Die Super Constellation quert die Gerade von links und setzt auf der Landebahn rechts auf. Erst danach folgt der erste Blitz im Gegenverkehr. |
 | 3040–3629 | Sunset Royale | Durch die überdachte Hotelvorfahrt an der Marina entlang und auf der letzten Brücke ins Ziel. |
+
+## Berg und Kamera
+
+Auf Monkey Island steigt die Fahrbahn von 3,2 auf 99,2 Meter über dem Meer.
+Die Kuppe liegt bei Segment 1108. Ab der langgezogenen Kurve bei 1150 öffnet
+sich der Blick über die rechte Brüstung. Bei 1320 sieht man bereits den Bug
+des Kreuzers, den man später bei 1822 passiert. Das Wrack und der Damm behalten
+während der ganzen Fahrt ihre Position in der Welt.
+
+Die Fahrbahn folgt einer geschlossenen Mittellinie mit 1,27 Metern horizontalem
+Abstand zwischen zwei Stationen. Die Kamera übernimmt die Straßenrichtung und
+neigt sich mit der gemittelten Steigung. Drehpunkt ist der Reifenaufstandspunkt.
+So bleibt das Auto beim Wechsel zwischen Steigung und Gefälle an seiner
+üblichen Bildschirmposition. Der Meeresspiegel liegt auf Höhe null. Die
+Wellen werden in Weltkoordinaten berechnet.
+
+WebGL zeichnet das Gelände, die Bauwerke und die bewegliche Super Constellation
+mit Tiefenprüfung. Die Fahrzeuge und kleine Figuren behalten die gezeichnete
+Spielgrafik. Ohne WebGL projiziert Canvas dieselbe 3D-Geometrie und vereinfacht
+die Wasseroberfläche.
 
 ## Linienwahl
 
@@ -38,6 +58,10 @@ Mit laufendem Spiel und gesetzter Umgebungsvariable `BASE_URL` prüfen
 `node scripts/assess-game.cjs paradise` und
 `node scripts/assess-game.cjs paradise-traffic` unter anderem die
 Durchfahrten, die Fahrzeit, den Anflug, Sichtweiten und Kollisionen.
+`paradise` prüft auch den Rundenschluss, die Kameraposition und die Projektion
+des Schiffs vom Berg und vom Damm aus. `paradise-traffic` vergleicht auf beiden
+rechten Spuren Bilder mit und ohne das jeweilige entgegenkommende Auto.
+Damit zählen nur nach der Tiefenprüfung tatsächlich sichtbare Bildpunkte.
 `node scripts/profile-paradise.cjs` misst separat die Darstellung im Browser.
 
 ## Archiv der früheren Streckenführung
