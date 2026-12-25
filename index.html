@@ -286,7 +286,7 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
 <template id="resultsMusic"><audio src="./assets/audio/results-theme.mp3"></audio></template>
 <template id="coursePictures">
   <img data-course="1" src="./assets/courses/neon-city.webp" alt="Blue suspension cables frame the sunset and city skyline." width="768" height="576">
-  <img data-course="2" src="./assets/courses/ocean-drive.webp" alt="The coastal road passes a beach at sunset." width="768" height="576">
+  <img data-course="2" src="./assets/courses/ocean-drive.webp" alt="A yellow racer heads down to the lighthouse and a yacht at sunset." width="768" height="576">
   <img data-course="3" src="./assets/courses/sunset-hills.webp" alt="A pink hotel overlooks the boulevard beneath the Sunset Hills sign." width="768" height="576">
   <img data-course="4" src="./assets/courses/midnight-highway.webp" alt="Illuminated signs line the violet city expressway." width="768" height="576">
   <img data-course="19" src="./assets/courses/onyx-lake.webp" alt="The striped festival sun lights a cobalt grid on Onyx Lake." width="768" height="576">
@@ -7037,34 +7037,19 @@ const OCEAN_PIER_INDEX = 943, OCEAN_PIER_LENGTH = 28, OCEAN_PIER_CENTER = 957, O
 const OCEAN_ACTIVITY_SPOTS = new Map([[235,'frisbee'],[345,'dancers'],[845,'sandcastles'],[OCEAN_DIVING_INDEX,'diving']]);
 const OCEAN_BEACH_SPOTS = new Map([[38,'loungers'],[98,'surfboards'],[355,'cabanas'],[390,'loungers'],
     [488,'lifeguard'],[558,'surfboards'],[795,'cabanas'],[875,'loungers'],[923,'lifeguard'],[950,'surfboards']]);
-// Uneven anchorages: lengths and offshore clearances are in metres, with a
-// nearby opponent's 1.9 m width providing the visual scale reference.
-const OCEAN_BOAT_BAYS = [
-    { name:'crest-bay', boats:[[483,'yacht',12.5,100,0,-1,1,-4],[487,'sailboat',6.8,55,1,1,14,-11],
-        [493,'cruiser',7.6,80,2,-1,7,-7],[499,'motorboat',4.4,55,1,1,30,-17],
-        [507,'sailboat',5.8,95,0,-1,37,-6],[512,'yacht',14,130,2,1,57,-14],
-        [518,'cruiser',8.1,60,0,1,79,-20],[524,'sailboat',7.1,110,2,-1,108,-8],
-        [529,'motorboat',3.8,70,0,-1,35,-24],[535,'yacht',11.2,95,1,1,42,-12],
-        [540,'sailboat',6.4,65,0,1,49,-17]] },
-    { name:'sunset', boats:[[78,'motorboat',4.2,6,0,1],[87,'sailboat',6.2,38,0,-1],
-        [94,'yacht',12.8,110,0,1],[101,'cruiser',7.2,52,1,-1],[111,'sailboat',7.4,72,1,1],
-        [121,'yacht',10.5,80,1,-1],[130,'motorboat',3.6,28,2,1]] },
-    { name:'flowers', boats:[[310,'cruiser',6.8,48,0,1],[320,'sailboat',6.6,55,0,-1],
-        [329,'yacht',14.2,120,2,1],[344,'motorboat',4.5,7,1,-1],[351,'sailboat',5.8,36,1,1],
-        [365,'yacht',11.5,85,1,-1],[378,'cruiser',8.2,70,2,1]] },
-    { name:'rock-exit', boats:[[588,'sailboat',5.4,24,2,-1],[603,'motorboat',3.8,5,0,1]] },
-    { name:'whale-cove', boats:[[594,'motorboat',4.1,25,1,-1],[611,'sailboat',7.0,64,2,1],
-        [626,'yacht',11.8,100,0,-1],[638,'cruiser',7.6,55,1,1],[656,'sailboat',5.6,36,0,-1]] },
-    { name:'palm-bay', boats:[[806,'cruiser',8.0,58,2,1],[817,'sailboat',7.6,72,1,-1],
-        [827,'yacht',15.0,130,2,1],[837,'motorboat',3.4,6,0,-1],[847,'yacht',11.0,95,1,-1],
-        [860,'sailboat',6.4,46,0,1],[877,'cruiser',6.5,82,0,-1],[891,'motorboat',4.6,28,2,1]] },
-    { name:'marina', boats:[[941,'yacht',12.0,115,1,1],[969,'sailboat',6.0,54,2,-1],
-        [982,'cruiser',7.4,65,0,1]] }
-];
-const OCEAN_BOATS_BY_SEGMENT = new Map(OCEAN_BOAT_BAYS.flatMap(bay=>bay.boats.map(
-    ([index,kind,length,offshore,variant,heading,spread=0,depth=0])=>[index,{kind,length,offshore,variant,heading,spread,depth,bay:bay.name}])));
-const OCEAN_ROCK_DAY = ['#39202b','#572a35','#733941','#48232f','#301b27','#98534d','#281421'];
-const OCEAN_ROCK_NIGHT = ['#160e19','#281522','#371d2b','#22121e','#170e18','#542b38','#120b15'];
+// The open water uses a distant plane. A berth is specified by the road
+// station opposite it, its depth in the bay and the hull length in metres.
+const OCEAN_BERTHS = [
+  {at:278, kind:'yacht',length:18.5,depth:1,heading:1},
+  {at:318, kind:'sailboat',length:9,depth:.864,heading:-1},
+  {at:207, kind:'sailboat',length:6.5,depth:.79,heading:1,sailing:true},
+  {at:806, kind:'cruiser',length:13,depth:.98,heading:-1},
+  {at:844, kind:'sailboat',length:10,depth:.84,heading:1},
+  {at:732, kind:'sailboat',length:6,depth:.78,heading:-1,sailing:true},
+  {at:1072,kind:'sailboat',length:9,depth:.48,heading:1,sailing:true}
+].sort((a,b)=>a.depth-b.depth);
+const OCEAN_ROCK_DAY=['#935343','#bc6951','#e89460','#ad5148','#fcba77','#ffe0a6','#7f3b39'];
+const OCEAN_ROCK_NIGHT=['#221c36','#302344','#453054','#251d38','#5f4168','#906189','#19162b'];
 let oceanCliffProfiles = [], oceanCliffVegetation = [], oceanPierSlices = [], oceanRockPalette = OCEAN_ROCK_DAY.slice();
 const HIGHWAY_ONCOMING_LANES = [-3.2, -2.5, -1.8];
 const HIGHWAY_POLICE_TRIGGER = 650;
@@ -7541,8 +7526,7 @@ function buildSegments() {
                 sprite = 'beach_bar';
                 spriteX = 2.1;
             } else if (i === 298) {
-                sprite = 'beach_jeep';
-                spriteX = 2.6;
+                sprite = null; // Opening onto the anchorage between bar and ice cream stand.
             } else if (i === 306) {
                 sprite = 'beach_icecream';
                 spriteX = 2.1;
@@ -7591,7 +7575,7 @@ function buildSegments() {
             else if (i === 650) { seaSprite = 'windsurfer'; seaSpriteX = 4.8; }
             else if (i === 670) { seaSprite = 'windsurfer'; seaSpriteX = 4.2; }
             else if (i === 740) { seaSprite = 'windsurfer'; seaSpriteX = 4.5; }
-            else if ([268,281,362,376,600,615,795,810,841].includes(i)) {
+            else if ([268,362,376,600,615,795,841].includes(i)) {
                 seaSprite='windsurfer';seaSpriteX=4.08+(i%3)*.13;
             }
         } else if (currentLevel === LEVEL_HILLS) {
@@ -7671,7 +7655,6 @@ function buildSegments() {
             index: i, worldZ: i * SEGMENT_LENGTH, worldY: worldY, curve: def.curve, hillDelta: def.hill, color: i % 2, isStart: isStartLine,
             sprite: sprite, spriteX: spriteX,
             seaSprite: seaSprite, seaSpriteX: seaSpriteX,
-            oceanBoat: currentLevel === 2 ? OCEAN_BOATS_BY_SEGMENT.get(i) : null,
             isBridge: isBridge, isPillar: isPillar,
             isTunnel: isTunnel
         });
@@ -8824,7 +8807,7 @@ function addPolishScenery(){
   }
   if(currentLevel===2){
     // Clear only randomly placed palms in the view corridors of authored scenes.
-    const views=[OCEAN_PIER_INDEX,290,OCEAN_WHALE_INDEX,OCEAN_OLD_TREE_INDEX];
+    const views=[OCEAN_PIER_INDEX,290,350,818,OCEAN_WHALE_INDEX,OCEAN_OLD_TREE_INDEX];
     for(const s of segments)if(s.sprite==='tree'&&views.some(i=>s.index>=i-48&&s.index<i+8))s.sprite=null;
   }
 }
@@ -11233,11 +11216,13 @@ function makeOceanCliffProfile(index) {
     const t = index / SEGMENT_COUNT * Math.PI * 2;
     const cove = Math.pow((1 + Math.sin(t * 5 + 0.6)) / 2, 6);
     const rib = Math.sin(t * 23) * 0.5 + Math.sin(t * 37 + 0.8) * 0.25;
+    // A low wind-eroded saddle beyond the first cove opens the sunset view.
+    const relief=1-oceanFade(394,442,index)*oceanFade(509,480,index)*(.62+.095*Math.sin(index*.43)+.055*Math.cos(index*.91));
     const peak = 5900 + Math.sin(t * 7 + 0.3) * 1100 + rib * 420 - cove * 2100;
     return [[-1.2 - cove * 0.22,0],[-1.5 - rib * 0.08 - cove * 0.4,550 + rib * 140],
             [-1.85 - rib * 0.2 - cove * 0.5,1800 + rib * 350 + Math.sin(t * 19 + .9) * 300],
             [-2.35 - Math.sin(t * 13) * 0.18 - cove * 0.7,peak * (0.59 + Math.sin(t * 17) * .1)],
-            [-3.1 - Math.sin(t * 9) * 0.3 - cove * 0.8,peak]];
+            [-3.1 - Math.sin(t * 9) * 0.3 - cove * 0.8,peak]].map(([x,y])=>[x,y*relief]);
 }
 
 function paintOceanPolygon(points, color, seal = false) {
@@ -11262,6 +11247,7 @@ function drawOceanCliffSegment(x1,y1,w1,x2,y2,w2,p1Scale,p2Scale,index) {
     const clipped = clipOceanSlice(x1,y1,w1,x2,y2,w2,p1Scale,p2Scale);
     if (!clipped) return;
     [x1,y1,w1,x2,y2,w2,p1Scale,p2Scale] = clipped;
+    if (x1-w1*1.15<-2 && x2-w2*1.15<-2) return;
     const source = oceanCliffProfiles[index], b = oceanCliffProfiles[(index+1)%SEGMENT_COUNT];
     if (!source || !b) return;
     const cut=clamp((player.z+64-segments[index].worldZReal)/SEGMENT_LENGTH,0,1);
@@ -11277,12 +11263,15 @@ function drawOceanCliffSegment(x1,y1,w1,x2,y2,w2,p1Scale,p2Scale,index) {
     const topA=near(a[4]),topB=far(b[4]),footA=near(a[0]),footB=far(b[0]);
     // A grounded rock apron covers the gap behind recessed toes.
     paintOceanPolygon([{x:x1-w1*1.16,y:y1},footA,footB,{x:x2-w2*1.16,y:y2}],oceanRockPalette[0],true);
-    paintOceanPolygon([topA,{x:0,y:topA.y},{x:0,y:topB.y},topB],oceanRockPalette[4],true);
+    if(topA.x<0||topB.x<0)paintOceanPolygon([topA,{x:0,y:topA.y},{x:0,y:topB.y},topB],oceanRockPalette[4],true);
     if (Math.min(footA.x,footB.x)>W && Math.min(topA.x,topB.x)>W) return;
     for (let band=0;band<4;band++) {
         const color = oceanRockPalette[[0,2,1,3][band]];
         paintOceanPolygon([near(a[band]),near(a[band+1]),far(b[band+1]),far(b[band])],color,true);
-        if (w2 > 7) {
+        if (w2 > 6) {
+            const seam=z=>.37+.106*Math.sin(z*.28+band)+.06*Math.sin(z*.58+band);
+            const lo=seam(index),hi=seam(index+1);
+            paintOceanPolygon([face(band,lo,0),face(band,lo+.18,0),face(band,hi+.18,1),face(band,hi,1)],oceanRockPalette[band%2?3:2]);
             // Broad slanted slabs are clipped across successive road slices,
             // instead of repeating a tiny triangle on each face.
             const cell=index+band*9, phase=(cell%17)/17, nextPhase=(cell%17+1)/17;
@@ -11290,7 +11279,7 @@ function drawOceanCliffSegment(x1,y1,w1,x2,y2,w2,p1Scale,p2Scale,index) {
             const level=low+.7*phase, nextLevel=low+.7*nextPhase;
             const shade=oceanRockPalette[(Math.floor(cell/17)+band)%3===0?3:1];
             paintOceanPolygon([face(band,low,0),face(band,level,0),face(band,nextLevel,1),face(band,low,1)],shade);
-            if (cell%17<16) paintOceanPolygon([face(band,level,0),face(band,level+.018,0),face(band,nextLevel+.018,1),face(band,nextLevel,1)],oceanRockPalette[5]);
+            if (cell%17<16) paintOceanPolygon([face(band,level,0),face(band,level+.018,0),face(band,nextLevel+.018,1),face(band,nextLevel,1)],oceanRockPalette[4]);
             if ((index+band*7) % 23 === 0) {
                 ctx.strokeStyle=oceanRockPalette[6]; ctx.lineWidth=Math.max(0.6,Math.min(2,w2*0.009));
                 ctx.beginPath(); const p=face(band,0.1,0.25),q=face(band,0.5,0.57),r=face(band,0.95,0.76);
@@ -11308,73 +11297,54 @@ function drawOceanCliffSegment(x1,y1,w1,x2,y2,w2,p1Scale,p2Scale,index) {
         const spread=Math.max(0,leaf.u-4)*4;
         const pa=near([a[4][0]-spread,a[4][1]]),pb=far([b[4][0]-spread,b[4][1]]);
         const p=leaf.u<4?face(band,leaf.u-band,depth):{x:pa.x+(pb.x-pa.x)*depth,y:pa.y+(pb.y-pa.y)*depth};
-        const r=Math.min(48,scale*H/2*leaf.radius);
-        if(r<.6 || p.x < -r*2 || p.x>W+r*2 || p.y < -r*2 || p.y>H+r*2)continue;
-        const leafShape=(size,color,dx=0,dy=0)=>{
-            const vx=Math.cos(leaf.angle)*r*size,vy=Math.sin(leaf.angle)*r*size;
-            const px=p.x+dx*r,py=p.y+dy*r;
-            ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(px-vx,py-vy);
-            ctx.quadraticCurveTo(px-vy*.92,py+vx*.92,px+vx,py+vy);
-            ctx.quadraticCurveTo(px+vy*.92,py-vx*.92,px-vx,py-vy);ctx.fill();
-        };
-        if(leaf.flower){
-            // Uneven rounded magenta blooms echo the original cliff planting.
-            // Their size, aspect and highlights vary across each loose cluster.
-            ctx.fillStyle='#4a0033';ctx.beginPath();ctx.ellipse(p.x,p.y,r,r*leaf.aspect,leaf.angle,0,Math.PI*2);ctx.fill();
-            ctx.fillStyle='#ad0072';ctx.beginPath();ctx.ellipse(p.x-r*.12,p.y-r*.1,r*.77,r*leaf.aspect*.72,leaf.angle+.2,0,Math.PI*2);ctx.fill();
-            ctx.fillStyle='#ff33a3';ctx.beginPath();ctx.ellipse(p.x-r*.22,p.y-r*.18,r*.48,r*leaf.aspect*.48,leaf.angle-.18,0,Math.PI*2);ctx.fill();
-            if(leaf.bud){ctx.fillStyle='#ffdf77';ctx.beginPath();ctx.arc(p.x-r*.1,p.y-r*.15,Math.max(.8,r*.13),0,Math.PI*2);ctx.fill();}
+        const r=Math.min(62,scale*H/2*leaf.radius);
+        if(r<1.3||p.x<-r*2||p.x>W+r*2||p.y<-r||p.y>H+r*3)continue;
+        const {leaf:dark,tip}=malibu;
+        const x=p.x,y=p.y;
+        if(leaf.tree){
+            sceneLine([[x,y],[x-r*.1,y-r],[x+r*.23,y-r*1.65]],oceanRockPalette[6],Math.max(1,r*.14));
+            for(let j=0;j<4;j++)sceneEllipse(x+(j*.23-.21)*r,y-(1.14+j*.24)*r,r*.43,r*.27,dark,-.2);
+            sceneEllipse(x+r*.5,y-2*r,r*.36,r*.07,tip,-.22);
+        }else if(leaf.flower){
+            for(let j=0;j<5;j++){
+                const v=j*1.47+leaf.angle;
+                sceneEllipse(x+r*.54*Math.cos(v),y+r*.4*Math.sin(v),r*.48,r*.36,j%2?'#ce425e':'#ff8290',v);
+            }
+            sceneEllipse(x,y,r*.2,r*.18,'#ffcb71');
+        }else if(leaf.tuft){
+            sceneEllipse(x,y,r*.85,r*.22,'#461d3244');
+            for(let j=0;j<7;j++){
+                const a=(j-3)*.42,vx=r*Math.sin(a),vy=r*Math.cos(a)*(1+.31*Math.sin(j+leaf.angle));
+                scenePoly([[x-r*.13,y],[x+vx*.77,y-vy*.57],[x+vx,y-vy],[x+r*.08,y]],j%3?dark:tip);
+            }
         }else{
-            leafShape(1.35,leaf.dark?'#022111':'#042114');
-            leafShape(.98,leaf.dark?'#065228':'#108c4a',-.08,-.08);
-            leafShape(.54,leaf.dark?'#0b8f47':'#24c96e',-.16,-.17);
+            sceneEllipse(x,y,r,r*.49,dark,leaf.angle);
+            sceneEllipse(x,y-r*.27,r*.78,r*.17,tip,leaf.angle);
         }
     }
 }
 
-function makeOceanCliffVegetation() {
+function makeOceanCliffVegetation(){
     const foliage=Array.from({length:SEGMENT_COUNT},()=>[]);
-    let seed=0x4d414445;
-    const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-    // Broad, overlapping islands of growth have jagged edges and bare pockets.
-    // Fractional anchors and independent scatter remove segment/height rows.
-    for(let center=-8;center<SEGMENT_COUNT;center+=5+random()*18){
-        const u=.25+random()*3.15,width=.28+random()*.63,span=3+random()*9;
-        const phase=random()*Math.PI*2,bloom=random()<.31,dark=random()<.37;
-        const count=65+Math.floor(random()*100);
-        for(let j=0;j<count;j++){
-            const angle=random()*Math.PI*2,radius=Math.sqrt(random());
-            let z=center+Math.cos(angle)*radius*span;
-            const slope=u+Math.sin(angle)*radius*width+Math.sin((z-center)*.75+phase)*.16;
-            // Holes within a patch and satellite tufts give it an uneven outline.
-            if(random()<.14+Math.max(0,Math.sin(z*1.13+slope*4+phase))*.15)continue;
-            z=(z%SEGMENT_COUNT+SEGMENT_COUNT)%SEGMENT_COUNT;
-            const leaf={z:z%1,u:slope,radius:48+random()*105,
-                angle:-1.2+random()*2.4,aspect:.65+random()*.55,dark,
-                flower:bloom&&random()<.36,bud:random()<.16};
-            if(slope>=.06 && slope<=3.94)foliage[Math.floor(z)].push(leaf);
+    let seed=1273;
+    const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+    // Spilling bougainvillea, dry grass and rosettes sprout from the ledges.
+    for(let i=1;i<SEGMENT_COUNT;i+=4+Math.floor(rand()*10)){
+        const u=.82+Math.floor(rand()*3),vine=rand()<.4;
+        for(let j=0;j<12;j++){
+            const along=i+rand()*2.9;
+            const patch=foliage[Math.floor(along)%SEGMENT_COUNT];
+            patch.push({z:along%1,u:u+rand()*.16,radius:55+rand()*94,angle:rand()*1.7-.85,tuft:j%4===0});
+            if(vine)for(let k=0;k<6;k++){
+                patch.push({z:along%1,u:u-.075*k+.07*Math.sin(j+k),angle:rand()*2-1,
+                  radius:32+rand()*46,flower:rand()<.36});
+            }
         }
-    }
-    // New colonies climb higher faces and spill across the ground behind the rim.
-    // The original patches stay in place, with no shared row/height grid.
-    for(let center=-12;center<SEGMENT_COUNT;center+=10+random()*23){
-        const upper=random()<.7,u=upper?1.25+random()*4.8:.6+random()*2.7;
-        const width=.38+random()*.9,span=5+random()*12,phase=random()*Math.PI*2;
-        const bloom=random()<.24,dark=random()<.4,count=70+Math.floor(random()*65);
-        for(let j=0;j<count;j++){
-            const angle=random()*Math.PI*2,radius=Math.sqrt(random());
-            let z=center+Math.cos(angle)*radius*span;
-            const slope=u+Math.sin(angle)*radius*width+Math.sin((z-center)*.54+phase)*.22;
-            if(slope<.08||slope>6.8||random()<.2+Math.max(0,Math.sin(z*.77+slope*3+phase))*.13)continue;
-            z=(z%SEGMENT_COUNT+SEGMENT_COUNT)%SEGMENT_COUNT;
-            foliage[Math.floor(z)].push({z:z%1,u:slope,radius:48+random()*95,angle:-1.3+random()*2.6,
-                aspect:.65+random()*.6,dark,flower:bloom&&random()<.32,bud:random()<.12});
-        }
+        if(i%4===0)foliage[i].push({z:.3,u:4.02,tree:true,radius:460+rand()*470});
     }
     for(const leaves of foliage)leaves.sort((a,b)=>b.z-a.z);
     return foliage;
 }
-
 function oceanRockArchProfile() {
     return [[-1.22,0],[-1.28,0.32],[-1.25,0.62],[-1.05,0.86],[-0.65,1.06],[-0.14,1.11],[0.36,1.09],[0.84,0.95],[1.16,0.73],[1.27,0.38],[1.22,0]];
 }
@@ -11433,7 +11403,7 @@ function drawOceanRockTunnelSegment(x1,y1,w1,x2,y2,w2,p1Scale,p2Scale,index) {
     const far=(lane,h)=>({x:x2+lane*w2,y:y2-h*height*p2Scale*H/2});
     for(let j=0;j<profile.length-1;j++){
         const a=profile[j],b=profile[j+1];
-        const color=oceanRockPalette[j<3?1:j>7?3:6];
+        const color=j<3?'#462032':j>7?'#552843':'#23152e';
         paintOceanPolygon([near(...a),near(...b),far(...b),far(...a)],color,true);
         if(w2>12 && (index+j)%8===0){
             const mid=[(a[0]+b[0])*.5,(a[1]+b[1])*.5];
@@ -11736,24 +11706,174 @@ function drawOceanPier(x1,y1,w1,x2,y2,w2,p1Scale,p2Scale,index,anchor) {
                 y:y1+(y2-y1)*along-height*scale*H/2};
         });
         if(points.every(p=>p.x<-3)||points.every(p=>p.x>W+3)||points.every(p=>p.y<-3)||points.every(p=>p.y>H+3))continue;
-        paintOceanPolygon(points,face.color,true);
+        paintOceanPolygon(points,face.role==='window'&&malibu.night>.5&&face.color!=='#623d43'?'#ffbe56':face.color,true);
     }
+}
+
+const malibu={};
+function oceanFade(a,b,x){
+  const u=clamp((x-a)/(b-a),0,1);
+  return u*u*(3-2*u);
+}
+function oceanTint(day,sunset,night){
+  return interpolateColor(interpolateColor(day,sunset,malibu.dusk),night,malibu.night);
+}
+function oceanGlow(x,y,r,colour){
+  const g=ctx.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,colour);g.addColorStop(1,colour.slice(0,7)+'00');
+  sceneRect(x-r,y-r,2*r,2*r,g);
+}
+
+function drawMalibuSky(h,station,ts,p){
+  const dusk=oceanFade(.12,.445,p),night=oceanFade(.48,.73,p);
+  const t=ts*.001, unit=Math.min(W,H*.66),angle=station*Math.PI*2/SEGMENT_COUNT;
+  Object.assign(malibu,{dusk,night,t,unit,h});
+  malibu.sand=oceanTint('#ffdd99','#ec9b73','#634263');
+  malibu.wet=oceanTint('#cca381','#bc7376','#433e60');
+  malibu.foam=oceanTint('#fffbdf','#ffdebd','#79ede6');
+  malibu.leaf=oceanTint('#33605a','#443f50','#1a2037');
+  malibu.tip=oceanTint('#a9c079','#cd9561','#4a5775');
+  const evening=['#69334b','#a14558','#d66258','#8e4056','#f88b60','#ffc384','#573047'];
+  oceanRockPalette=OCEAN_ROCK_DAY.map((c,i)=>oceanTint(c,evening[i],OCEAN_ROCK_NIGHT[i]));
+  ctx.save();
+  const sky=ctx.createLinearGradient(0,0,0,h);
+  sky.addColorStop(0,oceanTint('#43307a','#2e1661','#070a24'));
+  sky.addColorStop(.44,oceanTint('#a86ca0','#a92175','#171443'));
+  sky.addColorStop(.77,oceanTint('#ff996e','#fb506c','#30316e'));
+  sky.addColorStop(.94,oceanTint('#ffcb80','#ff9255','#66528e'));
+  sky.addColorStop(1,oceanTint('#ffe9a4','#ffe171','#b46d98'));
+  sceneRect(0,0,W,h+1,sky);
+  if(night>0)for(const s of bgStars){
+    ctx.globalAlpha=night*(.66+.3*Math.sin(s.t+t*2));
+    sceneRect(s.x,s.y,1.3,1.3,'#daefff');
+  }
+  ctx.globalAlpha=1;
+  const sunX=W*(.60+.089*Math.sin(angle*2-.5));
+  const sunY=h-H*(.213-.38*p),r=unit*(.125+.029*dusk);
+  const mx=W*(.64+.07*Math.sin(angle*2)),my=h-H*(.10+.16*oceanFade(.62,.95,p));
+  if(p<.74){
+    ctx.save();ctx.globalAlpha=1-oceanFade(.53,.73,p);
+    oceanGlow(sunX,sunY,r*2.7,'#ffb32ece');
+    ctx.beginPath();ctx.arc(sunX,sunY,r,0,Math.PI*2);ctx.clip();
+    const sun=ctx.createLinearGradient(0,sunY-r,0,sunY+r);
+    sun.addColorStop(0,'#fffdd2');sun.addColorStop(.49,'#ffdb68');sun.addColorStop(1,'#ff5469');
+    sceneRect(sunX-r,sunY-r,2*r,r,sun);
+    for(let i=0;i<8;i++)sceneRect(sunX-r,sunY+r*i/8,2*r,r*(.116-i*.009),sun);
+    ctx.restore();
+  }
+  if(night>0){
+    ctx.globalAlpha=night;
+    oceanGlow(mx,my,unit*.31,'#70a7ff91');
+    const mr=unit*.065;
+    sceneEllipse(mx,my,mr,mr,'#fff8df');
+    for(let j=0;j<7;j++)sceneEllipse(mx+mr*Math.cos(j*2.7)*.57,my+mr*Math.sin(j*2.7)*.57,mr*(.09+j*.013),mr*.105,'#dad9ea88');
+  }
+  // Wisps of high cloud and receding coastal ranges leave open sea under the sun.
+  for(let i=0;i<14;i++){
+    const x=W*((i*.3819)%1+.08*Math.sin(angle)),y=h-unit*(.08+(i*17%31)*.009);
+    ctx.globalAlpha=(1-night)*(.14+.08*Math.sin(i));
+    scenePoly([[x-60,y],[x,y-1-i%5],[x+65,y-3],[x+30,y],[x+13,y+1]],'#fff0c8');
+  }
+  ctx.globalAlpha=1;
+  for(let j=0;j<3;j++){
+    const points=[[0,h+1]],end=.52-j*.12+.10*Math.sin(angle*3);
+    for(let i=0;i<=80;i++){
+      const u=i/80,v=u*12+Math.sin(angle)*2+j*15;
+      const height=(.11+.045*Math.sin(v)+.02*Math.sin(v*2.23)+.008*Math.cos(v*6.8)+.004*Math.sin(i*3))*(1-j*.2);
+      points.push([u*W,h-unit*height*(1-oceanFade(end-.35,end,u))]);
+    }
+    points.push([W,h+1]);
+    ctx.globalAlpha=.36+.23*j;
+    scenePoly(points,oceanTint('#914c69','#76164e','#101635'));
+  }
+  ctx.globalAlpha=1;
+  // Water and broken reflections form a single plane behind the winding shoreline.
+  const sea=ctx.createLinearGradient(0,h,0,h+.25*H);
+  sea.addColorStop(0,oceanTint('#5078a6','#a44977','#252861'));
+  sea.addColorStop(.13,oceanTint('#177e9b','#70447d','#142756'));
+  sea.addColorStop(.42,oceanTint('#18bcb7','#3b6595','#105073'));
+  sea.addColorStop(.8,oceanTint('#75dfc5','#42a5a6','#126070'));
+  sceneRect(0,h,W,H-h,sea);
+  const light=night>.5?mx:sunX,bright=night>.5?'#bceaff':'#fff4ad';
+  for(let j=0;j<116;j++){
+    const d=j/116,phase=j*13.4+t*1.35;
+    const y=h+H*.22*d*d+Math.sin(phase)*.7;
+    const len=unit*(.003+d*.038);
+    ctx.globalAlpha=.16+.18*Math.sin(j*2.4+t)**2;
+    sceneRect(W*((j*.618)%1)+len*Math.sin(phase),y,len*2,.55+d,'#ebffff');
+    const x=light+unit*(.05+.127*d)*Math.sin(j*24.8)*Math.cos(phase*.28);
+    ctx.globalAlpha=(1-d*.69)*(.4+.55*Math.cos(phase)**2)*(1-.8*Math.sin(night*Math.PI));
+    sceneRect(x-len,y,len*(2+Math.cos(j)),1.2+d,bright);
+  }
+  ctx.globalAlpha=1;
+  if(station>100&&station<470)drawMalibuPoint(station,h,unit,t,night);
+  ctx.restore();
+}
+
+function drawMalibuPoint(station,h,unit,t,night){
+  const x=W*(.165+(station-255)*.0021);
+  if(x>W+unit*.25||x<-unit*.5)return;
+  beginChapterSprite(x,h+unit*.032,unit/420);
+  const shadow=oceanTint('#574055','#67254f','#111933');
+  const sunlit=oceanTint('#dc8865','#da5252','#474474');
+  scenePoly([[-180,0],[-180,-48],[-112,-36],[-85,-19],[-52,-23],[-36,-31],[11,-30],[35,-26],[52,-8],[74,-4],[86,0]],shadow);
+  scenePoly([[-50,-23],[-36,-31],[11,-30],[35,-26],[52,-8],[74,-4],[33,-8],[23,-21],[26,-4],[6,-10],[3,-25]],sunlit);
+  for(let k=0;k<6;k++){
+    const u=-75+k*8;
+    sceneRect(u,-30,2,13,shadow);sceneEllipse(u,-31,4,8+5*Math.sin(k*7),shadow);
+  }
+  sceneRect(-29,-42,27,12,'#ffc586');
+  scenePoly([[-33,-42],[-24,-50],[-8,-50],[0,-42]],'#ac3f44');
+  sceneRect(-24,-39,6,9,shadow);
+  scenePoly([[-10,-30],[-5,-78],[5,-78],[10,-30]],night>.75?'#b5bad7':'#fff1c8');
+  scenePoly([[-10,-30],[-5,-78],[-2,-78],[-3,-30]],'#ad7a83');
+  sceneRect(-7,-61,14,7,'#dd434c');
+  for(const y of [-68,-48,-37])sceneRect(1,y,2,4,shadow);
+  sceneRect(-9,-81,18,4,shadow);sceneRect(-6,-91,12,10,shadow);
+  sceneRect(-4,-90,8,7,'#ffe691');scenePoly([[-10,-91],[0,-98],[10,-91]],'#c23c49');
+  sceneRect(-.7,-103,1.4,8,shadow);
+  if(night>0){
+    ctx.globalAlpha=night;
+    const dx=Math.cos(t*.8)*290,beam=ctx.createLinearGradient(0,-86,dx,-70);
+    beam.addColorStop(0,'#fff3af99');beam.addColorStop(1,'#fff3af00');
+    scenePoly([[0,-88],[dx,-98],[dx,-43],[0,-84]],beam);
+    oceanGlow(0,-86,24,'#ffefa9');
+    for(let j=0;j<6;j++)sceneRect(-5+Math.sin(t*2+j)*4,j*2,8,1,'#ffc982');
+  }
+  ctx.globalAlpha=1;
+  for(const [a,b] of [[56,1],[93,.58],[111,.37]]){
+    scenePoly([[a-14*b,1],[a-5*b,-13*b],[a+6*b,-10*b],[a+15*b,1]],shadow);
+    for(let j=0;j<18;j++){
+      const u=(t*.59+j*.017+a)%1;
+      ctx.globalAlpha=(1-u)*.84;
+      sceneEllipse(a+Math.cos(j*4)*b*(9+14*u),-b*4*u*(1-u)*(j%6+2)*2,2,1.4,malibu.foam);
+    }
+    ctx.globalAlpha=.69;sceneEllipse(a,1,18*b,1,malibu.foam);
+  }
+  ctx.restore();
 }
 
 function getOceanShoreLane(index) {
-    const distance=Math.abs(index-OCEAN_PIER_CENTER);
-    return distance<55?3.8-1.1*(1+Math.cos(Math.PI*distance/55))*.5:3.8;
+  const d=Math.abs(index-OCEAN_PIER_CENTER);
+  return d<55?3.8-1.1*(1+Math.cos(Math.PI*d/55))*.5:3.8+.16*Math.sin(index*Math.PI*22/SEGMENT_COUNT)*oceanFade(55,92,d);
 }
-
-function drawOceanWaterSegment(x1,y1,w1,x2,y2,w2,isAlt,index) {
-    const cut=clamp((player.z+64-segments[index].worldZReal)/SEGMENT_LENGTH,0,1);
-    const shore1=x1+w1*getOceanShoreLane(index+cut),shore2=x2+w2*getOceanShoreLane(index+1);
-    ctx.fillStyle=interpolateColor(isAlt?'#1a416b':'#122d4f',isAlt?'#060e18':'#040a12',currentProgressRatio);
-    trapezoid(shore1,y1,W,shore2,y2,W);
-    if(!isAlt && index%12===0){
-        ctx.fillStyle='rgba(33,212,253,.25)';
-        trapezoid(shore1+w1*.25,y1,shore1+w1*.70,shore2+w2*.25,y2,shore2+w2*.70);
+function drawMalibuShore(roads){
+  const {t,foam}=malibu;
+  for(let i=roads.length-1;i>=0;i--){
+    const {rx1,rx2,y1,y2,w1,w2,segIdx:k}=roads[i];
+    const a=rx1+w1*getOceanShoreLane(k),b=rx2+w2*getOceanShoreLane(k+1);
+    if((a>W&&b>W)||Math.max(a+2*w1,b+2*w2)<0||y1<malibu.h)continue;
+    const wave=(u,f)=>.38+.19*Math.sin(t*1.82+f+u*Math.PI*26/SEGMENT_COUNT)+.102*Math.cos(u*Math.PI*118/SEGMENT_COUNT-t);
+    for(let j=0;j<2;j++){
+      const x=a+w1*(j*.65+wave(k,j*3)),z=b+w2*(j*.65+wave(k+1,j*3));
+      ctx.globalAlpha=j?.32:.62;
+      scenePoly([[a,y1],[x,y1],[z,y2],[b,y2]],j?'#75e8d4':malibu.wet);
+      ctx.globalAlpha=(j?.55:.97)*(.76+.22*Math.sin(k*.5+t));
+      sceneLine([[x,y1],[z,y2]],foam,Math.min(5,1.3+w2*.032));
+      if(w2>14)sceneEllipse(z+.035*w2,y2,Math.max(1,w2*.043),.84,foam);
     }
+  }
+  ctx.globalAlpha=1;
 }
 
 function drawOceanBeachSpot(x,y,scale,kind,seed) {
@@ -27332,7 +27452,7 @@ function drawRoadSegment(x1, y1, w1, x2, y2, w2, isAlt, isStart, isBridge, p1Sca
         const cut=clamp((player.z+64-segments[segIdx].worldZReal)/SEGMENT_LENGTH,0,1);
         const beachR1=x1+w1*getOceanShoreLane(segIdx+cut);
         const beachR2=x2+w2*getOceanShoreLane(segIdx+1);
-        ctx.fillStyle=isAlt?'#eac68a':'#dfbe81';
+        ctx.fillStyle=malibu.sand;
         trapezoid(beachL1,y1,beachR1,beachL2,y2,beachR2);
 
         // Stratified headlands and attached vegetation share the road's depth.
@@ -30413,103 +30533,102 @@ function drawCoastalOldTreeSprite(sx,sy,sc,ts,approach,night=0) {
   ctx.restore();
 }
 
-function drawSailboatSprite(sx,sy,sc,variant=0,night=0) {
-    if(sc*65<4)return;
-    beginChapterSprite(sx,sy,sc);
-    const sails=[['#00e5ce','#ff46b7'],['#ffe5b6','#36d3de'],['#f49cca','#efe6bf']][variant%3];
-    const poly=(points,color)=>paintOceanPolygon(points.map(([x,y])=>({x,y})),color);
-    // The familiar two curved sails remain, above a shaded cream hull.
-    poly([[-35,-10],[30,-10],[15,0],[-25,0]],night>.7?'#86929f':'#f5dcb9');
-    poly([[-35,-10],[30,-10],[24,-7],[-32,-7]],'#de608e');
-    poly([[-20,-11],[3,-11],[0,-17],[-13,-17]],'#526879');
-    ctx.fillStyle='#133144';ctx.fillRect(-14,-15,11,3);
-    ctx.strokeStyle='#cddddd';ctx.lineWidth=1.3;
-    ctx.beginPath();ctx.moveTo(-5,-10);ctx.lineTo(-5,-90);ctx.stroke();
-    ctx.fillStyle=sails[0];ctx.beginPath();ctx.moveTo(-6,-85);
-    ctx.quadraticCurveTo(-19,-55,-29,-25);ctx.lineTo(-6,-25);ctx.closePath();ctx.fill();
-    ctx.fillStyle=sails[1];ctx.beginPath();ctx.moveTo(-3,-70);
-    ctx.quadraticCurveTo(11,-45,19,-20);ctx.lineTo(-3,-20);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='rgba(255,250,223,.55)';ctx.lineWidth=.6;
-    ctx.beginPath();ctx.moveTo(-7,-64);ctx.lineTo(-22,-39);ctx.moveTo(-2,-52);ctx.lineTo(12,-30);ctx.stroke();
-    ctx.strokeStyle='#9db5bc';ctx.lineWidth=.7;
-    ctx.beginPath();ctx.moveTo(-5,-89);ctx.lineTo(-31,-10);ctx.moveTo(-5,-89);ctx.lineTo(26,-10);ctx.stroke();
-    ctx.restore();
+// The bearing of a mooring depends on distance travelled around the bay.
+// Nearby hulls move across the view faster than sails out past the breakwater.
+function oceanBerthProjection(boat,station,h,unit){
+  const u=(station-boat.at)/100,d=boat.depth;
+  const scale=unit*.0116*d/Math.hypot(1,u*.78);
+  const x=W*(.54+u*(.29+.37*d))-player.x*scale*2.7;
+  const y=h+H*(boat.at<400?.078:.044)*d*scale/(unit*.0116);
+  return {x,y,width:scale*boat.length};
 }
-
-function drawOceanBoatSprite(sx,sy,pixelsPerMetre,boat,night=0) {
-    const size=pixelsPerMetre*boat.length;
-    if(size<4)return;
-    ctx.save();ctx.translate(sx,sy);
-    // Anchored boats have small local ripples, rather than a moving wake.
-    ctx.strokeStyle=night>.7?'rgba(75,161,197,.22)':'rgba(138,217,230,.34)';
-    ctx.lineWidth=Math.max(.6,pixelsPerMetre*.05);
-    for(let i=0;i<3;i++){
-        ctx.beginPath();ctx.ellipse(0,pixelsPerMetre*(.08+i*.16),size*(.43-i*.07),pixelsPerMetre*(.08+i*.025),0,.15,Math.PI-.15);ctx.stroke();
-    }
-    ctx.scale(boat.heading,1);
-    if(boat.kind==='sailboat'){
-        drawSailboatSprite(0,0,size/65,boat.variant,night);ctx.restore();return;
-    }
-    ctx.scale(size,size);
-    const poly=(points,color)=>paintOceanPolygon(points.map(([x,y])=>({x,y})),color);
-    const accent=['#24bfc1','#df709e','#7697d1'][boat.variant%3];
-    const hull=night>.7?'#a1a6b7':'#f7e6cf',light=night>.7?'#c4cad5':'#fff2dd';
-    const glass=night>.7?'#284c68':'#17394c';
-    const rail=(points)=>{
-        ctx.strokeStyle=night>.7?'#8d99aa':'#d1d9d8';ctx.lineWidth=.007;ctx.beginPath();
-        for(let i=0;i<points.length;i++){const [x,y]=points[i];if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);}ctx.stroke();
-    };
-    if(boat.kind==='motorboat'){
-        // Open runabout: low windshield, cockpit, bench and an outboard engine.
-        poly([[-.48,-.12],[.25,-.11],[.5,-.18],[.41,-.045],[.30,0],[-.40,0]],hull);
-        poly([[-.43,-.065],[.39,-.07],[.33,-.035],[-.41,-.03]],accent);
-        poly([[-.31,-.12],[.22,-.12],[.11,-.19],[-.24,-.19]],'#40566b');
-        poly([[.07,-.14],[.17,-.14],[.08,-.31],[-.05,-.31]],'#80c6d0');
-        poly([[-.27,-.15],[-.10,-.15],[-.10,-.23],[-.25,-.23]],'#deb498');
-        poly([[-.47,-.07],[-.55,-.07],[-.55,-.22],[-.49,-.22]],'#263544');
-        rail([[.17,-.16],[.40,-.18],[.47,-.21]]);
+function drawAnchoredBoat(boat,station,h,unit,t){
+  const {x,y,width:w}=oceanBerthProjection(boat,station,h,unit);
+  if(x<-w||x>W+w)return;
+  const phase=t*1.35+boat.at, bob=w*.009*Math.sin(phase),night=malibu.night;
+  beginChapterSprite(x,y+bob,w/200);
+  const white=oceanTint('#fff9dc','#ffe2b7','#abb8db');
+  const shade=oceanTint('#afc3cf','#d99493','#485783');
+  const dark='#14223d',glass=night>.53?'#ffbf74':'#224469';
+  const yacht=boat.kind==='yacht',sail=boat.kind==='sailboat';
+  sceneEllipse(0,2,94,5,'#12234188');
+  for(let i=0;i<8;i++){
+    ctx.globalAlpha=.52-i*.054;
+    sceneRect(-88+11*i+Math.sin(phase+i)*9,5+i*3,146-i*12,2,i%2?white:shade);
+    if(night>.4)sceneRect(14+Math.cos(phase+i)*13,5+i*3,12,2,'#ffb35b');
+  }
+  ctx.globalAlpha=1;
+  ctx.scale(boat.heading,1);
+  ctx.rotate(Math.sin(phase*.79)*.018);
+  // Transom, flared bow, navy rubbing strake and a recessed swim step.
+  scenePoly([[-92,-30],[-69,-37],[100,-40],[81,-10],[54,0],[-60,0],[-91,-9]],white);
+  scenePoly([[-92,-30],[-65,-25],[-59,0],[-91,-9]],shade);
+  scenePoly([[-92,-17],[-62,-11],[65,-12],[92,-25],[83,-11],[61,-4],[-60,-3],[-91,-11]],dark);
+  sceneLine([[-88,-30],[-65,-25],[50,-30],[99,-40]],shade,2);
+  if(sail){
+    sceneLine([[-63,-32],[8,-232],[95,-39]],white,2);
+    sceneRect(5,-233,5,205,white);
+    scenePoly([[-42,-33],[-26,-54],[22,-54],[38,-37]],white);
+    sceneRect(-22,-50,37,8,glass);
+    if(boat.sailing){
+      scenePoly([[-87,-65],[1,-226],[1,-63]],white);
+      scenePoly([[14,-202],[89,-57],[14,-64]],'#ff8260');
+      scenePoly([[-75,-85],[-63,-108],[1,-106],[1,-85]],'#28bbb7');
     }else{
-        // The pointed bow, shaded hull and teak deck read as a solid boat.
-        poly([[-.5,-.135],[.27,-.135],[.5,-.20],[.39,-.045],[.25,0],[-.43,0]],hull);
-        poly([[-.47,-.065],[.40,-.075],[.36,-.04],[-.45,-.035]],accent);
-        poly([[-.5,-.14],[.27,-.14],[.47,-.20],[.22,-.19],[-.43,-.19]],'#c99b72');
-        poly([[-.33,-.15],[.23,-.15],[.14,-.31],[-.22,-.31]],light);
-        poly([[-.21,-.29],[.10,-.29],[.18,-.20],[-.30,-.20]],glass);
-        poly([[-.12,-.29],[-.105,-.29],[-.16,-.20],[-.175,-.20]],'#d5d6d1');
-        poly([[.045,-.29],[.06,-.29],[.115,-.20],[.10,-.20]],'#d5d6d1');
-        if(boat.kind==='yacht'){
-            // Flybridge, shaded overhang, radar arch and a small stern flag.
-            poly([[-.25,-.315],[.12,-.315],[.085,-.355],[-.20,-.355]],hull);
-            poly([[-.25,-.315],[.12,-.315],[.11,-.30],[-.27,-.30]],'#767d90');
-            poly([[-.17,-.355],[-.05,-.355],[-.06,-.405],[-.16,-.405]],glass);
-            rail([[-.26,-.355],[-.26,-.40],[.07,-.40],[.09,-.355]]);
-            rail([[-.10,-.40],[-.10,-.47],[.025,-.47],[.05,-.40]]);
-            ctx.fillStyle='#d5dfdf';ctx.fillRect(-.04,-.51,.075,.026);
-            rail([[-.43,-.19],[-.43,-.32]]);
-            poly([[-.43,-.32],[-.52,-.30],[-.43,-.27]],accent);
-            // Aft sunbed and swimming platform make the stern distinct.
-            poly([[-.43,-.19],[-.30,-.19],[-.31,-.235],[-.41,-.235]],'#dfa1af');
-            poly([[-.50,-.025],[-.57,-.025],[-.57,-.055],[-.50,-.065]],'#ac805f');
-        }else{
-            poly([[-.24,-.315],[.16,-.315],[.13,-.345],[-.21,-.345]],accent);
-            rail([[-.08,-.34],[-.07,-.43]]);
-        }
-        for(let j=0;j<(boat.kind==='yacht'?5:3);j++){
-            const x=-.31+j*.115;ctx.fillStyle=glass;ctx.beginPath();ctx.ellipse(x,-.10,.025,.013,0,0,Math.PI*2);ctx.fill();
-        }
-        rail([[-.46,-.17],[-.46,-.23],[-.34,-.23]]);
-        rail([[.18,-.20],[.43,-.25],[.46,-.23]]);
-        for(const x of[.22,.32,.42])rail([[x,-.18],[x,-.24]]);
-        if(night>.45){
-            ctx.fillStyle='rgba(255,221,157,.78)';ctx.fillRect(-.20,-.245,.035,.015);ctx.fillRect(.02,-.245,.035,.015);
-        }
+      sceneRect(-68,-77,73,11,dark);sceneRect(-68,-79,74,3,white);
+      scenePoly([[10,-228],[40,-216],[10,-210]],'#ff5849');
     }
-    // Navigation lights stay on the boat; no scene-wide flashing or bloom.
-    ctx.fillStyle='#e8668c';ctx.beginPath();ctx.arc(-.40,-.145,.009,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#69dfc7';ctx.beginPath();ctx.arc(.34,-.18,.009,0,Math.PI*2);ctx.fill();
-    ctx.restore();
+    if(night>.4)sceneEllipse(7,-233,4,4,'#ffeeb9');
+  }else{
+    // Wraparound windscreen and the sunlit starboard cabin.
+    scenePoly([[-67,-26],[-47,-58],[11,-61],[58,-33],[29,-28]],white);
+    scenePoly([[-50,-41],[-41,-54],[-9,-55],[-14,-42]],glass);
+    scenePoly([[-9,-42],[-4,-55],[9,-55],[39,-39]],glass);
+    scenePoly([[12,-55],[42,-40],[49,-40],[19,-55]],'#75b2bf');
+    scenePoly([[-63,-57],[-49,-65],[11,-65],[27,-58],[-41,-56]],yacht?white:dark);
+    sceneRect(-56,-58,78,3,shade);
+    scenePoly([[-98,-12],[-91,-16],[-65,-10],[-78,-6],[-104,-9]],'#c68057');
+    for(let i=0;i<4;i++)sceneEllipse(-39+i*23,-19-i,5,2.7,glass);
+    sceneLine([[32,-34],[34,-44],[96,-53],[94,-40]],white,2);
+    if(yacht){
+      scenePoly([[-49,-64],[-44,-74],[-16,-74],[-13,-83],[-1,-83],[9,-65]],dark);
+      sceneLine([[-42,-65],[-57,-93],[-42,-93],[-27,-66]],white,5);
+      sceneLine([[-48,-92],[-47,-106]],dark,2);
+      sceneRect(-57,-102,20,6,white);
+      sceneLine([[-86,-32],[-86,-61]],white,2);
+      scenePoly([[-86,-60],[-107,-55],[-86,-49]],'#fb5a46');
+      sceneRect(-81,-38,17,8,'#ff7662');
+      // Sun deck and swimmer at the ladder. A tender rides on its own line.
+      if(night<.65){
+        for(const [a,b] of [[44,-44],[62,-47]]){
+          const dy=malibu.dusk*6;
+          sceneEllipse(a,b-dy,4.5,5,'#673136');
+          sceneLine([[a,b+3-dy],[a+8,b+5],[a+17,b+3]],'#dd704d',5);
+        }
+        sceneLine([[-99,-10],[-99,3],[-90,3],[-90,-8]],white,2);
+        const j=4*Math.sin(phase);
+        sceneEllipse(-104,-16+j,4,4,'#622435');
+        sceneLine([[-103,-12+j],[-105,-3],[-99,0]],'#fc9966',5);
+        sceneLine([[-106,-11+j],[-96,-12]],'#ffba7d',3);
+      }
+      const dx=Math.cos(phase)*5;
+      sceneLine([[-97,-9],[-118+dx,4],[-132+dx,1]],white,1.8);
+      sceneEllipse(-149+dx,3,23,5,white);
+      sceneRect(-165+dx,-2,32,4,dark);
+    }else{
+      sceneLine([[-56,-35],[-56,-67],[10,-65]],dark,3);
+      scenePoly([[-71,-64],[-57,-74],[1,-74],[19,-64]],'#192f56');
+      sceneEllipse(-76,-31,6,6,'#904943');
+      sceneLine([[-77,-25],[-81,-13],[-100,-11],[-103,1]],'#ffa970',5);
+    }
+    if(night>.3){
+      oceanGlow(-27,-47,34,'#ffa45e94');
+      sceneEllipse(-48,yacht?-104:-74,2.7,2.7,'#fff6b8');
+      sceneRect(-88,-28,5,3,'#ff5a47');
+    }
+  }
+  ctx.restore();
 }
-
 function drawWindsurferSprite(sx, sy, sc, ts, seed = 0) {
   const wsc = sc * 0.45; // sleek and appropriately scaled relative to yacht/sailboat
   ctx.save();
@@ -30937,247 +31056,111 @@ function drawBeachVolleyballSprite(sx, sy, sc, ts) {
   ctx.restore();
 }
 
-function drawClassicBeachJeep(sx,sy,sc,color) {
-    sc*=.85;if(sc<.025)return;
-    beginChapterSprite(sx,sy,sc);
-    const poly=(pts,c)=>paintOceanPolygon(pts.map(([x,y])=>({x,y})),c);
-    ctx.fillStyle='rgba(18,12,26,.28)';ctx.beginPath();ctx.ellipse(0,0,89,7,0,0,Math.PI*2);ctx.fill();
-    poly([[-78,-20],[61,-20],[69,-35],[61,-49],[15,-49],[10,-30],[-35,-30],[-37,-43],[-77,-43]],color);
-    poly([[61,-20],[78,-25],[78,-46],[51,-51],[69,-35]],'#633e48');
-    poly([[15,-49],[61,-49],[69,-42],[19,-42]],shadeColor(color,40));
-    ctx.fillStyle='#273044';ctx.fillRect(-36,-45,17,16);ctx.fillRect(-9,-46,17,16);
-    ctx.strokeStyle='#dfcdb6';ctx.lineWidth=4;
-    ctx.beginPath();ctx.moveTo(-56,-30);ctx.lineTo(-56,-78);ctx.lineTo(8,-78);
-    ctx.moveTo(-56,-78);ctx.lineTo(-30,-80);ctx.lineTo(31,-80);
-    ctx.moveTo(8,-78);ctx.lineTo(15,-48);ctx.moveTo(31,-80);ctx.lineTo(40,-49);ctx.stroke();
-    poly([[11,-75],[29,-76],[36,-51],[17,-51]],'#65a6b0');
-    ctx.fillStyle='#172432';ctx.beginPath();ctx.ellipse(-79,-39,10,15,0,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='#292237';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-83,-19);ctx.lineTo(76,-19);ctx.stroke();
-    for(const x of[-49,48]){
-        ctx.fillStyle='#111421';ctx.beginPath();ctx.arc(x,-14,14,0,Math.PI*2);ctx.fill();
-        ctx.strokeStyle='#665b6e';ctx.lineWidth=3;ctx.stroke();
-        ctx.fillStyle='#e9bc89';ctx.beginPath();ctx.arc(x,-14,7,0,Math.PI*2);ctx.fill();
-        ctx.fillStyle='#393a4b';ctx.beginPath();ctx.arc(x,-14,3,0,Math.PI*2);ctx.fill();
+// Short wheelbase, open doors, exposed roll cage. Looking across the front
+// of the patrol truck and across the rear of the parked surf wagon.
+function drawClassicBeachJeep(sx,sy,sc,patrol,party=false){
+  if(sc<.025||sx-W>sc*190||sx<-sc*190)return;
+  beginChapterSprite(sx,sy,sc*1.03);
+  const dark='#15172a',rim='#d1d1cb',steel='#555569';
+  const red=patrol?'#ed3335':'#ffb622',top=patrol?'#ff7850':'#ffe77d',deep=patrol?'#a1112f':'#bd5224';
+  const seat=patrol?'#4b3546':'#ebc495';
+  const wheel=(x,y,r=17)=>{
+    sceneEllipse(x-4,y,r*.92,r,dark);
+    sceneEllipse(x+2,y,r*.86,r,'#101020');
+    sceneEllipse(x+2,y,r*.68,r*.84,'#303042');
+    sceneEllipse(x+2,y,r*.49,r*.59,rim);
+    sceneEllipse(x+2,y,r*.37,r*.45,steel);
+    for(let k=0;k<6;k++){
+      const a=k*Math.PI/3;
+      sceneEllipse(x+2+Math.cos(a)*r*.31,y+Math.sin(a)*r*.37,1.35,1.6,dark);
     }
-    ctx.fillStyle='#1c2432';ctx.fillRect(63,-42,12,20);
-    ctx.strokeStyle='#dbb98e';ctx.lineWidth=1;
-    for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(64+i*1.5,-40);ctx.lineTo(64+i*1.5,-25);ctx.stroke();}
-    for(const [x,y]of[[59,-42],[76,-43]]){ctx.fillStyle='#ffe7a8';ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fill();}
-    ctx.fillStyle='#f3c496';ctx.fillRect(-82,-37,5,7);
-    ctx.strokeStyle='#e16fa8';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-71,-26);ctx.lineTo(39,-26);ctx.stroke();
-    ctx.restore();
-}
-
-function drawBeachJeepSprite(sx, sy, sc) {
-  const w = ~~(sc * 150); if (w < 6) return;
-  const h = ~~(sc * 100);
-  
-  ctx.save();
-  // Shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  ctx.beginPath();
-  ctx.ellipse(sx, sy, sc * 85, sc * 12, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Wheels - bulky off-road tires
-  const whRadius = sc * 18;
-  const whYL = sy;
-  const wheelLX = sx - sc * 43;
-  const wheelRX = sx + sc * 43;
-  
-  const drawOffroadWheel = (wx) => {
-    // Outer tire (dark black/purple)
-    ctx.fillStyle = '#0a0512';
-    ctx.strokeStyle = '#21d4fd'; // neon outer ring
-    ctx.lineWidth = Math.max(1.5, sc * 3.5);
-    ctx.beginPath();
-    ctx.arc(wx, whYL, whRadius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    
-    // Chunky treads
-    ctx.strokeStyle = 'rgba(33, 212, 253, 0.4)';
-    ctx.lineWidth = Math.max(1, sc * 2);
-    for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
-      ctx.beginPath();
-      ctx.moveTo(wx + Math.cos(a) * (whRadius - sc * 3), whYL + Math.sin(a) * (whRadius - sc * 3));
-      ctx.lineTo(wx + Math.cos(a) * whRadius, whYL + Math.sin(a) * whRadius);
-      ctx.stroke();
-    }
-
-    // Inner rim (neon pink)
-    ctx.fillStyle = '#ff007f';
-    ctx.beginPath();
-    ctx.arc(wx, whYL, whRadius * 0.55, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Center hub cap (cyan)
-    ctx.fillStyle = '#00ffd2';
-    ctx.beginPath();
-    ctx.arc(wx, whYL, whRadius * 0.25, 0, Math.PI * 2);
-    ctx.fill();
+    sceneEllipse(x+2,y,3.2,3.9,rim);
   };
-
-  drawOffroadWheel(wheelLX);
-  drawOffroadWheel(wheelRX);
-
-  // Buggy Body (Sleek synthwave offroad shape)
-  // Coordinates are relative to sx (center), sy (ground)
-  const bodyY = sy - sc * 14;
-  
-  ctx.fillStyle = '#ff007f';
-  ctx.strokeStyle = '#ff00c1';
-  ctx.lineWidth = Math.max(1.5, sc * 3);
-  
-  ctx.beginPath();
-  // Front nose (left)
-  ctx.moveTo(sx - sc * 65, bodyY);
-  // Hood slanting up to windshield base
-  ctx.lineTo(sx - sc * 24, bodyY - sc * 14);
-  // Dashboard / dashboard top
-  ctx.lineTo(sx - sc * 14, bodyY - sc * 14);
-  // Cut down into cockpit
-  ctx.lineTo(sx - sc * 14, bodyY - sc * 3);
-  // Seating floor
-  ctx.lineTo(sx + sc * 18, bodyY - sc * 3);
-  // Up to back rear deck
-  ctx.lineTo(sx + sc * 22, bodyY - sc * 18);
-  // Rear deck / spoiler-like tail
-  ctx.lineTo(sx + sc * 62, bodyY - sc * 18);
-  // Down to rear bumper
-  ctx.lineTo(sx + sc * 66, bodyY);
-  // Bottom chassis line
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Side decorative neon-cyan styling line/decal!
-  ctx.strokeStyle = '#00ffd2';
-  ctx.lineWidth = Math.max(1.2, sc * 2.2);
-  ctx.beginPath();
-  ctx.moveTo(sx - sc * 55, bodyY - sc * 3);
-  ctx.lineTo(sx - sc * 26, bodyY - sc * 10);
-  ctx.lineTo(sx + sc * 15, bodyY - sc * 10);
-  ctx.lineTo(sx + sc * 55, bodyY - sc * 12);
-  ctx.stroke();
-
-  // Draw Driver in Cockpit
-  // Let's draw a cool head & torso with sunglasses driving!
-  const driverX = sx + sc * 2;
-  const driverY = bodyY - sc * 3;
-  const headR = sc * 6;
-  
-  ctx.save();
-  // Driver body (neon clothing)
-  ctx.fillStyle = '#00ffd2';
-  ctx.beginPath();
-  ctx.rect(driverX - sc * 5, driverY - sc * 12, sc * 10, sc * 12);
-  ctx.fill();
-  
-  // Driver head
-  ctx.fillStyle = '#ffcca3';
-  ctx.beginPath();
-  ctx.arc(driverX, driverY - sc * 17, headR, 0, Math.PI * 2);
-  ctx.fill();
-  
-  // Cool sunglasses
-  ctx.fillStyle = '#0a0512';
-  ctx.fillRect(driverX - sc * 4.5, driverY - sc * 18, sc * 7.5, sc * 2.2);
-  
-  // Hair blowing in wind
-  ctx.fillStyle = '#ffe259';
-  ctx.beginPath();
-  ctx.arc(driverX + sc * 2, driverY - sc * 18, headR * 0.9, Math.PI * 1.5, Math.PI * 0.5, false);
-  ctx.lineTo(driverX + sc * 11, driverY - sc * 16);
-  ctx.closePath();
-  ctx.fill();
-
-  // Steering wheel
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = Math.max(1, sc * 2.2);
-  ctx.beginPath();
-  ctx.arc(driverX - sc * 8, driverY - sc * 9, sc * 4, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-
-  // Slanted Windshield
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = Math.max(1.2, sc * 2.5);
-  ctx.beginPath();
-  ctx.moveTo(sx - sc * 16, bodyY - sc * 14);
-  ctx.lineTo(sx - sc * 5, bodyY - sc * 42); // Leaning back nicely
-  ctx.stroke();
-  
-  // Windshield blue-cyan glass tint
-  ctx.fillStyle = 'rgba(33, 212, 253, 0.22)';
-  ctx.beginPath();
-  ctx.moveTo(sx - sc * 16, bodyY - sc * 14);
-  ctx.lineTo(sx - sc * 5, bodyY - sc * 42);
-  ctx.lineTo(sx + sc * 5, bodyY - sc * 42);
-  ctx.lineTo(sx - sc * 6, bodyY - sc * 14);
-  ctx.closePath();
-  ctx.fill();
-
-  // Roll cage bar behind seating
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = Math.max(1.5, sc * 3);
-  ctx.beginPath();
-  ctx.moveTo(sx + sc * 20, bodyY - sc * 18);
-  ctx.lineTo(sx + sc * 14, bodyY - sc * 44);
-  ctx.lineTo(sx + sc * 8, bodyY - sc * 44);
-  ctx.moveTo(sx + sc * 14, bodyY - sc * 44);
-  ctx.lineTo(sx + sc * 28, bodyY - sc * 18);
-  ctx.stroke();
-
-  // Surfboard elegantly mounted diagonally on top!
-  ctx.save();
-  ctx.translate(sx + sc * 4, bodyY - sc * 42);
-  ctx.rotate(-0.08); // Sleek slight angle
-  
-  ctx.fillStyle = '#00ffd2'; // Neon cyan main board
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = Math.max(1, sc * 2);
-  ctx.beginPath();
-  ctx.ellipse(0, 0, sc * 48, sc * 6.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  
-  // Neon pink stringer/accent stripe down the center
-  ctx.fillStyle = '#ff007f';
-  ctx.beginPath();
-  ctx.ellipse(0, 0, sc * 48, sc * 1.8, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Side exhaust pipe (rugged buggy detail)
-  ctx.strokeStyle = '#e0e0e0';
-  ctx.lineWidth = Math.max(1, sc * 2.5);
-  ctx.beginPath();
-  ctx.moveTo(sx - sc * 12, bodyY + sc * 2);
-  ctx.lineTo(sx + sc * 40, bodyY + sc * 2);
-  ctx.lineTo(sx + sc * 48, bodyY - sc * 3); // angled upward tip
-  ctx.stroke();
-
-  // Headlight glow
-  ctx.save();
-  const lightX = sx - sc * 65;
-  const lightY = bodyY - sc * 7;
-  const hGlow = ctx.createRadialGradient(lightX, lightY, 2, lightX - sc * 100, lightY + sc * 15, sc * 120);
-  hGlow.addColorStop(0, 'rgba(255, 239, 140, 0.45)');
-  hGlow.addColorStop(0.3, 'rgba(255, 239, 140, 0.15)');
-  hGlow.addColorStop(1, 'rgba(255, 239, 140, 0)');
-  ctx.fillStyle = hGlow;
-  ctx.beginPath();
-  ctx.moveTo(lightX, lightY);
-  ctx.lineTo(lightX - sc * 130, lightY - sc * 45);
-  ctx.lineTo(lightX - sc * 130, lightY + sc * 75);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-
+  for(let i=0;i<2;i++){
+    const y=-14+i*10;
+    sceneLine([[-158,y-4],[-98,y-5],[-40,y-2],[40,y]],'#76393744',4);
+  }
+  sceneEllipse(0,-5,96,9,'#43203670');
+  if(!patrol)ctx.scale(-1,1);
+  wheel(-46,-22);wheel(57,-24);
+  sceneRect(-74,-30,139,14,dark);
+  // Windshield, rear bench, padded bars, steering wheel.
+  scenePoly([[-67,-41],[-37,-55],[48,-57],[26,-32],[-61,-31]],dark);
+  sceneLine([[-44,-41],[-26,-77],[10,-78],[23,-49]],dark,6);
+  for(const x of [-38,-7,7]){
+    const y=x===7?-5:0;
+    scenePoly([[x,-34],[x-6,y-61],[x+5,y-63],[x+12,-35]],seat);
+    sceneRect(x-5,y-69,10,9,seat);
+    sceneLine([[x-4,y-60],[x,-42]],'#fff4cf77',2);
+  }
+  sceneLine([[-63,-46],[-38,-74],[-33,-78],[-22,-78],[-20,-44]],dark,5);
+  sceneLine([[-37,-76],[-27,-80],[6,-80],[13,-76]],dark,5);
+  sceneLine([[-63,-46],[-38,-74]],steel,1.5);
+  sceneLine([[17,-39],[13,-53],[10,-55],[15,-58],[24,-52]],dark,3);
+  scenePoly([[28,-49],[18,-77],[50,-81],[61,-53]],'#497e95',dark);
+  scenePoly([[21,-75],[35,-77],[51,-54],[40,-53]],'#99e1dd');
+  sceneLine([[29,-48],[18,-77],[50,-81],[61,-53]],dark,3.2);
+  sceneLine([[25,-53],[23,-62],[17,-62]],dark,2);
+  sceneRect(13,-65,8,7,dark);
+  // Tub, lowered door opening and hood.
+  scenePoly([[-74,-48],[-35,-47],[-30,-33],[19,-34],[26,-50],[64,-49],[63,-17],[-74,-20]],red);
+  scenePoly([[26,-50],[58,-57],[90,-55],[63,-46]],top);
+  scenePoly([[63,-46],[90,-55],[89,-28],[63,-19]],deep);
+  sceneLine([[-73,-45],[-38,-44],[-32,-31],[19,-32],[25,-46],[62,-45]],top,2.4);
+  sceneRect(-37,-28,67,6,patrol?'#fff5c3':'#f45c45');
+  sceneRect(-29,-18,53,4,steel);
+  for(const x of [-49,44]){
+    sceneLine([[x-21,-19],[x-16,-36],[x+11,-36],[x+19,-23]],dark,7);
+    wheel(x,-16,17);
+  }
+  if(patrol){
+    sceneRect(-76,-68,4,25,dark);
+    sceneLine([[-75,-62],[-80,-101]],dark,1.4);
+    sceneEllipse(-75,-41,8,16,dark);
+    scenePoly([[64,-43],[89,-51],[89,-33],[64,-25]],red);
+    for(let i=0;i<7;i++)sceneLine([[71+i*1.8,-40-i*.58],[71+i*1.8,-30-i*.58]],dark,1.2);
+    for(const [x,y] of [[63,-43],[83,-49]]){
+      sceneRect(x,y,7,9,dark);sceneRect(x+1,y+1,5,6,'#fff6bd');sceneRect(x,y+9,6,2,'#ffb432');
+    }
+    sceneLine([[60,-18],[92,-28]],dark,6);
+    sceneLine([[60,-20],[92,-30]],steel,1.4);
+    sceneRect(-70,-45,10,3,'#fff4b4');
+    ctx.fillStyle=deep;ctx.font='bold 6px sans-serif';ctx.fillText('LIFEGUARD',-23,-22.6);
+    sceneLine([[-65,-52],[-38,-51]],'#ffdd3d',6);
+    sceneRect(-62,-54,5,4,'#fffccc');
+    // Lifeguard watching the swimmers, standing clear of the asphalt.
+    sceneEllipse(110,-4,18,3,'#62403d88');
+    sceneLine([[107,-27],[105,-5],[101,-4]],'#cd7554',5);
+    sceneLine([[115,-26],[116,-6],[121,-4]],'#f7a16b',5);
+    scenePoly([[105,-37],[117,-37],[121,-20],[113,-20],[111,-26],[109,-20],[102,-20]],'#d51f32');
+    scenePoly([[101,-55],[118,-55],[116,-36],[105,-36]],'#f9ae6d');
+    sceneLine([[103,-53],[98,-42],[105,-38]],'#bc6746',4);
+    sceneLine([[117,-52],[122,-48],[127,-58],[119,-61]],'#ffc88a',4);
+    sceneEllipse(111,-61,5.6,7,'#f3a268');
+    sceneLine([[106,-64],[109,-67],[115,-66]],'#5a2833',5);
+    sceneRect(111,-64,7,3,dark);
+    sceneLine([[102,-42],[94,-18]],'#ffcc16',6);
+  }else{
+    scenePoly([[63,-46],[90,-55],[90,-27],[63,-19]],deep);
+    sceneLine([[60,-18],[91,-26]],dark,6);
+    wheel(77,-43,18);
+    sceneRect(61,-32,7,5,'#ff4933');
+    sceneRect(-63,-59,21,11,'#1cc5bb');sceneRect(-63,-60,21,3,'#fffde4');
+    sceneEllipse(-12,-63,68,6,'#ffffe2',-.24);
+    sceneLine([[-69,-49],[43,-77]],'#f14767',2.2);
+    sceneLine([[-36,-76],[-27,-45]],dark,5);
+    if(party){
+      sceneRect(-52,-76,14,24,'#36bbc8');sceneRect(-52,-57,14,3,'#fff1c8');
+      if(player.lap>1)sceneLine([[87,-33],[108,-51],[108,-28]],red,5);
+    }
+  }
+  if(malibu.night>0){
+    ctx.globalAlpha=malibu.night*.68;
+    sceneRect(62,-32,6,4,'#ff7242');
+    oceanGlow(64,-30,19,'#ff754293');
+  }
   ctx.restore();
 }
-
 function drawIllegalBeachParty(sx, sy, sc, ts) {
   ctx.save();
   
@@ -31605,16 +31588,74 @@ function drawBeachActivitySprite(sx,sy,sc,ts,kind,shoreOffset=0,approach=0) {
   ctx.restore();
 }
 
-function drawBeachPartySprite(sx, sy, sc, ts, nightParty = player.lap >= 3) {
+function drawMalibuParty(x,y,sc,ts,lap){
+  beginChapterSprite(x,y,sc);
+  const t=ts*.001,stage=lap===3;
+  const skin='#ee9961',ink='#301738';
+  const bulb=['#ffbe53','#ffe8a6','#ff8080','#78f7ed'];
+  // Catenary lights. The two end posts remain on the beach side of the road.
+  sceneLine([[-73,0],[-76,-120]],'#683541',4);
+  sceneLine([[131,0],[134,-120]],'#683541',4);
+  const string=[];
+  for(let i=0;i<15;i++){
+    const u=i/14,X=-76+210*u,Y=-118+Math.sin(u*Math.PI)*(stage?15:28);
+    string.push([X,Y]);
+    if(stage||i<9){
+      oceanGlow(X,Y+4,10,'#ffc554a8');
+      sceneEllipse(X,Y+4,2.4,3.8,bulb[i%4]);
+    }
+  }
+  sceneLine(string,ink,1.3);
+  // Firelight on the sand.
+  sceneEllipse(117,1,35,7,'#ff91286e');
+  oceanGlow(117,-8,32,'#ff6926ab');
+  for(let i=0;i<6;i++)sceneEllipse(102+i*6,2+Math.sin(i)*2,4,2,ink);
+  for(let i=0;i<7;i++){
+    const u=t*8+i*2.7;
+    scenePoly([[107+i*3,0],[111+i*3+Math.sin(u)*3,-13-Math.cos(u)*7],[116+i*3,0]],i%2?'#ffcd49':'#ff6238');
+  }
+  if(stage){
+    // Saxophonist in a white jacket.
+    ctx.translate(81,1);
+    sceneLine([[-8,1],[-3,-24],[3,-24],[10,1]],ink,6);
+    ctx.rotate(.08*Math.sin(t*5));
+    sceneEllipse(0,-38,8,15,'#fef0d6');
+    sceneEllipse(0,-55,5,7,skin);
+    sceneRect(-9,-61,18,3,ink);sceneRect(-5,-66,10,6,ink);sceneRect(0,-57,8,3,ink);
+    sceneLine([[4,-51],[10,-50],[9,-44],[18,-24],[22,-26],[21,-33]],'#ffca42',3.3);
+    scenePoly([[19,-28],[15,-37],[25,-37],[23,-28]],'#ffe269');
+    sceneEllipse(20,-37,6,2,'#95462a');
+    sceneLine([[-5,-44],[1,-35],[12,-40]],'#ffdfad',4.5);
+  }else{
+    // A pair carrying the first speaker from the truck.
+    const step=Math.sin(t*4);
+    ctx.translate(87+step*4,0);
+    for(const dir of [-1,1]){
+      const a=dir*17;
+      for(const leg of [-1,1])sceneLine([[a,-20],[a+leg*step*6,-9],[a+leg*step*9,0]],skin,4.7);
+      sceneRect(a-5,-38,11,19,dir<0?'#29a9ae':'#c53b59');
+      sceneEllipse(a,-44,5.5,6.6,skin);sceneRect(a-6,-51,12,5,ink);
+      sceneLine([[a,-36],[a-dir*7,-24]],skin,4);
+    }
+    sceneRect(-10,-34,20,27,ink);
+    sceneEllipse(0,-18,8,8,'#67607c');sceneEllipse(0,-18,5,5,ink);
+  }
+  ctx.restore();
+}
+
+
+function drawBeachPartySprite(sx, sy, sc, ts, nightParty = player.lap >= 3, lap = player.lap) {
   const h = ~~(sc * 120); if (h < 5) return;
   
   // Select the scene for this occurrence of the beach, including the next lap
   // already visible across the start line. Keep the night scene after finishing.
   if (currentLevel === 2 && nightParty) {
     drawIllegalBeachParty(sx, sy, sc, ts);
+    drawMalibuParty(sx,sy,sc,ts,3);
     return;
   }
   
+  if(lap===2)drawMalibuParty(sx,sy,sc,ts,2);
   ctx.save();
   // Shadow
   ctx.fillStyle = 'rgba(0,0,0,0.25)';
@@ -31722,261 +31763,57 @@ function drawBeachPartySprite(sx, sy, sc, ts, nightParty = player.lap >= 3) {
   ctx.restore();
 }
 
-function drawBeachBarSprite(sx, sy, sc, ts) {
-  const w = ~~(sc * 180); if (w < 8) return;
-  const h = ~~(sc * 130);
-  
-  ctx.save();
-  // Shadow on sand
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  ctx.beginPath();
-  ctx.ellipse(sx, sy, sc * 110, sc * 15, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Draw Tiki / Bamboo Pillars (4 pillars)
-  ctx.strokeStyle = '#dfa15f'; // bamboo color
-  ctx.lineWidth = Math.max(2, sc * 4.5);
-  const leftX = sx - sc * 65;
-  const rightX = sx + sc * 65;
-  const midLeftX = sx - sc * 20;
-  const midRightX = sx + sc * 20;
-  const barTopY = sy - sc * 50;
-  const roofBottomY = sy - sc * 80;
-  
-  // Pillars to roof
-  ctx.beginPath();
-  ctx.moveTo(leftX, sy); ctx.lineTo(leftX, roofBottomY);
-  ctx.moveTo(rightX, sy); ctx.lineTo(rightX, roofBottomY);
-  ctx.moveTo(midLeftX, sy); ctx.lineTo(midLeftX, roofBottomY);
-  ctx.moveTo(midRightX, sy); ctx.lineTo(midRightX, roofBottomY);
-  ctx.stroke();
-
-  // Horizontal bamboo braces
-  ctx.beginPath();
-  ctx.moveTo(leftX - sc * 5, barTopY); ctx.lineTo(rightX + sc * 5, barTopY);
-  ctx.moveTo(leftX - sc * 5, roofBottomY); ctx.lineTo(rightX + sc * 5, roofBottomY);
-  ctx.stroke();
-
-  // Bar counter base (enclosed front panel, beautiful neon synthwave style)
-  ctx.fillStyle = '#140526';
-  ctx.strokeStyle = '#00ffd2'; // neon cyan glowing rim
-  ctx.lineWidth = Math.max(1.5, sc * 3);
-  ctx.beginPath();
-  ctx.moveTo(leftX, sy);
-  ctx.lineTo(rightX, sy);
-  ctx.lineTo(rightX - sc * 10, barTopY);
-  ctx.lineTo(leftX + sc * 10, barTopY);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Decorative diagonal neon stripes on the bar counter front panel!
-  ctx.strokeStyle = '#ff00c1'; // neon pink accents
-  ctx.lineWidth = Math.max(1, sc * 2);
-  for (let offset = -40; offset <= 40; offset += 20) {
-    ctx.beginPath();
-    ctx.moveTo(sx + sc * offset - sc * 5, sy - sc * 5);
-    ctx.lineTo(sx + sc * offset + sc * 5, barTopY + sc * 5);
-    ctx.stroke();
+// Painted-board kiosks share the same sun-bleached timber and canvas trim.
+function drawBeachBarSprite(x,y,sc,ts,ice=false){
+  if(sc<.04||x>W+sc*150||x<-sc*150)return;
+  beginChapterSprite(x,y,sc*(ice?.68:.91));
+  const post='#864142',awning=ice?'#d9446b':'#008f90',ivory='#ffecb8',ink='#30243c';
+  sceneEllipse(0,0,96,10,'#592b464f');
+  sceneRect(-58,-82,124,75,post);
+  sceneRect(-51,-78,113,51,ink);
+  for(let j=0;j<12;j++){
+    const b=-48+j*9;
+    sceneRect(b,-64,5,9,['#ba4641','#80bb97','#f1b458'][j%3]);
+    sceneRect(b+1,-68,2,5,ivory);
   }
-
-  // Bar Patrons (sitting on stools)
-  // Let's draw 2 stools
-  const stool1X = sx - sc * 40;
-  const stool2X = sx + sc * 40;
-  const stoolH = sc * 26;
-  
-  const drawStoolAndPatron = (stX, idx) => {
-    // Stool legs
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = Math.max(1, sc * 2);
-    ctx.beginPath();
-    ctx.moveTo(stX - sc * 6, sy);
-    ctx.lineTo(stX, sy - stoolH);
-    ctx.moveTo(stX + sc * 6, sy);
-    ctx.lineTo(stX, sy - stoolH);
-    ctx.stroke();
-    // Stool seat
-    ctx.fillStyle = '#ff007f';
-    ctx.fillRect(stX - sc * 8, sy - stoolH, sc * 16, sc * 3);
-    
-    // Draw Patron
-    const patronOptions = idx === 0 
-      ? { skin: '#ffcca3', clothing: '#00ffd2', hair: '#ffe259' }
-      : { skin: '#ffcca3', clothing: '#ffe259', hair: '#ff00c1' };
-    drawBeachPerson(stX, sy - stoolH + sc * 2, sc, 'sitting', patronOptions);
-  };
-
-  drawStoolAndPatron(stool1X, 0);
-  drawStoolAndPatron(stool2X, 1);
-
-  // Bartender behind the counter
-  drawBeachPerson(sx, barTopY + sc * 30, sc, 'standing', { skin: '#e0ae85', clothing: '#ff00c1', hair: '#00ffd2', wave: true });
-
-  // Thatched Tiki Roof (warm/glowing synthwave purple-magenta triangular thatch)
-  ctx.fillStyle = '#ff007f';
-  ctx.beginPath();
-  ctx.moveTo(leftX - sc * 20, roofBottomY);
-  ctx.lineTo(rightX + sc * 20, roofBottomY);
-  ctx.lineTo(sx, sy - sc * 125);
-  ctx.closePath();
-  ctx.fill();
-  
-  // Roof texture strokes
-  ctx.strokeStyle = '#ffe259';
-  ctx.lineWidth = Math.max(1, sc * 2);
-  ctx.beginPath();
-  for (let r = -70; r <= 70; r += 14) {
-    ctx.moveTo(sx + sc * r, roofBottomY);
-    ctx.lineTo(sx + sc * r * 0.1, sy - sc * 120);
+  sceneRect(-54,-55,119,4,'#db8a56');
+  sceneRect(-61,-80,6,75,'#cd774f');sceneRect(61,-80,6,75,'#d39054');
+  for(let i=0;i<10;i++){
+    const X=-85+i*17,col=i%2?awning:ivory;
+    scenePoly([[X,-76],[X+17,-76],[(X+17)*.72,-98],[X*.72,-98]],col);
+    sceneEllipse(X+8.5,-76,8.5,6,col);
   }
-  ctx.stroke();
-
-  // Glowing "BAR" Neon Sign on the roof!
-  ctx.fillStyle = '#140526';
-  ctx.strokeStyle = '#ff00c1';
-  ctx.lineWidth = Math.max(1, sc * 2.5);
-  ctx.fillRect(sx - sc * 25, roofBottomY - sc * 24, sc * 50, sc * 15);
-  ctx.strokeRect(sx - sc * 25, roofBottomY - sc * 24, sc * 50, sc * 15);
-
-  ctx.fillStyle = (ts % 800 < 600) ? '#00ffd2' : '#304555'; // flashing neon effect
-  ctx.font = `bold ${~~(sc * 11)}px "JetBrains Mono", sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText("BAR", sx, roofBottomY - sc * 16.5);
-
+  sceneRect(-31,-112,62,20,ink);
+  sceneLine([[-31,-93],[-31,-112],[31,-112],[31,-93],[-31,-93]],'#ffb16b',2);
+  ctx.fillStyle=ivory;ctx.font='bold 14px sans-serif';ctx.textAlign='center';
+  ctx.fillText(ice?'ICE':'MALIBU',0,-97);
+  drawBeachPerson(5,0,1.12,'standing',{skin:'#e0ae85',clothing:ivory,hair:'#532734',wave:true});
+  for(let i=0;i<15;i++)sceneRect(-67+i*9,-34,10,34,i%2?awning:ice?'#ef6780':'#22aaa2');
+  sceneRect(-74,-37,148,6,ivory);
+  sceneLine([[-65,-6],[65,-6]],post,3);
+  if(ice){
+    scenePoly([[-13,-125],[13,-125],[0,-108]],'#e99150');
+    for(let i=0;i<3;i++)sceneEllipse((i-1)*10,i===1?-139:-128,11,11,[ivory,'#ff649b','#a1f0c9'][i]);
+  }else{
+    for(const a of [-43,41]){
+      sceneLine([[a,6],[a,-17]],post,5);
+      sceneEllipse(a,-15,11,3.8,ink);
+      drawBeachPerson(a,-15,.93,'sitting',{skin:'#ffba7d',clothing:a<0?'#ed4e54':ivory,hair:'#4f273c'});
+    }
+  }
+  if(malibu.night>0){
+    ctx.globalAlpha=malibu.night;
+    oceanGlow(0,-55,76,'#ffb84e8c');
+    for(let i=-4;i<=4;i++)sceneEllipse(i*16,-70,2,3,'#ffdb78');
+  }
   ctx.restore();
 }
-
-function drawBeachIcecreamSprite(sx, sy, sc, ts) {
-  const w = ~~(sc * 150); if (w < 8) return;
-  const h = ~~(sc * 120);
-  
-  ctx.save();
-  // Shadow on sand
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
-  ctx.beginPath();
-  ctx.ellipse(sx, sy, sc * 90, sc * 13, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Seller behind counter (drawn first so the counter covers their lower half)
-  drawBeachPerson(sx, sy, sc, 'standing', { skin: '#ffcca3', clothing: '#ffe259', hair: '#00ffd2' });
-
-  // Main Booth Counter Base (covers lower body of seller)
-  const boothL = sx - sc * 50;
-  const boothR = sx + sc * 50;
-  const boothH = sc * 32;
-  const boothY = sy - boothH;
-  
-  ctx.fillStyle = '#0a1d33';
-  ctx.strokeStyle = '#ff00c1';
-  ctx.lineWidth = Math.max(1.5, sc * 3);
-  ctx.fillRect(boothL, boothY, sc * 100, boothH);
-  ctx.strokeRect(boothL, boothY, sc * 100, boothH);
-
-  // Pillars on left and right supporting the roof
-  ctx.strokeStyle = '#ff00c1';
-  ctx.lineWidth = Math.max(1.5, sc * 2.5);
-  ctx.beginPath();
-  ctx.moveTo(boothL + sc * 5, boothY);
-  ctx.lineTo(boothL + sc * 5, sy - sc * 65);
-  ctx.moveTo(boothR - sc * 5, boothY);
-  ctx.lineTo(boothR - sc * 5, sy - sc * 65);
-  ctx.stroke();
-
-  // Striped Awning (Eisstand-Markise)
-  const awnY = sy - sc * 72;
-  const awnH = sc * 14;
-  const numStripes = 8;
-  const stripeW = sc * 100 / numStripes;
-  
-  for (let i = 0; i < numStripes; i++) {
-    ctx.fillStyle = (i % 2 === 0) ? '#ff00c1' : '#ffffff';
-    ctx.fillRect(boothL + i * stripeW, awnY, stripeW + 0.5, awnH);
-  }
-  
-  // Awning scalloped bottom edge
-  ctx.fillStyle = '#ff00c1';
-  for (let i = 0; i < numStripes; i++) {
-    ctx.beginPath();
-    ctx.arc(boothL + i * stripeW + stripeW/2, awnY + awnH, stripeW/2, 0, Math.PI);
-    ctx.fill();
-  }
-
-  // Giant Glowing Ice Cream Cone Mascot on Roof!
-  const coneTopY = awnY - sc * 16;
-  ctx.fillStyle = '#dfa15f'; // cone waffle color
-  ctx.beginPath();
-  ctx.moveTo(sx - sc * 10, coneTopY);
-  ctx.lineTo(sx + sc * 10, coneTopY);
-  ctx.lineTo(sx, coneTopY + sc * 18);
-  ctx.closePath();
-  ctx.fill();
-  
-  // Waffle grid lines
-  ctx.strokeStyle = '#8b5a2b';
-  ctx.lineWidth = 0.8;
-  ctx.beginPath();
-  ctx.moveTo(sx - sc*5, coneTopY); ctx.lineTo(sx + sc*5, coneTopY + sc*10);
-  ctx.moveTo(sx + sc*5, coneTopY); ctx.lineTo(sx - sc*5, coneTopY + sc*10);
-  ctx.stroke();
-
-  // Ice Cream Scoops: 2 glowing scoops!
-  const scoopR = sc * 9;
-  // Lower scoop: pink/strawberry
-  const scoopY1 = coneTopY - sc * 5;
-  const gradPink = ctx.createRadialGradient(sx, scoopY1, 1, sx, scoopY1, scoopR);
-  gradPink.addColorStop(0, '#ff33a3');
-  gradPink.addColorStop(1, '#ff007f');
-  ctx.fillStyle = gradPink;
-  ctx.beginPath();
-  ctx.arc(sx, scoopY1, scoopR, 0, Math.PI * 2);
-  ctx.fill();
-  
-  // Upper scoop: cyan/mint
-  const scoopY2 = scoopY1 - sc * 10;
-  const gradCyan = ctx.createRadialGradient(sx - sc * 2, scoopY2 - sc * 2, 1, sx, scoopY2, scoopR * 0.8);
-  gradCyan.addColorStop(0, '#00ffd2');
-  gradCyan.addColorStop(1, '#00a896');
-  ctx.fillStyle = gradCyan;
-  ctx.beginPath();
-  ctx.arc(sx - sc * 2, scoopY2, scoopR * 0.85, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Customers in front of ice cream stand
-  // Customer 1: standing and waiting for ice cream
-  drawBeachPerson(sx - sc * 32, sy, sc, 'standing', { skin: '#e0ae85', clothing: '#00ffd2', hair: '#ff00c1' });
-  // Customer 2: sitting nearby propped up on a beach chair eating ice cream
-  ctx.fillStyle = '#ff00ffd2';
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = Math.max(1, sc * 2);
-  // Beach chair line
-  ctx.beginPath();
-  ctx.moveTo(sx + sc * 22, sy);
-  ctx.lineTo(sx + sc * 45, sy - sc * 15);
-  ctx.lineTo(sx + sc * 55, sy);
-  ctx.stroke();
-  
-  drawBeachPerson(sx + sc * 32, sy - sc * 1, sc, 'sitting', { skin: '#ffcca3', clothing: '#ff00c1', hair: '#ffe259' });
-
-  // Lit-up "ICE" sign on the front counter base panel!
-  ctx.fillStyle = '#140526';
-  ctx.fillRect(sx - sc * 25, sy - sc * 22, sc * 50, sc * 14);
-  ctx.strokeStyle = '#00ffd2';
-  ctx.lineWidth = Math.max(1, sc * 2);
-  ctx.strokeRect(sx - sc * 25, sy - sc * 22, sc * 50, sc * 14);
-  
-  ctx.fillStyle = (ts % 1000 < 800) ? '#ff00ffd2' : '#304555';
-  ctx.font = `bold ${~~(sc * 10)}px "JetBrains Mono", sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText("ICE", sx, sy - sc * 15);
-
-  ctx.restore();
-}
-
 function drawStrandedWhaleSprite(sx, sy, sc, ts, rx2 = null, w = null) {
-  // Let's make the whale colossally large (Blue Whale!)
+  function whaleBlue(y,r){
+    const g=ctx.createLinearGradient(0,y-r*27,0,y+r*10);
+    g.addColorStop(0,'#83bfd6');g.addColorStop(.38,'#477dab');g.addColorStop(1,'#24365c');
+    return g;
+  }
   const wsc = sc * 2.4;
   ctx.save();
 
@@ -32104,8 +31941,15 @@ function drawStrandedWhaleSprite(sx, sy, sc, ts, rx2 = null, w = null) {
     ctx.restore();
   }
 
-  // Determine current round state of the whale
-  const isSaved = (player.lap === 3);
+  function whaleTail(r){
+    ctx.scale(r,r);
+    for(const dir of [-1,1]){
+      ctx.save();ctx.scale(1,dir);
+      ctx.beginPath();ctx.moveTo(-4,1);ctx.quadraticCurveTo(-3,-11,11,-16);
+      ctx.bezierCurveTo(8,-10,13,-5,2,0);ctx.fillStyle=dir>0?'#62a3c6':'#385987';ctx.fill();ctx.restore();
+    }
+  }
+  const isSaved = (player.lap >= 3);
 
   if (!isSaved) {
     // ------------------ ROUND 1 & 2: STRANDED ON THE BEACH ------------------
@@ -32138,7 +31982,7 @@ function drawStrandedWhaleSprite(sx, sy, sc, ts, rx2 = null, w = null) {
     // Bottom belly curve
     ctx.bezierCurveTo(cx + r * 5, cy + r * 18, cx - r * 25, cy + r * 18, cx - r * 35, cy + r * 2);
     ctx.closePath();
-    ctx.fillStyle = '#547c9e'; // Premium steel/slate blue-grey back color
+    ctx.fillStyle = whaleBlue(cy,r); // Premium steel/slate blue-grey back color
     ctx.fill();
 
     // 3. White Underbelly (Sophisticated light grey-blue off-white)
@@ -32169,16 +32013,7 @@ function drawStrandedWhaleSprite(sx, sy, sc, ts, rx2 = null, w = null) {
     // 6. Symmetrical Tail Fluke Lobes (Schwanzflosse)
     ctx.save();
     ctx.translate(cx + r * 42, cy - r * 18);
-    // Draw top lobe
-    ctx.fillStyle = '#618cb0';
-    ctx.beginPath();
-    ctx.ellipse(r * 4, -r * 6, r * 9, r * 5, -Math.PI / 4, 0, Math.PI * 2);
-    ctx.fill();
-    // Draw bottom lobe
-    ctx.fillStyle = '#496f90';
-    ctx.beginPath();
-    ctx.ellipse(r * 4, r * 3, r * 9, r * 5, Math.PI / 4, 0, Math.PI * 2);
-    ctx.fill();
+    whaleTail(r);
     ctx.restore();
 
     // 7. Front Flipper
@@ -32302,7 +32137,7 @@ function drawStrandedWhaleSprite(sx, sy, sc, ts, rx2 = null, w = null) {
 
   } else {
     // ------------------ ROUND 3: SAVED & SWIMMING HAPPILY IN THE DEEP OCEAN ------------------
-    const oceanX = (rx2 !== null && w !== null) ? (rx2 + 4.4 * w) : (sx + sc * 160);
+    const oceanX = (rx2 !== null && w !== null) ? (rx2 + 5.65 * w) : (sx + sc * 160);
     const oceanY = sy - sc * 10 + Math.sin(ts / 350) * sc * 6;
     const tailWag = Math.sin(ts / 350) * 0.15;
     const r = wsc * 0.95;
@@ -32323,7 +32158,7 @@ function drawStrandedWhaleSprite(sx, sy, sc, ts, rx2 = null, w = null) {
     ctx.quadraticCurveTo(oceanX + r * 36, oceanY - r * 5, oceanX + r * 25, oceanY + r * 6);
     ctx.bezierCurveTo(oceanX + r * 5, oceanY + r * 18, oceanX - r * 25, oceanY + r * 18, oceanX - r * 35, oceanY + r * 2);
     ctx.closePath();
-    ctx.fillStyle = '#547c9e';
+    ctx.fillStyle = whaleBlue(oceanY,r);
     ctx.fill();
 
     // 3. White Underbelly
@@ -32355,16 +32190,7 @@ function drawStrandedWhaleSprite(sx, sy, sc, ts, rx2 = null, w = null) {
     ctx.save();
     ctx.translate(oceanX + r * 42, oceanY - r * 18);
     ctx.rotate(tailWag);
-    // Draw top lobe
-    ctx.fillStyle = '#618cb0';
-    ctx.beginPath();
-    ctx.ellipse(r * 4, -r * 6, r * 9, r * 5, -Math.PI / 4, 0, Math.PI * 2);
-    ctx.fill();
-    // Draw bottom lobe
-    ctx.fillStyle = '#496f90';
-    ctx.beginPath();
-    ctx.ellipse(r * 4, r * 3, r * 9, r * 5, Math.PI / 4, 0, Math.PI * 2);
-    ctx.fill();
+    whaleTail(r);
     ctx.restore();
 
     // 7. Front Flipper (with swimming animation)
@@ -32427,46 +32253,12 @@ function drawStrandedWhaleSprite(sx, sy, sc, ts, rx2 = null, w = null) {
       else if (activeCycle < 1400) blowProgress = 1.0;
       else blowProgress = 1.0 - (activeCycle - 1400) / 600;
 
-      const sprayHeight = r * 14 * blowProgress;
-      ctx.fillStyle = '#78c0ff';
-      ctx.strokeStyle = '#a4d4ff';
-      ctx.lineWidth = r * 0.8;
-
-      // Center droplet
-      ctx.beginPath();
-      ctx.moveTo(0, -r * 1.5);
-      ctx.bezierCurveTo(-r * 3.5, -sprayHeight * 0.5, -r * 4.5, -sprayHeight, 0, -sprayHeight);
-      ctx.bezierCurveTo(r * 4.5, -sprayHeight, r * 3.5, -sprayHeight * 0.5, 0, -r * 1.5);
-      ctx.fill();
-      ctx.stroke();
-
-      // Left curved droplet
-      ctx.beginPath();
-      ctx.moveTo(-r * 1, -r * 1.5);
-      ctx.bezierCurveTo(-r * 6.5, -sprayHeight * 0.4, -r * 9, -sprayHeight * 0.7, -r * 7.5, -sprayHeight * 0.8);
-      ctx.bezierCurveTo(-r * 4.5, -sprayHeight * 0.8, -r * 1.5, -sprayHeight * 0.4, -r * 1, -r * 1.5);
-      ctx.fill();
-      ctx.stroke();
-
-      // Right curved droplet
-      ctx.beginPath();
-      ctx.moveTo(r * 1, -r * 1.5);
-      ctx.bezierCurveTo(r * 6.5, -sprayHeight * 0.4, r * 9, -sprayHeight * 0.7, r * 7.5, -sprayHeight * 0.8);
-      ctx.bezierCurveTo(r * 4.5, -sprayHeight * 0.8, r * 1.5, -sprayHeight * 0.4, r * 1, -r * 1.5);
-      ctx.fill();
-      ctx.stroke();
-
-      // White highlights inside droplets
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.ellipse(0, -sprayHeight * 0.8, r * 0.9, r * 1.3, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(-r * 5.5, -sprayHeight * 0.65, r * 0.7, r * 1.0, -Math.PI/6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.ellipse(r * 5.5, -sprayHeight * 0.65, r * 0.7, r * 1.0, Math.PI/6, 0, Math.PI * 2);
-      ctx.fill();
+      for(let j=0;j<36;j++){
+        const f=(ts*.0019+j*.237)%1;
+        const x=(j%2?1:-1)*r*f*(3+j%11);
+        const y=-r*(2+blowProgress*(20+j%7)*4*f*(1-f));
+        sceneEllipse(x,y,r*(.27+f*.42),r*.84,'#ddfbffb0');
+      }
     }
     ctx.restore();
 
@@ -32630,12 +32422,12 @@ function render(ts) {
     const colorStep=Math.floor(progressRatio*64);
     if(colorStep!==hillsColorStep){hillsColorStep=colorStep;hillsFrameColors.clear();}
   }
-  if (currentLevel === 2) oceanRockPalette = OCEAN_ROCK_DAY.map((color, i) => interpolateColor(color, OCEAN_ROCK_NIGHT[i], progressRatio));
 
   if(isWorldCourse()){renderWorldCourse(activeWorldCourse());return;}
   worldDepthRenderer?.hide();
   if(currentLevel===LEVEL_ONYX)drawOnyxSky(horizonY,startSegIdx+percent);
   else if(currentLevel===LEVEL_COAST){drawCoastBackdrop(horizonY,startSegIdx+percent);}
+  else if(currentLevel===2){drawMalibuSky(horizonY,startSegIdx+percent,ts,progressRatio);drawOceanShootingStar(progressDist);}
   else if(currentLevel===LEVEL_ORBITAL){drawOrbitalBackdrop(horizonY);}
   else {
   const sunBuffer = sunR * 2, sunLoopW = W + sunBuffer * 2;
@@ -32650,21 +32442,6 @@ function render(ts) {
     const gradient = ctx.createLinearGradient(0, 0, 0, H * 0.6);
     [0, 0.3, 0.6, 0.85, 1].forEach((position, i) => gradient.addColorStop(position, colors[i]));
     ctx.fillStyle = gradient;
-  } else if (currentLevel === 2) {
-    const colorTop = interpolateColor('#42154c', '#070112', progressRatio);
-    const colorMidTop = interpolateColor('#721e5e', '#14022a', progressRatio);
-    const colorMid = interpolateColor('#c83e4a', '#2d064d', progressRatio);
-    const colorHorGlow = interpolateColor('#fda228', '#5b0d87', progressRatio);
-    const colorHorBase = interpolateColor('#ffe259', '#190e38', progressRatio);
-    
-    const currentSkyGrad = ctx.createLinearGradient(0, 0, 0, H * 0.6);
-    currentSkyGrad.addColorStop(0, colorTop);
-    currentSkyGrad.addColorStop(0.3, colorMidTop);
-    currentSkyGrad.addColorStop(0.6, colorMid);
-    currentSkyGrad.addColorStop(0.85, colorHorGlow);
-    currentSkyGrad.addColorStop(1, colorHorBase);
-    
-    ctx.fillStyle = currentSkyGrad;
   } else if (currentLevel === LEVEL_DREAM) {
     const zone = getDreamWorld(startSegIdx);
     const currentSkyGrad = ctx.createLinearGradient(0, 0, 0, H * 0.6);
@@ -32708,10 +32485,7 @@ function render(ts) {
 
   // Stars fade in as night progresses (only after sunset)
   let nightFactor = 0;
-  if (currentLevel === 2) {
-    // Starts fading in from progressRatio = 0.6, fully faded in at 0.9
-    nightFactor = clamp((progressRatio - 0.6) / 0.3, 0, 1.0);
-  } else if (currentLevel === LEVEL_HILLS) {
+  if (currentLevel === LEVEL_HILLS) {
     nightFactor = .03+.29*hillsEvening.night;
   } else if (currentLevel === LEVEL_DREAM) {
     const zone = getDreamWorld(startSegIdx);
@@ -32880,64 +32654,18 @@ function render(ts) {
     ctx.restore();
   }
   if (currentLevel !== LEVEL_DREAM && currentLevel !== LEVEL_SPACE && currentLevel !== LEVEL_HIGHWAY) {
-    const sunY = horizonY - H * 0.18 + (currentLevel === 2 ? progressRatio * H * 0.38 : currentLevel===LEVEL_HILLS?progressRatio*H*.33:0);
+    const sunY = horizonY - H * 0.18 + (currentLevel===LEVEL_HILLS?progressRatio*H*.33:0);
     ctx.save();
-    if (currentLevel === 2) {
-      // Sun fades out to exactly 0 by progressRatio = 0.70 (earlier sunset!)
-      ctx.globalAlpha = clamp((0.70 - progressRatio) / 0.70, 0, 1.0);
-    }
     if(currentLevel===LEVEL_HILLS)drawHillsStaticImage(sunCanvas,sunX-sunCanvas.width/2,sunY-sunCanvas.height/2);
     else ctx.drawImage(sunCanvas, sunX - sunCanvas.width/2, sunY - sunCanvas.height/2);
     ctx.restore();
   }
 
-  // Moon rendering (rises earlier in the final lap)
-  let moonRatio = 0;
-  let moonOpacity = 0;
-  let moonX = 0, moonY = 0;
-  const moonStartDist = 2.1 * TRACK_LENGTH;
-  const moonEndDist = 2.8 * TRACK_LENGTH;
-  if (currentLevel === 2 && progressDist >= moonStartDist) {
-    moonRatio = clamp((progressDist - moonStartDist) / (moonEndDist - moonStartDist), 0, 1.0);
-    // Moon fades in during the first half of its ascent/appearance
-    moonOpacity = clamp(moonRatio / 0.5, 0, 1.0);
-    
-    // Position of the moon in the sky, wrapping with parallax
-    const moonBuffer = moonR * 3, moonLoopW = W + moonBuffer * 2;
-    let mx = (W * 0.68) - (bgOffset * 0.15);
-    mx = ((mx + moonBuffer) % moonLoopW); if (mx < 0) mx += moonLoopW; mx -= moonBuffer;
-    moonX = mx;
-    
-    // Rises from below the horizon up to a gorgeous placement in the upper sky
-    moonY = horizonY + H * 0.1 - moonRatio * H * 0.38;
-
-    // Draw a massive glowing radial backdrop in the sky around the moon
-    if (moonRatio > 0) {
-      ctx.save();
-      const skyGlow = ctx.createRadialGradient(moonX, moonY, moonR * 0.5, moonX, moonY, moonR * 8.5);
-      skyGlow.addColorStop(0, `rgba(34, 212, 253, ${0.12 * moonOpacity})`);
-      skyGlow.addColorStop(0.5, `rgba(34, 212, 253, ${0.04 * moonOpacity})`);
-      skyGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = skyGlow;
-      ctx.beginPath();
-      ctx.arc(moonX, moonY, moonR * 8.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-    
-    // Draw the moon with its gorgeous crescent shape and aura glow
-    ctx.save();
-    ctx.globalAlpha = moonOpacity;
-    ctx.drawImage(moonCanvas, moonX - moonCanvas.width / 2, moonY - moonCanvas.height / 2);
-    ctx.restore();
-  }
-
-  if(currentLevel===2)drawOceanShootingStar(progressDist);
 
   if(currentLevel===LEVEL_SPACE)drawSpaceSky(horizonY,startSegIdx,chapterTime);
 
   // Distant Mountains & Landscapes
-  const mStroke = currentLevel === 2 ? interpolateColor('#2a0f62', '#120428', progressRatio) : (currentLevel === LEVEL_DREAM ? '#0c1a30' : '#2a0f62');
+  const mStroke = (currentLevel === LEVEL_DREAM ? '#0c1a30' : '#2a0f62');
   if (currentLevel === LEVEL_HILLS || currentLevel === LEVEL_HIGHWAY) {
     if(currentLevel===LEVEL_HILLS){ctx.fillStyle=hillsColor('#52334f');ctx.fillRect(0,horizonY,W,H-horizonY);}
     drawChapterBackdrop(horizonY, ts);
@@ -33041,18 +32769,7 @@ function render(ts) {
   
   if (currentLevel !== LEVEL_SPACE) {
     let currentHGlow;
-    if (currentLevel === 2) {
-      const baseColor = interpolateColor('#c83e4a', '#2d064d', progressRatio);
-      const match = baseColor.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
-      const r = match ? match[1] : 200;
-      const g = match ? match[2] : 62;
-      const b = match ? match[3] : 74;
-      const grad = ctx.createLinearGradient(0, -H * 0.08, 0, H * 0.12);
-      grad.addColorStop(0, `rgba(${r}, ${g}, ${b}, 0)`);
-      grad.addColorStop(0.5, `rgba(${r}, ${g}, ${b}, 0.35)`);
-      grad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
-      currentHGlow = grad;
-    } else if (currentLevel === LEVEL_HIGHWAY) {
+    if (currentLevel === LEVEL_HIGHWAY) {
       const grad = ctx.createLinearGradient(0, -H * 0.1, 0, H * 0.12);
       grad.addColorStop(0, 'rgba(126,65,186,0)'); grad.addColorStop(0.5, 'rgba(163,91,210,.18)'); grad.addColorStop(1, 'rgba(126,65,186,0)');
       currentHGlow = grad;
@@ -33068,14 +32785,7 @@ function render(ts) {
     ctx.fillRect(0, 0, W, H - horizonY);
   }
   
-  if (currentLevel === 2) {
-    const currentSeaColorTop = interpolateColor('rgba(42, 201, 255, 0.24)', 'rgba(20, 26, 85, 0.02)', progressRatio);
-    const seaG = ctx.createLinearGradient(0, 0, 0, H * 0.15);
-    seaG.addColorStop(0, currentSeaColorTop);
-    seaG.addColorStop(1, 'rgba(20, 26, 85, 0)');
-    ctx.fillStyle = seaG;
-    ctx.fillRect(0, 0, W, H * 0.15);
-  } else if (currentLevel === 1) {
+  if (currentLevel === 1) {
     ctx.fillStyle = seaGrad;
     ctx.fillRect(0, 0, W, H * 0.15);
   } else if (currentLevel === LEVEL_DREAM) {
@@ -33089,23 +32799,7 @@ function render(ts) {
     ctx.fillRect(0, 0, W, H * 0.15);
   }
   
-  if (currentLevel === 2) {
-    if (progressRatio < 0.95) {
-      const reflectAlpha = clamp((1.0 - progressRatio) * 0.28, 0, 0.28);
-      ctx.fillStyle = `rgba(255, 126, 87, ${reflectAlpha})`;
-      for (let i = 0; i < 11; i++) {
-        ctx.fillRect(sunX - sunR * 0.8 + i * 5, i * 5, sunR * 1.6 - i * 10, 2);
-      }
-    }
-    // Beautiful, shimmering cyber-cyan moon reflection on the ocean
-    if (moonRatio > 0) {
-      const moonReflectAlpha = moonOpacity * 0.25;
-      ctx.fillStyle = `rgba(34, 212, 253, ${moonReflectAlpha})`;
-      for (let i = 0; i < 9; i++) {
-        ctx.fillRect(moonX - moonR * 0.65 + i * 4, i * 4.5, moonR * 1.3 - i * 8, 2);
-      }
-    }
-  } else if (currentLevel === 1) {
+  if (currentLevel === 1) {
     ctx.fillStyle = 'rgba(255, 126, 87, 0.15)';
     for (let i = 0; i < 11; i++) {
       ctx.fillRect(sunX - sunR * 0.8 + i * 5, i * 5, sunR * 1.6 - i * 10, 2);
@@ -33365,29 +33059,10 @@ function render(ts) {
         s.depth=n;s.clipY=segmentClipY;s.segIdx=segIdx;
     }
 
-    if (seg.oceanBoat) {
-        const boat=seg.oceanBoat;
-        // Open-bay billboards use their distance from the camera, including
-        // offshore clearance. A yacht cannot loom over the road as it passes.
-        const worldMetre=(692*H/Math.max(10,H*.5-76))*responsiveFactor*136/(1.9*W*.5);
-        const shoreDepth=segWorldZ+SEGMENT_LENGTH-camZ;
-        const boatDepth=shoreDepth+boat.depth*worldMetre;
-        const distance=Math.hypot(boatDepth,boat.offshore*worldMetre);
-        const scale=(CAMERA_DEPTH+player.fovOffset)/distance;
-        const metres=scale*worldMetre*W*.5;
-        // Keep the foot on this slice of the bay's water plane. Receding
-        // towards the sky horizon would lift boats onto opposite headlands.
-        const x=rx2+getOceanShoreLane(segIdx+1)*p2.w+(boat.offshore+boat.length*.5+boat.spread)*metres;
-        const y=horizonY+(p2.y-horizonY)*shoreDepth/Math.max(64,boatDepth);
-        if(boatDepth>=64 && x-boat.length*metres*.58<W+3 && x+boat.length*metres*.58>-3){
-            const s=getCleanSpriteFromPool();s.type='ocean_boat';s.x=x;s.y=y;s.sc=metres;
-            s.boat=boat;s.depth=n;s.segIdx=segIdx;
-        }
-    }
 
-    if (seg.seaSprite) {
+    if (seg.seaSprite && (currentLevel!==2 || p2.y>=horizonY+3)) {
         const s = getCleanSpriteFromPool();
-        s.type = seg.seaSprite; // 'sailboat' or 'yacht'
+        s.type = seg.seaSprite;
         s.x = rx2 + seg.seaSpriteX * p2.w;
         s.y = p2.y;
         s.sc=Math.min(4.8,p2.scale*(692*H/Math.max(10,H*.5-76))*responsiveFactor*5.0);
@@ -33570,14 +33245,14 @@ function render(ts) {
     }
     else if(s.type==='beach_jeep_red'||s.type==='beach_jeep_yellow'){
         ctx.save();if(s.clipY!==undefined){ctx.beginPath();ctx.rect(0,0,W,s.clipY);ctx.clip();}
-        drawClassicBeachJeep(s.x,s.y,s.sc,s.type==='beach_jeep_red'?'#dd435c':'#f4c441');ctx.restore();
+        drawClassicBeachJeep(s.x,s.y,s.sc,s.type==='beach_jeep_red');ctx.restore();
     }
     else if (s.type === 'beach_jeep') {
         ctx.save();
         if (s.clipY !== undefined) {
             ctx.beginPath(); ctx.rect(0, 0, W, s.clipY); ctx.clip();
         }
-        drawBeachJeepSprite(s.x, s.y, s.sc);
+        drawClassicBeachJeep(s.x,s.y,s.sc,false,true);
         ctx.restore();
     }
     else if (s.type === 'coastal_sight_screen') {
@@ -33610,7 +33285,7 @@ function render(ts) {
         if (s.clipY !== undefined) {
             ctx.beginPath(); ctx.rect(0, 0, W, s.clipY); ctx.clip();
         }
-        drawBeachPartySprite(s.x,s.y,currentLevel===2?s.sc*1.45:s.sc,ts,s.partyLap>=3);
+        drawBeachPartySprite(s.x,s.y,currentLevel===2?s.sc*1.45:s.sc,ts,s.partyLap>=3,s.partyLap);
         ctx.restore();
     }
     else if (s.type === 'beach_bar') {
@@ -33626,7 +33301,7 @@ function render(ts) {
         if (s.clipY !== undefined) {
             ctx.beginPath(); ctx.rect(0, 0, W, s.clipY); ctx.clip();
         }
-        drawBeachIcecreamSprite(s.x, s.y, s.sc, ts);
+        drawBeachBarSprite(s.x,s.y,s.sc,ts,true);
         ctx.restore();
     }
     else if (s.type === 'stranded_whale') {
@@ -33635,12 +33310,6 @@ function render(ts) {
             ctx.beginPath(); ctx.rect(0, 0, W, s.clipY); ctx.clip();
         }
         drawStrandedWhaleSprite(s.x, s.y, s.sc, ts, s.rx2, s.w);
-        ctx.restore();
-    }
-    else if (s.type === 'ocean_boat') {
-        ctx.save();
-        if(s.clipY!==undefined){ctx.beginPath();ctx.rect(0,0,W,s.clipY);ctx.clip();}
-        drawOceanBoatSprite(s.x,s.y,s.sc,s.boat,currentProgressRatio);
         ctx.restore();
     }
     else if (s.type === 'windsurfer') {
@@ -33760,11 +33429,9 @@ function render(ts) {
     }
   }
 
-  // Paint the complete water surface before any floating objects. A nearer
-  // water strip must not erase boats in a bay visible over a road crest.
-  if(currentLevel===2)for(let i=segmentsToDraw.length-1;i>=0;i--){
-    const r=segmentsToDraw[i];drawOceanWaterSegment(r.rx1,r.y1,r.w1,r.rx2,r.y2,r.w2,r.color,r.segIdx);
-  }
+  // Draw the surf behind the sand. The road renderer then masks it again
+  // with the near shore. The distant cliff must not cut off the masts.
+  if(currentLevel===2)drawMalibuShore(segmentsToDraw);
 
   // Group sprites from spritePool into those on visible road segments vs background/offscreen
   const spritesBySegment = new Map();
@@ -33829,11 +33496,14 @@ function render(ts) {
       near.orbitalEnd=segmentsToDraw[end];i=end+1;
     }
   }
-  // Interleave Road Segments and Sprites back-to-front (Perfect painter's algorithm depth occlusion)
+  const berthLayer=currentLevel===2?segmentsToDraw.findLast(r=>(r.segIdx-startSegIdx+SEGMENT_COUNT)%SEGMENT_COUNT<=75):null;
+  // Interleave road segments and sprites back to front.
   for (let i = segmentsToDraw.length - 1; i >= 0; i--) {
     const roadSeg = segmentsToDraw[i];
     if(roadSeg.visibility<1){ctx.save();ctx.globalAlpha*=roadSeg.visibility;}
-    
+    if(roadSeg===berthLayer){
+      for(const boat of OCEAN_BERTHS)drawAnchoredBoat(boat,startSegIdx+percent,horizonY,malibu.unit,malibu.t);
+    }
     // 1. Draw the road segment (underlying pavement, barriers, cliffs, ocean, flora etc.)
     if(currentLevel===LEVEL_ONYX){
       drawOnyxSlice(roadSeg);

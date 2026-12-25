@@ -34,9 +34,13 @@ module.exports = async function runCoast(browser, baseUrl) {
         driveTo(OCEAN_FINISH_STRAIGHT_START);const entered=ts;
         for(let n=0;player.lap===1&&n<240;n++)tick();
         record('new-line-records-lap-after-straight',player.lap===2&&!player.finished&&lapTimes[0]>0&&ts-entered>=2300&&ts-entered<=3000,{lap:player.lap,seconds:(ts-entered)/1000,time:lapTimes[0]});
-        reset(2,3);player.z=(SEGMENT_COUNT-2)*SEGMENT_LENGTH;
-        for(let n=0;!player.finished&&n<20;n++)tick();
-        record('third-lap-finishes-at-new-line',player.finished&&player.lap===4&&lapTimes[2]>0&&player.z<SEGMENT_LENGTH,{lap:player.lap,finished:player.finished,time:lapTimes[2],z:player.z});
+        // Start before the car's contact plane reaches the timing line.
+        // The chase camera can still be on lap three when the car finishes.
+        reset(2,3);player.z=TRACK_LENGTH-getPlayerContactDistance()-2*SEGMENT_LENGTH;
+        let before;
+        for(let n=0;!player.finished&&n<20;n++){before=raceTimingPosition(player);tick();}
+        const finish=raceTimingPosition(player),line=3*TRACK_LENGTH;
+        record('third-lap-finishes-at-new-line',player.finished&&lapTimes[2]>0&&before<line&&finish>=line&&finish-line<SEGMENT_LENGTH,{before,finish,line,time:lapTimes[2]});
         reset();
         record('old-start-tree-removed-and-one-tree-after-tunnel',!segments.some(s=>s.sprite==='gnarled_tree')&&segments.filter(s=>s.sprite==='coastal_old_tree').length===1&&segments[OCEAN_OLD_TREE_INDEX].sprite==='coastal_old_tree'&&OCEAN_OLD_TREE_INDEX>577&&OCEAN_OLD_TREE_INDEX<OCEAN_SCREEN_SPOTS[0],{index:OCEAN_OLD_TREE_INDEX,shoulder:segments[OCEAN_OLD_TREE_INDEX].spriteX,firstStone:OCEAN_SCREEN_SPOTS[0]});
         const tunnel=segments.filter(s=>s.isTunnel);
@@ -148,19 +152,11 @@ module.exports = async function runCoast(browser, baseUrl) {
           seams.push({target,probes,holes});
         }
         record('asphalt-and-cliff-toes-have-no-uphill-gaps',seams.every(s=>s.probes>30&&s.holes===0),seams);
-        reset();const vegetationSamples=[];
-        for(const index of[0,15,30,60,90,285]){
-          player.z=index*SEGMENT_LENGTH;render(ts);
-          const pixels=ctx.getImageData(0,0,Math.floor(W*.32),Math.floor(H*.65)).data;
-          let green=0,pink=0;
-          for(let n=0;n<pixels.length;n+=4){
-            const r=pixels[n],g=pixels[n+1],b=pixels[n+2];
-            if(g>60&&g>r*1.6&&g>b*1.25)green++;
-            if(r>180&&g<85&&b>90&&b<210)pink++;
-          }
-          vegetationSamples.push({index,green,pink});
-        }
-        record('wild-green-patches-and-original-style-blooms-readable',vegetationSamples.filter(s=>s.green>600).length>=3&&vegetationSamples.some(s=>s.pink>250),vegetationSamples);
+        reset();
+        const plants=oceanCliffVegetation.flat();
+        record('coastal-planting-on-rock-ledges',plants.some(p=>p.tree)&&plants.some(p=>p.tuft)&&plants.some(p=>p.flower)
+          &&plants.every(p=>p.z>=0&&p.z<1&&p.u>0&&p.u<4.1)&&plants.filter(p=>p.flower).every(p=>p.radius<80),
+          {count:plants.length,blooms:plants.filter(p=>p.flower).length});
         // The boathouse floor must actually be covered by a deck, with
         // foundations extending below sea level. This catches floating huts.
         const parts=oceanPierSlices.flat(),house=parts.filter(f=>f.role==='house');
@@ -180,17 +176,25 @@ module.exports = async function runCoast(browser, baseUrl) {
         // These final-frame comparisons catch the crest clipping and water
         // overpainting which hid objects even though they were in the level data.
         reset();player.z=210*SEGMENT_LENGTH;driveTo(250);
-        const boatDraw=drawOceanBoatSprite,random=Math.random;
+        const drawBoat=drawAnchoredBoat,random=Math.random;
         const pixelDifference=(a,b)=>{let n=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2])n++;return n;};
         try{
-          Math.random=()=>.5;render(ts);const full=ctx.getImageData(0,0,W,H).data;
-          const fleet=[];
-          for(const boat of OCEAN_BOATS_BY_SEGMENT.values())if(boat.bay==='crest-bay'){
-            let width=0;drawOceanBoatSprite=(x,y,scale,b,night)=>{if(b===boat){width=scale*b.length;return;}boatDraw(x,y,scale,b,night);};
-            render(ts);fleet.push({kind:boat.kind,width,pixels:pixelDifference(full,ctx.getImageData(0,0,W,H).data)});
+          Math.random=()=>.5;
+          for(const [kind,start] of [['yacht',250],['cruiser',780]]){
+            const samples=[];
+            const boat=OCEAN_BERTHS.find(b=>b.kind===kind);
+            if(start>250){reset();player.z=(start-40)*SEGMENT_LENGTH;}
+            for(let i=start;i<=start+70;i+=10){
+              driveTo(i);render(ts);
+              const full=ctx.getImageData(0,0,W,H).data;
+              const {x,width}=oceanBerthProjection(boat,player.z/SEGMENT_LENGTH,malibu.h,malibu.unit);
+              drawAnchoredBoat=(b,...args)=>{if(b!==boat)drawBoat(b,...args);};
+              render(ts);drawAnchoredBoat=drawBoat;
+              samples.push({x:Math.round(x),width:Math.round(width),pixels:pixelDifference(full,ctx.getImageData(0,0,W,H).data)});
+            }
+            record(kind+'-visible-across-bay',samples.filter(s=>s.pixels>W*(kind==='yacht'?2:1)).length>=5&&samples.every((s,i)=>s.width>W*(kind==='yacht'?.16:.11)&&(!i||s.x>samples[i-1].x&&s.x-samples[i-1].x<W*.12)),samples);
           }
-          record('crest-bay-eleven-distant-boats-visible',fleet.length===11&&fleet.every(b=>b.pixels>3&&b.width<W*.12),fleet);
-        }finally{Math.random=random;drawOceanBoatSprite=boatDraw;}
+        }finally{Math.random=random;drawAnchoredBoat=drawBoat;}
         reset();driveTo(35);
         const personDraw=drawBeachPerson,partyDraw=drawBeachPartySprite;let inParty=false;const people=[];
         drawBeachPerson=(x,y,scale,pose,options)=>{if(inParty)people.push({pose,left:x-scale*(pose==='lying'?22.5:13)});personDraw(x,y,scale,pose,options);};
@@ -204,12 +208,15 @@ module.exports = async function runCoast(browser, baseUrl) {
           return ctx.getImageData(x-45,245,90,75).data;
         };
         const left=surferFrame(100),right=surferFrame(200);
+        // Subpixel edge coverage can round differently across canvas tiles.
+        const delta=left.map((v,i)=>Math.abs(v-right[i]));
+        const samePhase=delta.every(v=>v<=4)&&delta.reduce((a,b)=>a+b)/delta.length<.01;
         const translate=ctx.translate,heights=[];let first=true;
         ctx.translate=function(x,y){if(first){heights.push(y);first=false;}return translate.call(this,x,y);};
         try{for(let n=0;n<=360;n++){first=true;drawWindsurferSprite(100,300,1,n*1000/60,335);}}
         finally{ctx.translate=translate;}
         const step=Math.max(...heights.slice(1).map((y,i)=>Math.abs(y-heights[i]))),range=Math.max(...heights)-Math.min(...heights);
-        record('surfers-drift-gently-with-stable-wave-phase',left.every((v,i)=>v===right[i])&&range<=.51&&step<.005,{samePhase:left.every((v,i)=>v===right[i]),range,step});
+        record('surfers-drift-gently-with-stable-wave-phase',samePhase&&range<=.51&&step<.005,{samePhase,range,step});
         reset();
         record('ocean-shark-encounter-removed',segments[335].seaSprite==='windsurfer'&&!segments.some(s=>s.seaSprite==='windsurfer_victim')&&typeof drawSharkAttackSprite==='undefined'&&typeof getOceanSharkCycle==='undefined',{surfer:segments[335].seaSprite});
         reset();player.z=520*SEGMENT_LENGTH;player.x=1.25;applyRoadContact(1/60,0);

@@ -11,15 +11,10 @@ Glasbändern und Dachabschlüssen. Gegenverkehr und Zugsteuerung bleiben erhalte
 
 ## Ocean Drive
 
-Der Pier steht auf der vorhandenen Geraden bei Segment 943–970. Haus,
-Plattform, Pfosten und Anlegestege behalten ein gemeinsames starres Fundament;
-der seitliche Grundriss ist kompakter. Nur zufällige Palmen in den Sichtachsen
-von Pier, Baum, Strandbar und Wal werden ausgedünnt. Drei entfernte Boote
-bekommen geringere seitliche Streuung in ihrer bisherigen Bucht.
-
-Die Funktionen für Perspektivprojektion, Küsten-Clipping, Felswand,
-Wassersegmente, Pier-Projektion und Felstunnel entsprechen dem vorherigen
-Stand. Die verschobene lokale Pierbucht verwendet die vorhandene Uferfunktion.
+In [Malibu Weekend](ocean-drive-coast.md) führt die Küstenstraße über die
+Kuppe zur Jachtbucht und durch den Felsen zur zweiten Bucht und zum Pier.
+Die Straße hat weiterhin 1.250 Segmente pro Runde. Beleuchtung, Strandparty
+und die Rettung des Wals entwickeln sich über drei Runden.
 
 ## Dream Odyssey
 
