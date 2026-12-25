@@ -1,51 +1,11 @@
-# Ocean Drive – Malibu Weekend
+# Ocean Drive: tropische Felsküste und Strand
 
-Drei Runden zu je 1.250 Segmenten führen vom warmen Nachmittag über einen
-korallenroten Sonnenuntergang bis zur Mondnacht. Die 2,5D-Projektion der
-Straße, die Fahrphysik und die Positionen von Blitzen und Hindernissen
-bleiben erhalten.
-
-## Küstenpanorama und Licht
-
-`drawMalibuSky` verwendet den Rennfortschritt für den Farbwechsel und die
-Position innerhalb der Runde für die Blickrichtung. Über der ersten Bucht
-steht die gestreifte Sonne in Runde zwei knapp über dem Horizont. Nachts
-streicht der Lichtkegel des Leuchtturms über die Bucht. Die Sternschnuppe
-bleibt der letzten Zielgeraden vorbehalten.
-
-Hinter dem Strand liegt eine gemeinsame Wasserfläche mit gebrochenen
-Lichtreflexen. Zwei gegeneinander versetzte Schaumkanten folgen der im
-Straßenraum verankerten Uferlinie. Am Pier wird das Ufer lokal schmaler.
-Die Landzunge trägt einen Leuchtturm, ein Wärterhaus und Brandungsfelsen.
-
-## Buchten und Fahrzeuge
-
-Sieben größere Boote verteilen sich auf zwei Buchten und den Blick aufs
-offene Meer bei Timi. Hinzu kommen das Beiboot der Jacht und zwei Boote
-am Pier. `oceanBerthProjection` berechnet die Position aus der Entfernung
-zum Ankerplatz und der Wassertiefe im Bild. Nahe Rümpfe ziehen schneller
-vorbei als die Segel weiter draußen. Die Boote liegen in der Zeichenreihenfolge
-zwischen der gegenüberliegenden Felswand und dem nahen Ufer. So bleiben die
-Masten vor dem Felsen und der Strand verdeckt den unteren Teil des Boots
-bei der Annäherung an die Kuppe.
-
-Der rote Rettungswagen bei Segment 278 ist von schräg vorne zu sehen.
-Zum gelben Strandwagen bei Segment 814 gehören das außen montierte Reserverad,
-ein Surfbrett und eine Kühlbox. Beide haben einen offenen Innenraum mit
-Überrollbügel. Zwischen dem Malibu-Kiosk und dem Eisstand bleibt der Blick
-auf die große Jacht frei.
-
-## Strand über drei Runden
-
-Am Startstrand trifft man zunächst auf Urlauber mit Schirm und Handtüchern.
-Beim zweiten Besuch werden Lautsprecher getragen und die ersten Lampen
-leuchten. In der dritten Runde spielen DJ und Saxofonist neben dem Feuer.
-Für die Auswahl zählt die Runde des sichtbaren Abschnitts. Die Nachtparty
-ist dadurch schon vor dem Überqueren der Linie zu Runde drei sichtbar.
-
-Bei Segment 1120 versorgen die Helfer in den ersten beiden Runden den
-gestrandeten Wal. In der dritten schwimmt er mit bewegter Fluke und
-sprühender Atemfontäne vor der Küste.
+13. Oktober 2026. Die Küste verbindet wechselnde Felsquerschnitte, warme
+Vulkanfarben, üppigen Bewuchs und zusätzliche Strandplätze. Die bisherigen
+Straßenkurven und Höhen bleiben bis Segment 1150 erhalten. Kamera, Fahrphysik,
+Normaltempo, Turbo und der Übergang vom Sonnenuntergang zur Nacht über drei
+Runden bleiben erhalten. Die neue Zielgerade verlängert die Runde von 1150
+auf 1250 Segmente.
 
 ## Geschlossene Fahrbahn und Felsfüße
 
@@ -61,13 +21,33 @@ bereits auf den Bildrand begrenzten Straßenhöhe erneut skaliert. Fahrbahn,
 Strand und Felsen verwenden dadurch zusammenpassende Endpunkte an Steigungen
 und Kuppen. Die Projektion der anderen Level bleibt erhalten.
 
-## Sandstein und Bewuchs
+## Madeira-Farben und hängender Bewuchs
 
-Die rotgoldenen Schichten werden in der Dämmerung violett. Eine niedrigere
-Geländesilhouette auf der gegenüberliegenden Seite lässt die Abendsonne
-sichtbar. Gräser, kleine Blüten und windgebeugte Bäume folgen denselben
-Felsquerschnitten wie die Wand. Eine lokale Zufallsfolge erzeugt die
-Pflanzen einmal pro Streckenaufbau.
+Die Felsen haben warme rotbraune, burgunderfarbene und kupferfarbene Facetten.
+Zur Nacht verdunkeln sie sich zu tiefen Rotvioletttönen. Unterschiedliche
+Querschnitte, Einbuchtungen, Vorsprünge, Bruchlinien und einzelne Felsblöcke
+bleiben sichtbar.
+
+Der Bewuchs verwendet wieder die weichen, geschwungenen Blätter und die
+runderen, mehrfach schattierten pinken Blüten der ursprünglichen Version
+(`f9ea55b`). Dunkles Dschungelgrün, kräftigeres Grün und Magenta mischen sich
+innerhalb unterschiedlich großer Gruppen.
+
+Die Verteilung wird einmal beim Streckenaufbau erzeugt. Zufällige,
+überlappende Patches haben unterschiedliche Ausdehnung entlang der Straße,
+Höhe auf der Felsfläche und Breite. Innerhalb ihrer unregelmäßigen Ränder
+liegen freie Taschen, verstreute Einzelblätter und Ausläufer. Blattgröße,
+Drehung und Blütenform variieren; einige Gruppen blühen, andere bestehen
+überwiegend aus Grün. Es gibt keine festen Segmentabstände, Doppelranken
+oder gleichmäßig aufgereihten Blattpaare. Eine private, feste Zufallsfolge
+hält das Wachstum während der Fahrt und über die Runden stabil und beeinflusst
+die Verteilung anderer Spielobjekte nicht.
+
+Zusätzliche unregelmäßige Kolonien wachsen auf höhere Felsflächen und über
+den oberen Rand auf das dahinterliegende Plateau. Ihre Anker liegen auf den
+tatsächlichen Flächen und werden mit kontinuierlicher Tiefe projiziert. Die bereits behobenen
+Lücken zwischen Felswand und Fahrbahn sowie die warme Vulkanpalette bleiben
+erhalten.
 
 ## Rechtwinkliger Pier mit Haus und Bootsanlegern
 
@@ -101,8 +81,9 @@ Die Nahgrenze schneidet auch die Modellflächen in Weltkoordinaten ab.
 
 ## Sichtbarriere an der Küstenkuppe
 
-Zwischen den Segmenten 595 und 686 rahmen 25 unregelmäßig verteilte
-Findlingsgruppen mit dichtem Grün die Strandseite ein.
+Der fehlende Wasserblick ist in Fahransichten besonders um 600–650 sichtbar.
+Eine örtliche Barriere auf der Strandseite verdeckt ihn: 25 unregelmäßig
+verteilte, graue Findlingsgruppen mit dichtem Grün zwischen 595 und 686.
 Die letzten Gruppen werden niedriger, sodass der Blick wieder aufgeht.
 Die Pflanzen sitzen auf der Hecke und wachsen über die Felsen.
 Fünf unterschiedliche Grundproportionen verändern Breite, Höhe und Neigung
@@ -115,9 +96,19 @@ Ein weiterer bei 642 trägt eine
 kleine ockerfarbene Jagdszene mit Bogen und Hirsch. Die Malereien bleiben auf
 diese drei Steine beschränkt und werden an ihre Oberflächen angepasst.
 
-Der alte Küstenbaum steht vor der Barriere. Ein privater Zufallsgenerator
-erzeugt die Formen einmal als wiederverwendbare Canvaspfade. Gruppen
-außerhalb des Bildes werden vor dem Zeichnen verworfen.
+Die Gruppen werden als zusätzliche Landschaftsobjekte angelegt. Bestehende
+Strandobjekte, Boote, Fahrbahn und Fahrphysik bleiben erhalten. Der alte Baum
+steht vor der Barriere in der Lücke zum früheren Walplatz.
+Wasserprojektion und Zeichenreihenfolge wurden nicht geändert. Ein privater
+Zufallsgenerator erzeugt die Formen einmal als wiederverwendete Canvaspfade;
+Gruppen außerhalb des Bildes werden vor dem Zeichnen verworfen.
+
+Tag- und Nachtansichten wurden bei 390 und 480 Pixeln Breite betrachtet.
+Beim ursprünglichen Aufbau der Barriere prüfte ein Vergleich mit identischer
+Simulation zum damaligen Ausgangsstand an
+acht Positionen von 580 bis 650 die bestehenden Objektplatzierungen und
+sichtbare Punkte der nahen Fahrbahn einschließlich Auto. Dort gab es keine
+Abweichungen. Der Wasserfehler selbst bleibt hinter der Barriere bestehen.
 
 ## Zielgerade und Sternschnuppe
 
@@ -177,6 +168,110 @@ Rosétönen. Die bestehende Platzierung und Perspektivskalierung bleiben erhalte
 Tag, Nacht, nahe und entfernte Ansichten wurden bei 390 und 480 Pixeln Breite
 in Ocean Drive geprüft; Sunset Hills wurde ebenfalls in Fahransichten geprüft.
 
+## Flotte und Buchten
+
+43 verankerte Boote verteilen sich auf sieben unterschiedlich dicht belegte
+Küstenbereiche: elf weit draußen in der bei Abschnitt 250 sichtbaren Bucht, sieben in der Sonnenuntergangsbucht, sieben an der blühenden
+Felsküste, zwei nach der Felsdurchfahrt, fünf in der Umgebung der Walbucht,
+acht in der großen Palmenbucht und drei weiter draußen beim Pier. Die beiden
+am Pier festgemachten Boote ergänzen diese Flotte. Abstände entlang der
+Küste, Entfernung vom Strand, Blickrichtung, Größe und Akzentfarbe wechseln.
+
+Die neuen Motorjachten haben helle, schattierte Rümpfe, Teakdecks, dunkle
+Fensterbänder, Bullaugen, Reling, Oberdeck und Radaraufbau. Kleinere Kajütboote
+tragen einen flacheren Aufbau; offene Motorboote haben Cockpit, Windschutzscheibe
+und Außenborder. Die vertrauten zwei geschwungenen Segel bleiben erhalten,
+mit drei Farbkombinationen, einem hellen Rumpf und feiner Takelage.
+
+Die angenäherte Größenreferenz ist ein Auto von 1,9 Metern Breite auf derselben
+projizierten Entfernung. Motorboote entsprechen etwa 3,4–4,6 Metern Länge,
+Kajütboote 6,5–8,2 Metern, Segelboote 5,4–7,6 Metern und Jachten 10,5–15 Metern.
+Große Jachten liegen 80–130 Meter vom Ufer entfernt, Kajütboote 48–82 Meter
+und Segelboote 24–72 Meter. Nur vier kleine Motorboote bleiben mit 5–7 Metern
+Abstand in Strandnähe; die übrigen Motorboote liegen 25–28 Meter draußen.
+Die Entfernung vom Ufer fließt zusätzlich zur Entfernung entlang der Strecke
+in die perspektivische Größe ein. Eine Jacht bleibt dadurch beim Vorbeifahren
+klein, statt als großes Vordergrundobjekt den Blick auf die Bucht zu verdecken.
+Die neue Elferschiffsgruppe enthält Jachten, Kajütboote, Segelboote und kleine
+Motorboote. Sie ist seitlich und in der Tiefe versetzt. Ihre Darstellung wird
+bei Abschnitt 250 für jedes einzelne Boot auf tatsächliche sichtbare Bildfläche
+geprüft, einschließlich 390 und 480 Pixel Breite.
+
+Die Wasserfläche wird vor den Gelände- und Objektdurchgängen gezeichnet.
+Zuvor konnten spätere Wasserstreifen entfernte Boote übermalen. Außerdem
+verwenden Boote und Surfer die Kuppenbegrenzung der Straße nicht mehr; nähere
+Felsen, Strand und Straße verdecken sie weiterhin durch die Zeichnungsreihenfolge.
+Diese beiden Fehler machten die Bucht trotz vorhandener Boote leer.
+Die Füße bleiben an der projizierten Wasserfläche des zugehörigen Küstenabschnitts;
+eine Verschiebung zum Himmelshorizont würde sie an Kuppen auf die gegenüberliegenden
+Felsen heben. Die komplette Rumpfbreite wird
+bei der Platzierung hinter der tatsächlichen Wassergrenze berücksichtigt;
+größere Jachten reichen dadurch nicht auf den Strand. Kleine örtliche Wellen
+und gedimmte Rümpfe mit einzelnen warmen Fenstern ergänzen die Nachtansicht.
+
+Die Verteilung bleibt über Runden und Neustarts stabil. Alle 17 Windsurfer
+liegen dicht hinter der Uferlinie und verwenden den bisherigen Maßstab.
+Sie schaukeln achtmal weniger hoch, mit einem rund sechs Sekunden langen
+Wellenzyklus und sanftem Neigen über rund neun Sekunden. Ihre Phase hängt
+vom Streckenanker ab; seitliche Bildschirmbewegung löst kein Hüpfen aus.
+Die Ocean-Drive-Haibegegnung entfällt. Bei Abschnitt 335 bleibt ein normaler
+Windsurfer. Haie im surrealen Unterwasser-Level bleiben erhalten.
+
+## Rücknahme der Meerperspektive
+
+Die Änderungen aus `73d38ee` an Wasserhöhe, Gelände- und Objektprojektion,
+Zeichenreihenfolge, Sichtbarkeitsfilter, Felsgrund und Piermodell wurden
+vollständig auf `480e6c3` zurückgesetzt. Die automatischen Prüfungen hatten
+die dadurch entstandenen Platzierungs- und Clippingfehler nicht erfasst.
+Die zuvor bekannte Meerperspektive an der Kuppe bleibt damit vorerst bestehen.
+Ruhige Windsurfer, zusätzlicher Bewuchs und die entfernte Haibegegnung bleiben
+erhalten. Der Rückbau wurde direkt mit dem vorherigen Quellstand verglichen.
+
+## Party und weitere Strandplätze
+
+Die Tagesparty steht bei Segment 75 auf der langen Startgeraden. Die Nachtparty
+aus Runde drei steht bei 55, genau 20 Segmente näher an der Ziellinie. Es wird
+pro Strandvorkommen jeweils eine der beiden Szenen gezeichnet. Die gesamte
+Gruppe ist weiter auf den Sand gerückt, und die liegende Person liegt auf
+einem breiteren Handtuch näher am Schirm. Beide Personen bleiben vollständig
+außerhalb der Fahrbahn. Der alte gestreifte Halbkreis-Schirm wurde durch eine
+geformte Stoffhaube mit warmen, pinken und türkisen Bahnen und geschwungener
+Kante ersetzt. Die größere
+Darstellung und der von Palmen freigehaltene Blick verlängern die Sichtbarkeit.
+Volleyball und der bisherige Strandbuggy folgen bei 87 und 95.
+Zwei weitere, kantige offene 80er-Jeeps mit Überrollbügel, runden Scheinwerfern,
+Frontgrill, Ersatzrad und kräftigen Reifen stehen bei 278 in Rot und 814 in Gelb.
+Die Räder berühren den Sand; beide Fahrzeuge bleiben neben der Fahrbahn. Die Party behält ihre
+Darstellung mit Sonnenschirm tagsüber und DJ, Tänzern und lokalen Lichteffekten
+in Runde drei. Die Nachtparty am neuen Platz wird anhand der Runde des sichtbaren Strandabschnitts
+gewählt: Beim Ende von Runde zwei ist bereits die Party aus der folgenden
+Runde sichtbar. Sie erscheint deshalb vor der Ziellinie als DJ-Szene und
+wechselt beim Überfahren nicht plötzlich von der Tagesdarstellung zur Bühne.
+Nach dem Zieleinlauf bleibt sie ebenfalls eine Nachtparty.
+
+Zehn zusätzliche Strandplätze verteilen sich auf vier Motive: Liegen mit
+Sonnenschirm, farbige Surfbrettständer, Cabanas und offene Rettungssitze mit
+Leiter und Rettungsring. Die Füße der Einrichtungen stehen auf dem Sand.
+Strandbar, Eiswagen, Boote und Surfer bleiben erhalten. Timi, der Wal,
+und seine Helfergruppe ziehen in den zuvor leeren Bereich um 1100, mit dem
+Anker bei 1120 für einen sichtbaren Blick während der Linkskurve. Die
+Strandungs- und Rettungsszene in den ersten beiden Runden und der glückliche
+Wal in Runde drei bleiben erhalten. Palmen werden am neuen Platz freigehalten.
+
+Vier unterschiedliche Aktivitäten beleben zusätzliche Strandstellen, jeweils
+einmal: Frisbee bei 235, die einzige Ghettoblaster-Crew bei 345, Sandburgenbauen
+bei 845 und ein etwa drei Meter hoher Sprungturm neben der Ghettoblaster-Gruppe
+bei 345 und den Cabanas bei 355. Sein Anker liegt bei 350, etwas weiter
+auf dem Strand; das Brett reicht weiterhin über die Wasserlinie. Frisbeespieler
+tragen rosafarbene und türkise Shirts; violette und orangefarbene Kleidung,
+ein türkiser Eimer und ein pinkes Fähnchen begleiten die Sandburg. Der
+Sprungturm steht an der Wasserlinie mit Leiter, Geländer und einem Brett
+über dem Wasser. Ein kräftiger Mann in pinken Badehosen springt beim
+Anfahren ins Meer, gefolgt von einer örtlichen Wasserfontäne und Wellen.
+Sein Ablauf folgt der Annäherung, damit der Sprung während des Vorbeifahrens
+sichtbar bleibt. Die Aktivitäten verwenden die vorhandene Objektprojektion
+und das bestehende Clipping. Wasser, Gelände und Pier bleiben unverändert.
+
 ## Natürlicher Felsdurchbruch
 
 Die Straße führt in den Segmenten 506–541 durch einen kurzen Felsvorsprung
@@ -197,8 +292,48 @@ zusätzlichen Tempoverlust.
 
 ## Validierung
 
-`node scripts/assess-game.cjs coast` prüft unter anderem die projizierte
-Breite und sichtbare Fläche beider Hauptboote bei 390 und 480 Pixeln,
-den freien Blick auf das Bootshaus und die Nachtparty, die Tunneldurchfahrt,
-die Felspflanzen, den Zieleinlauf und die Trennung von anderen Strecken.
-Die Zeitnahme richtet sich nach dem Fahrzeugkontaktpunkt vor der Kamera.
+Browserprüfungen bei unverändertem Fahrmodell:
+
+- `node scripts/assess-game.cjs coast`: 70 bei 390 × 844 und 480 × 800 Pixel.
+- `node scripts/assess-game.cjs mechanics`: bestehende Fahrprüfungen sowie
+  die einmalige Rundenanzeige mit ihrer Dauer, alle sechs Maps, Pause und Zurücksetzen.
+
+Die Küstenprüfung kontrolliert Tunnelöffnung, freie Spuren, örtliche
+Begrenzung, sichere Projektion einschließlich Pier und Haus an der Nahgrenze,
+Annäherung und Durchfahrt. Sie malt Gelände über einen erkennbaren
+Testhintergrund und prüft Asphalt und Felsfüße an sieben Steigungs- und
+Kuppenpositionen pro Bildschirmgröße auf Lücken.
+
+Fertige Fahransichten mit und ohne Pier sowie separat mit und ohne Haus
+werden außerhalb der Turboanzeige verglichen. Die Fahrsimulation und ihre
+Kameraglättung laufen dabei mit vollem Normaltempo. Die Marina bleibt in
+Stichproben rund zwei Sekunden sichtbar; die Hausdarstellung wird eigens
+auf ausreichend sichtbare Bildfläche geprüft. Fundament- und Deckprüfungen
+verifizieren den Boden des Hauses und die Wasserlinie der Boote. Der
+komplette Pier muss auf geraden Streckensegmenten liegen.
+
+Drei weitere Prüfungen pro Bildschirmgröße kontrollieren die tatsächliche
+Sichtbarkeit aller elf Boote bei Abschnitt 250, den vollständigen Abstand
+der Personen zur Straße und die entfernte Haibegegnung. Eine weitere Prüfung pro Bildschirmgröße
+kontrolliert den ruhigen, von der Bildschirmposition unabhängigen Surfer-Wellenzyklus.
+
+Zwei zusätzliche Prüfungen pro Bildschirmgröße beobachten die Nachtparty
+vor dem Wechsel in Runde drei und kontrollieren dieselbe Szene unmittelbar
+nach der Linie sowie nach dem Zieleinlauf.
+
+Weitere Prüfungen erfassen das sichtbare Grün und die Blüten an mehreren
+Standorten, die vier zusätzlichen Strandmotive, Felskontakt und die Trennung
+von den anderen Leveln. Es traten keine JavaScript-Fehler auf. Produktionsbuild
+und Leerzeichenprüfung bestanden. Ein Vergleich mit dem vorherigen Commit
+bestätigt identische Streckenhöhen und Kurven, Kamerakonstanten,
+Geschwindigkeitseinstellungen und Sonnenuntergangsphasen.
+
+Die zusätzlichen Küstenprüfungen kontrollieren die gerade Zieleinfahrt,
+die Zeit bis zur Linie, den geschlossenen Höhenverlauf, den vollständigen
+Rundenwechsel und den Zieleinlauf in Runde drei. Die Sternschnuppe wird im
+fertigen Bild vor der Kurve, in Runde zwei und an drei Punkten auf der letzten
+Geraden verglichen. Weitere Fahransichten zeigen den Baum an der Tunnelausfahrt
+und die Zielgerade einschließlich Sternschnuppe bei 390 und 480 Pixeln Breite.
+Die aktuellen Fahransichten zeigen außerdem den versetzten Baum mit früh
+startenden Möwen, die unterschiedlichen Steine und Malereien bei Tag und
+Nacht, das Tunnelgraffiti und die mittige Rundeneinblendung.
