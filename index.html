@@ -30416,23 +30416,27 @@ function drawCoastalOldTreeSprite(sx,sy,sc,ts,approach,night=0) {
 function drawSailboatSprite(sx,sy,sc,variant=0,night=0) {
     if(sc*65<4)return;
     beginChapterSprite(sx,sy,sc);
-    const sails=[['#00e5ce','#ff46b7'],['#ffe5b6','#36d3de'],['#f49cca','#efe6bf']][variant%3];
-    const poly=(points,color)=>paintOceanPolygon(points.map(([x,y])=>({x,y})),color);
-    // The familiar two curved sails remain, above a shaded cream hull.
-    poly([[-35,-10],[30,-10],[15,0],[-25,0]],night>.7?'#86929f':'#f5dcb9');
-    poly([[-35,-10],[30,-10],[24,-7],[-32,-7]],'#de608e');
-    poly([[-20,-11],[3,-11],[0,-17],[-13,-17]],'#526879');
-    ctx.fillStyle='#133144';ctx.fillRect(-14,-15,11,3);
-    ctx.strokeStyle='#cddddd';ctx.lineWidth=1.3;
-    ctx.beginPath();ctx.moveTo(-5,-10);ctx.lineTo(-5,-90);ctx.stroke();
-    ctx.fillStyle=sails[0];ctx.beginPath();ctx.moveTo(-6,-85);
-    ctx.quadraticCurveTo(-19,-55,-29,-25);ctx.lineTo(-6,-25);ctx.closePath();ctx.fill();
-    ctx.fillStyle=sails[1];ctx.beginPath();ctx.moveTo(-3,-70);
-    ctx.quadraticCurveTo(11,-45,19,-20);ctx.lineTo(-3,-20);ctx.closePath();ctx.fill();
-    ctx.strokeStyle='rgba(255,250,223,.55)';ctx.lineWidth=.6;
-    ctx.beginPath();ctx.moveTo(-7,-64);ctx.lineTo(-22,-39);ctx.moveTo(-2,-52);ctx.lineTo(12,-30);ctx.stroke();
-    ctx.strokeStyle='#9db5bc';ctx.lineWidth=.7;
-    ctx.beginPath();ctx.moveTo(-5,-89);ctx.lineTo(-31,-10);ctx.moveTo(-5,-89);ctx.lineTo(26,-10);ctx.stroke();
+    const [main,jib]=[['#4de4cf','#ff548c'],['#ffedbe','#30c6d9'],['#ff8b99','#fff3d4']][variant%3];
+    const white=night>.7?'#bfcee2':'#fff4d8';
+    // Two full sails on the original mast. A single broad reef stripe stays
+    // readable even when the boat is only a dozen pixels across.
+    sceneLine([[-5,-10],[-5,-89]],white,1.8);
+    scenePoly([[-5,-89],[-17,-85],[-5,-82]],jib);
+    ctx.beginPath();
+    ctx.moveTo(-7,-84);ctx.quadraticCurveTo(-23,-62,-32,-21);
+    ctx.quadraticCurveTo(-18,-16,-7,-20);ctx.closePath();
+    ctx.fillStyle=main;ctx.fill();
+    scenePoly([[-7,-84],[-7,-20],[-13,-19]],'#38145830');
+    scenePoly([[-24,-47],[-7,-43],[-7,-35],[-27,-39]],white);
+    ctx.beginPath();
+    ctx.moveTo(-3,-75);ctx.quadraticCurveTo(16,-49,24,-17);
+    ctx.lineTo(-3,-22);ctx.closePath();ctx.fillStyle=jib;ctx.fill();
+    sceneLine([[-2,-72],[1,-25],[21,-19]],'#fffae589',1.8);
+    sceneLine([[-33,-20],[-5,-18]],'#463657',1.6);
+    scenePoly([[-22,-9],[-16,-16],[2,-16],[10,-9]],white);
+    sceneRect(-15,-14,16,4,night>.7?'#ffbf6d':'#193658');
+    scenePoly([[-35,-10],[-3,-8],[30,-13],[19,-3],[9,0],[-22,0]],white);
+    sceneLine([[-30,-6],[-4,-4],[21,-7]],'#a92d61',2.8);
     ctx.restore();
 }
 
@@ -30450,63 +30454,55 @@ function drawOceanBoatSprite(sx,sy,pixelsPerMetre,boat,night=0) {
     if(boat.kind==='sailboat'){
         drawSailboatSprite(0,0,size/65,boat.variant,night);ctx.restore();return;
     }
-    ctx.scale(size,size);
-    const poly=(points,color)=>paintOceanPolygon(points.map(([x,y])=>({x,y})),color);
-    const accent=['#24bfc1','#df709e','#7697d1'][boat.variant%3];
-    const hull=night>.7?'#a1a6b7':'#f7e6cf',light=night>.7?'#c4cad5':'#fff2dd';
-    const glass=night>.7?'#284c68':'#17394c';
-    const rail=(points)=>{
-        ctx.strokeStyle=night>.7?'#8d99aa':'#d1d9d8';ctx.lineWidth=.007;ctx.beginPath();
-        for(let i=0;i<points.length;i++){const [x,y]=points[i];if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);}ctx.stroke();
-    };
+
+    // One hundred drawing units per projected hull length. The bottom of
+    // every hull sits at local y=0, on the waterline supplied by the coast.
+    ctx.scale(size/100,size/100);
+    const accent=['#17c6b8','#ff587e','#7295ef'][boat.variant%3];
+    const white=night>.7?'#c5d5ef':'#fff7dd',shade=night>.7?'#7186aa':'#d6a881';
+    const glass=night>.7?'#ffc478':'#102444',navy='#10254b';
     if(boat.kind==='motorboat'){
-        // Open runabout: low windshield, cockpit, bench and an outboard engine.
-        poly([[-.48,-.12],[.25,-.11],[.5,-.18],[.41,-.045],[.30,0],[-.40,0]],hull);
-        poly([[-.43,-.065],[.39,-.07],[.33,-.035],[-.41,-.03]],accent);
-        poly([[-.31,-.12],[.22,-.12],[.11,-.19],[-.24,-.19]],'#40566b');
-        poly([[.07,-.14],[.17,-.14],[.08,-.31],[-.05,-.31]],'#80c6d0');
-        poly([[-.27,-.15],[-.10,-.15],[-.10,-.23],[-.25,-.23]],'#deb498');
-        poly([[-.47,-.07],[-.55,-.07],[-.55,-.22],[-.49,-.22]],'#263544');
-        rail([[.17,-.16],[.40,-.18],[.47,-.21]]);
+        // Outboard, sun cushions and a wraparound aqua windscreen.
+        scenePoly([[-47,-14],[-27,-20],[21,-20],[48,-17],[21,-8],[-44,-8]],navy);
+        sceneRect(-37,-22,13,9,shade);
+        sceneRect(-18,-24,8,11,white);
+        scenePoly([[-5,-14],[-11,-30],[6,-30],[20,-14]],'#47b7c8');
+        scenePoly([[-11,-30],[-5,-30],[7,-14],[2,-14]],'#beffff');
+        sceneLine([[-10,-30],[6,-30],[20,-14]],white,1.6);
+        scenePoly([[-55,-4],[-55,-19],[-52,-23],[-44,-23],[-43,-7]],'#334b68');
+        sceneRect(-55,-20,11,3,accent);
+        scenePoly([[-46,-16],[12,-14],[50,-20],[41,-7],[27,0],[-40,0]],white);
+        scenePoly([[-44,-11],[13,-10],[46,-15],[37,-7],[-42,-4]],accent);
     }else{
-        // The pointed bow, shaded hull and teak deck read as a solid boat.
-        poly([[-.5,-.135],[.27,-.135],[.5,-.20],[.39,-.045],[.25,0],[-.43,0]],hull);
-        poly([[-.47,-.065],[.40,-.075],[.36,-.04],[-.45,-.035]],accent);
-        poly([[-.5,-.14],[.27,-.14],[.47,-.20],[.22,-.19],[-.43,-.19]],'#c99b72');
-        poly([[-.33,-.15],[.23,-.15],[.14,-.31],[-.22,-.31]],light);
-        poly([[-.21,-.29],[.10,-.29],[.18,-.20],[-.30,-.20]],glass);
-        poly([[-.12,-.29],[-.105,-.29],[-.16,-.20],[-.175,-.20]],'#d5d6d1');
-        poly([[.045,-.29],[.06,-.29],[.115,-.20],[.10,-.20]],'#d5d6d1');
-        if(boat.kind==='yacht'){
-            // Flybridge, shaded overhang, radar arch and a small stern flag.
-            poly([[-.25,-.315],[.12,-.315],[.085,-.355],[-.20,-.355]],hull);
-            poly([[-.25,-.315],[.12,-.315],[.11,-.30],[-.27,-.30]],'#767d90');
-            poly([[-.17,-.355],[-.05,-.355],[-.06,-.405],[-.16,-.405]],glass);
-            rail([[-.26,-.355],[-.26,-.40],[.07,-.40],[.09,-.355]]);
-            rail([[-.10,-.40],[-.10,-.47],[.025,-.47],[.05,-.40]]);
-            ctx.fillStyle='#d5dfdf';ctx.fillRect(-.04,-.51,.075,.026);
-            rail([[-.43,-.19],[-.43,-.32]]);
-            poly([[-.43,-.32],[-.52,-.30],[-.43,-.27]],accent);
-            // Aft sunbed and swimming platform make the stern distinct.
-            poly([[-.43,-.19],[-.30,-.19],[-.31,-.235],[-.41,-.235]],'#dfa1af');
-            poly([[-.50,-.025],[-.57,-.025],[-.57,-.055],[-.50,-.065]],'#ac805f');
+        const yacht=boat.kind==='yacht';
+        // Raised prow, side glazing and a deep-blue stripe at the chine.
+        scenePoly([[-50,-17],[9,-16],[50,-23],[42,-9],[28,-1],[-38,0],[-49,-5]],white);
+        scenePoly([[-49,-14],[-39,-11],[-37,0],[-49,-5]],shade);
+        scenePoly([[-48,-9],[-17,-6],[29,-8],[45,-15],[39,-8],[28,-4],[-46,-4]],yacht?navy:accent);
+        sceneLine([[-48,-17],[-23,-18],[11,-17],[48,-23]],shade,2);
+        if(yacht){
+            // Two stepped decks, dark windows, radar arch and a stern pennant.
+            scenePoly([[-39,-16],[-26,-31],[-1,-33],[29,-18]],white);
+            scenePoly([[-31,-20],[-24,-29],[-4,-29],[15,-21]],glass);
+            sceneLine([[-13,-29],[-16,-20]],white,2.4);
+            scenePoly([[-37,-31],[-30,-36],[0,-36],[9,-30]],white);
+            scenePoly([[-25,-36],[-22,-42],[-10,-42],[-4,-36]],navy);
+            sceneLine([[-25,-36],[-31,-46],[-23,-46],[-17,-36]],white,4.2);
+            sceneRect(-28,-51,12,4,white);
+            sceneLine([[-44,-16],[-44,-33]],shade,1.5);
+            scenePoly([[-44,-33],[-56,-28],[-44,-24]],accent);
+            sceneRect(-56,-6,9,4,shade);
+            sceneLine([[22,-20],[24,-25],[46,-29],[47,-22]],white,1.5);
+            sceneLine([[-30,-12],[2,-12]],glass,3);
         }else{
-            poly([[-.24,-.315],[.16,-.315],[.13,-.345],[-.21,-.345]],accent);
-            rail([[-.08,-.34],[-.07,-.43]]);
-        }
-        for(let j=0;j<(boat.kind==='yacht'?5:3);j++){
-            const x=-.31+j*.115;ctx.fillStyle=glass;ctx.beginPath();ctx.ellipse(x,-.10,.025,.013,0,0,Math.PI*2);ctx.fill();
-        }
-        rail([[-.46,-.17],[-.46,-.23],[-.34,-.23]]);
-        rail([[.18,-.20],[.43,-.25],[.46,-.23]]);
-        for(const x of[.22,.32,.42])rail([[x,-.18],[x,-.24]]);
-        if(night>.45){
-            ctx.fillStyle='rgba(255,221,157,.78)';ctx.fillRect(-.20,-.245,.035,.015);ctx.fillRect(.02,-.245,.035,.015);
+            // A lower sport cruiser with a long sloping windshield and canvas top.
+            scenePoly([[-41,-16],[-24,-22],[0,-21],[4,-33],[29,-18]],white);
+            scenePoly([[-28,-22],[-25,-34],[2,-34],[17,-22]],glass);
+            sceneLine([[-29,-21],[-26,-34],[2,-34],[19,-21]],white,2.4);
+            scenePoly([[-38,-33],[-27,-39],[1,-39],[7,-33]],accent);
+            sceneRect(-23,-14,27,4,navy);
         }
     }
-    // Navigation lights stay on the boat; no scene-wide flashing or bloom.
-    ctx.fillStyle='#e8668c';ctx.beginPath();ctx.arc(-.40,-.145,.009,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#69dfc7';ctx.beginPath();ctx.arc(.34,-.18,.009,0,Math.PI*2);ctx.fill();
     ctx.restore();
 }
 
@@ -30938,244 +30934,117 @@ function drawBeachVolleyballSprite(sx, sy, sc, ts) {
 }
 
 function drawClassicBeachJeep(sx,sy,sc,color) {
-    sc*=.85;if(sc<.025)return;
-    beginChapterSprite(sx,sy,sc);
-    const poly=(pts,c)=>paintOceanPolygon(pts.map(([x,y])=>({x,y})),c);
-    ctx.fillStyle='rgba(18,12,26,.28)';ctx.beginPath();ctx.ellipse(0,0,89,7,0,0,Math.PI*2);ctx.fill();
-    poly([[-78,-20],[61,-20],[69,-35],[61,-49],[15,-49],[10,-30],[-35,-30],[-37,-43],[-77,-43]],color);
-    poly([[61,-20],[78,-25],[78,-46],[51,-51],[69,-35]],'#633e48');
-    poly([[15,-49],[61,-49],[69,-42],[19,-42]],shadeColor(color,40));
-    ctx.fillStyle='#273044';ctx.fillRect(-36,-45,17,16);ctx.fillRect(-9,-46,17,16);
-    ctx.strokeStyle='#dfcdb6';ctx.lineWidth=4;
-    ctx.beginPath();ctx.moveTo(-56,-30);ctx.lineTo(-56,-78);ctx.lineTo(8,-78);
-    ctx.moveTo(-56,-78);ctx.lineTo(-30,-80);ctx.lineTo(31,-80);
-    ctx.moveTo(8,-78);ctx.lineTo(15,-48);ctx.moveTo(31,-80);ctx.lineTo(40,-49);ctx.stroke();
-    poly([[11,-75],[29,-76],[36,-51],[17,-51]],'#65a6b0');
-    ctx.fillStyle='#172432';ctx.beginPath();ctx.ellipse(-79,-39,10,15,0,0,Math.PI*2);ctx.fill();
-    ctx.strokeStyle='#292237';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-83,-19);ctx.lineTo(76,-19);ctx.stroke();
-    for(const x of[-49,48]){
-        ctx.fillStyle='#111421';ctx.beginPath();ctx.arc(x,-14,14,0,Math.PI*2);ctx.fill();
-        ctx.strokeStyle='#665b6e';ctx.lineWidth=3;ctx.stroke();
-        ctx.fillStyle='#e9bc89';ctx.beginPath();ctx.arc(x,-14,7,0,Math.PI*2);ctx.fill();
-        ctx.fillStyle='#393a4b';ctx.beginPath();ctx.arc(x,-14,3,0,Math.PI*2);ctx.fill();
-    }
-    ctx.fillStyle='#1c2432';ctx.fillRect(63,-42,12,20);
-    ctx.strokeStyle='#dbb98e';ctx.lineWidth=1;
-    for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(64+i*1.5,-40);ctx.lineTo(64+i*1.5,-25);ctx.stroke();}
-    for(const [x,y]of[[59,-42],[76,-43]]){ctx.fillStyle='#ffe7a8';ctx.beginPath();ctx.arc(x,y,4,0,Math.PI*2);ctx.fill();}
-    ctx.fillStyle='#f3c496';ctx.fillRect(-82,-37,5,7);
-    ctx.strokeStyle='#e16fa8';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-71,-26);ctx.lineTo(39,-26);ctx.stroke();
-    ctx.restore();
+    sc*=.85;
+    if(sc<.025)return;
+    paintOpenBeachJeep(sx,sy,sc,color,color==='#f4c441',false);
 }
 
-function drawBeachJeepSprite(sx, sy, sc) {
-  const w = ~~(sc * 150); if (w < 6) return;
-  const h = ~~(sc * 100);
-  
-  ctx.save();
-  // Shadow
-  ctx.fillStyle = 'rgba(0,0,0,0.4)';
-  ctx.beginPath();
-  ctx.ellipse(sx, sy, sc * 85, sc * 12, 0, 0, Math.PI * 2);
-  ctx.fill();
+function drawBeachJeepSprite(sx,sy,sc) {
+    if(sc*150<6)return;
+    paintOpenBeachJeep(sx,sy,sc*.84,'#ee2878',false,true);
+}
 
-  // Wheels - bulky off-road tires
-  const whRadius = sc * 18;
-  const whYL = sy;
-  const wheelLX = sx - sc * 43;
-  const wheelRX = sx + sc * 43;
-  
-  const drawOffroadWheel = (wx) => {
-    // Outer tire (dark black/purple)
-    ctx.fillStyle = '#0a0512';
-    ctx.strokeStyle = '#21d4fd'; // neon outer ring
-    ctx.lineWidth = Math.max(1.5, sc * 3.5);
-    ctx.beginPath();
-    ctx.arc(wx, whYL, whRadius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    
-    // Chunky treads
-    ctx.strokeStyle = 'rgba(33, 212, 253, 0.4)';
-    ctx.lineWidth = Math.max(1, sc * 2);
-    for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
-      ctx.beginPath();
-      ctx.moveTo(wx + Math.cos(a) * (whRadius - sc * 3), whYL + Math.sin(a) * (whRadius - sc * 3));
-      ctx.lineTo(wx + Math.cos(a) * whRadius, whYL + Math.sin(a) * whRadius);
-      ctx.stroke();
+// All three paint schemes share a short body and the same tyre contact line.
+// The yellow truck is seen from the tailgate, the other two from the grille.
+function paintOpenBeachJeep(x,y,scale,body,rear,surf) {
+    const ink='#141428',rubber='#242438',chrome='#cbcbd0';
+    const sun=surf?'#ff8baf':rear?'#ffed91':'#ff8154';
+    const shade=surf?'#9d1856':rear?'#bf6025':'#981233';
+    const stripe=surf?'#41f1d8':rear?'#f26145':'#fff3d4';
+    beginChapterSprite(x,y,scale);
+    sceneEllipse(0,-3,86,8,'rgba(39,14,41,.37)');
+    if(surf||rear)ctx.scale(-1,1);
+    function tyre(cx,cy){
+        sceneEllipse(cx-3,cy,15,17,ink);
+        sceneEllipse(cx+1,cy,14,17,rubber);
+        sceneEllipse(cx+1,cy,12,15,ink);
+        sceneEllipse(cx+1,cy,8,9.5,chrome);
+        sceneEllipse(cx+1,cy,6,7,'#525267');
+        for(let i=0;i<5;i++){
+            const a=i*Math.PI*.4;
+            sceneEllipse(cx+1+4*Math.sin(a),cy-5*Math.cos(a),1.25,1.45,ink);
+        }
+        sceneEllipse(cx+1,cy,2.4,2.8,'#fff2d6');
+    }
+    sceneRect(-70,-29,139,15,ink);
+    sceneEllipse(66,-23,14,16,ink);
+    scenePoly([[-70,-46],[-44,-53],[50,-54],[29,-28],[-65,-28]],rubber);
+    if(!rear){
+        sceneEllipse(-75,-41,10,17,ink);
+        sceneEllipse(-80,-41,4,10,rubber);
+        sceneEllipse(-81,-41,2,6,chrome);
     }
 
-    // Inner rim (neon pink)
-    ctx.fillStyle = '#ff007f';
-    ctx.beginPath();
-    ctx.arc(wx, whYL, whRadius * 0.55, 0, Math.PI * 2);
-    ctx.fill();
+    // Low door cutouts expose the seats, headrests and padded roll bars.
+    const bar=rear?26:-24;
+    sceneLine([[bar-29,-47],[bar-7,-76],[bar+20,-79],[bar+25,-49]],ink,5);
+    for(const seat of [-1,1]){
+        const u=(rear?3:-4)+seat*9,v=seat*2;
+        scenePoly([[u,-32],[u-6,v-57],[u+5,v-57],[u+12,-32]],'#a56851');
+        sceneRect(u-6,v-64,11,8,'#f3bf85');
+        sceneLine([[u+4,v-55],[u+8,-38],[u+16,-37]],'#ffe0a2',4);
+    }
+    if(surf){
+        sceneLine([[-7,-39],[-5,-54],[10,-43],[14,-46]],stripe,7);
+        sceneEllipse(-3,-60,7,8,'#ffa675');
+        sceneRect(-4,-63,10,4,ink);
+        sceneLine([[-10,-61],[-9,-66],[-2,-69],[2,-67]],'#ffd366',5);
+    }
+    ctx.save();
+    if(rear)ctx.scale(-1,1);
+    sceneLine([[-61,-47],[-38,-74],[-34,-76],[-24,-76],[-20,-44]],ink,6);
+    sceneLine([[-62,-49],[-38,-75],[-33,-77],[-23,-77],[-20,-47]],'#89849b',1.6);
+    sceneLine([[12,-51],[20,-46],[27,-47]],ink,3);
+    const glass=rear?[[26,-48],[18,-76],[-9,-79],[-1,-51]]:[[25,-48],[17,-76],[47,-80],[55,-53]];
+    scenePoly(glass,'#346582');
+    scenePoly(rear?[[5,-77],[15,-76],[8,-51],[-1,-52]]:[[20,-75],[35,-77],[47,-53],[38,-51]],'#80cdd5');
+    sceneLine([...glass,glass[0]],ink,3);
+    sceneLine([glass[0],glass[1],glass[2]],'#bcc4cb',1.3);
+    sceneLine([[24,-50],[20,-59],[16,-60]],ink,2);
+    sceneRect(12,-63,8,7,ink);
+    ctx.restore();
 
-    // Center hub cap (cyan)
-    ctx.fillStyle = '#00ffd2';
-    ctx.beginPath();
-    ctx.arc(wx, whYL, whRadius * 0.25, 0, Math.PI * 2);
-    ctx.fill();
-  };
-
-  drawOffroadWheel(wheelLX);
-  drawOffroadWheel(wheelRX);
-
-  // Buggy Body (Sleek synthwave offroad shape)
-  // Coordinates are relative to sx (center), sy (ground)
-  const bodyY = sy - sc * 14;
-  
-  ctx.fillStyle = '#ff007f';
-  ctx.strokeStyle = '#ff00c1';
-  ctx.lineWidth = Math.max(1.5, sc * 3);
-  
-  ctx.beginPath();
-  // Front nose (left)
-  ctx.moveTo(sx - sc * 65, bodyY);
-  // Hood slanting up to windshield base
-  ctx.lineTo(sx - sc * 24, bodyY - sc * 14);
-  // Dashboard / dashboard top
-  ctx.lineTo(sx - sc * 14, bodyY - sc * 14);
-  // Cut down into cockpit
-  ctx.lineTo(sx - sc * 14, bodyY - sc * 3);
-  // Seating floor
-  ctx.lineTo(sx + sc * 18, bodyY - sc * 3);
-  // Up to back rear deck
-  ctx.lineTo(sx + sc * 22, bodyY - sc * 18);
-  // Rear deck / spoiler-like tail
-  ctx.lineTo(sx + sc * 62, bodyY - sc * 18);
-  // Down to rear bumper
-  ctx.lineTo(sx + sc * 66, bodyY);
-  // Bottom chassis line
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Side decorative neon-cyan styling line/decal!
-  ctx.strokeStyle = '#00ffd2';
-  ctx.lineWidth = Math.max(1.2, sc * 2.2);
-  ctx.beginPath();
-  ctx.moveTo(sx - sc * 55, bodyY - sc * 3);
-  ctx.lineTo(sx - sc * 26, bodyY - sc * 10);
-  ctx.lineTo(sx + sc * 15, bodyY - sc * 10);
-  ctx.lineTo(sx + sc * 55, bodyY - sc * 12);
-  ctx.stroke();
-
-  // Draw Driver in Cockpit
-  // Let's draw a cool head & torso with sunglasses driving!
-  const driverX = sx + sc * 2;
-  const driverY = bodyY - sc * 3;
-  const headR = sc * 6;
-  
-  ctx.save();
-  // Driver body (neon clothing)
-  ctx.fillStyle = '#00ffd2';
-  ctx.beginPath();
-  ctx.rect(driverX - sc * 5, driverY - sc * 12, sc * 10, sc * 12);
-  ctx.fill();
-  
-  // Driver head
-  ctx.fillStyle = '#ffcca3';
-  ctx.beginPath();
-  ctx.arc(driverX, driverY - sc * 17, headR, 0, Math.PI * 2);
-  ctx.fill();
-  
-  // Cool sunglasses
-  ctx.fillStyle = '#0a0512';
-  ctx.fillRect(driverX - sc * 4.5, driverY - sc * 18, sc * 7.5, sc * 2.2);
-  
-  // Hair blowing in wind
-  ctx.fillStyle = '#ffe259';
-  ctx.beginPath();
-  ctx.arc(driverX + sc * 2, driverY - sc * 18, headR * 0.9, Math.PI * 1.5, Math.PI * 0.5, false);
-  ctx.lineTo(driverX + sc * 11, driverY - sc * 16);
-  ctx.closePath();
-  ctx.fill();
-
-  // Steering wheel
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = Math.max(1, sc * 2.2);
-  ctx.beginPath();
-  ctx.arc(driverX - sc * 8, driverY - sc * 9, sc * 4, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-
-  // Slanted Windshield
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = Math.max(1.2, sc * 2.5);
-  ctx.beginPath();
-  ctx.moveTo(sx - sc * 16, bodyY - sc * 14);
-  ctx.lineTo(sx - sc * 5, bodyY - sc * 42); // Leaning back nicely
-  ctx.stroke();
-  
-  // Windshield blue-cyan glass tint
-  ctx.fillStyle = 'rgba(33, 212, 253, 0.22)';
-  ctx.beginPath();
-  ctx.moveTo(sx - sc * 16, bodyY - sc * 14);
-  ctx.lineTo(sx - sc * 5, bodyY - sc * 42);
-  ctx.lineTo(sx + sc * 5, bodyY - sc * 42);
-  ctx.lineTo(sx - sc * 6, bodyY - sc * 14);
-  ctx.closePath();
-  ctx.fill();
-
-  // Roll cage bar behind seating
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = Math.max(1.5, sc * 3);
-  ctx.beginPath();
-  ctx.moveTo(sx + sc * 20, bodyY - sc * 18);
-  ctx.lineTo(sx + sc * 14, bodyY - sc * 44);
-  ctx.lineTo(sx + sc * 8, bodyY - sc * 44);
-  ctx.moveTo(sx + sc * 14, bodyY - sc * 44);
-  ctx.lineTo(sx + sc * 28, bodyY - sc * 18);
-  ctx.stroke();
-
-  // Surfboard elegantly mounted diagonally on top!
-  ctx.save();
-  ctx.translate(sx + sc * 4, bodyY - sc * 42);
-  ctx.rotate(-0.08); // Sleek slight angle
-  
-  ctx.fillStyle = '#00ffd2'; // Neon cyan main board
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = Math.max(1, sc * 2);
-  ctx.beginPath();
-  ctx.ellipse(0, 0, sc * 48, sc * 6.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  
-  // Neon pink stringer/accent stripe down the center
-  ctx.fillStyle = '#ff007f';
-  ctx.beginPath();
-  ctx.ellipse(0, 0, sc * 48, sc * 1.8, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Side exhaust pipe (rugged buggy detail)
-  ctx.strokeStyle = '#e0e0e0';
-  ctx.lineWidth = Math.max(1, sc * 2.5);
-  ctx.beginPath();
-  ctx.moveTo(sx - sc * 12, bodyY + sc * 2);
-  ctx.lineTo(sx + sc * 40, bodyY + sc * 2);
-  ctx.lineTo(sx + sc * 48, bodyY - sc * 3); // angled upward tip
-  ctx.stroke();
-
-  // Headlight glow
-  ctx.save();
-  const lightX = sx - sc * 65;
-  const lightY = bodyY - sc * 7;
-  const hGlow = ctx.createRadialGradient(lightX, lightY, 2, lightX - sc * 100, lightY + sc * 15, sc * 120);
-  hGlow.addColorStop(0, 'rgba(255, 239, 140, 0.45)');
-  hGlow.addColorStop(0.3, 'rgba(255, 239, 140, 0.15)');
-  hGlow.addColorStop(1, 'rgba(255, 239, 140, 0)');
-  ctx.fillStyle = hGlow;
-  ctx.beginPath();
-  ctx.moveTo(lightX, lightY);
-  ctx.lineTo(lightX - sc * 130, lightY - sc * 45);
-  ctx.lineTo(lightX - sc * 130, lightY + sc * 75);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-
-  ctx.restore();
+    scenePoly([[-70,-48],[-32,-47],[-27,-34],[17,-34],[23,-49],[53,-49],[54,-17],[-70,-19]],body);
+    sceneLine([[-69,-47],[-32,-46],[-27,-33],[17,-33],[23,-48],[53,-48]],sun,2);
+    sceneRect(-28,-28,51,5,stripe);
+    sceneRect(-27,-20,49,6,ink);
+    sceneRect(-25,-20,45,2,chrome);
+    scenePoly([[53,-49],[83,-54],[83,-26],[53,-18]],shade);
+    if(rear){
+        scenePoly([[-70,-47],[-59,-51],[-30,-50],[-27,-46]],sun);
+        sceneRect(-70,-39,6,5,'#fffaaf');
+        sceneRect(-70,-33,6,3,'#da652a');
+        sceneRect(-74,-20,11,5,ink);
+        sceneRect(34,-58,17,11,'#22b1b8');sceneRect(33,-59,19,3,'#fff6d8');
+        sceneRect(53,-39,6,10,'#ee302c');sceneRect(79,-43,5,10,'#ee302c');
+        tyre(70,-40);
+    }else{
+        scenePoly([[23,-49],[55,-55],[82,-54],[53,-46]],sun);
+        scenePoly([[53,-45],[82,-52],[82,-30],[53,-24]],body);
+        for(let i=0;i<7;i++)sceneLine([[61+i*2,-42-i*.42],[61+i*2,-29-i*.44]],ink,1.35);
+        for(const [u,v] of [[53,-44],[75,-49]]){
+            sceneRect(u,v,8,10,ink);sceneRect(u+1,v+1,6,7,'#fff5b4');sceneRect(u+1,v+10,6,2,'#ff9b35');
+        }
+        if(!surf){
+            sceneLine([[-65,-49],[-70,-78]],ink,1.6);
+            sceneLine([[-63,-51],[-42,-51]],'#ffda36',7);
+            sceneRect(-60,-53,5,4,'#ff8655');
+        }
+    }
+    sceneLine([[52,-19],[85,-26]],ink,6);
+    sceneLine([[54,-21],[85,-28]],'#727080',1.8);
+    for(const u of [-48,35]){
+        sceneLine([[u-21,-20],[u-16,-36],[u+11,-36],[u+18,-21]],ink,7);
+        sceneLine([[u-15,-38],[u+10,-38]],'#555367',2);
+        tyre(u,-17);
+    }
+    if(surf){
+        sceneEllipse(-4,-80,57,6,'#fff5d5',.065);
+        sceneEllipse(-4,-80,56,3,stripe,.065);
+        sceneLine([[-34,-88],[-34,-76]],rubber,3);
+        sceneLine([[23,-84],[23,-73]],rubber,3);
+    }
+    ctx.restore();
 }
 
 function drawIllegalBeachParty(sx, sy, sc, ts) {
