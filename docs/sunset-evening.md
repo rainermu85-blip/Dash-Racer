@@ -12,15 +12,21 @@ Straße, Fahrzeuge und HUD erhalten keinen vollflächigen Farbfilter.
 | Ort | Szene |
 | --- | --- |
 | 135, Pink Palace | Hochzeit mit Blumenbogen, Paar, Gästen und weißem Cabrio in der vorhandenen Vorfahrt |
-| 435, rechte Hangterrasse | Infinitypool, vier tanzende Gäste, langsam schaukelnder Flamingo und türkis leuchtende Wasserkante |
-| 790–905, linke Aussichtspassage | Freier Vordergrund mit Blick auf sanfte, bewohnte Hänge und aufleuchtende Fenster und Straßenlichter |
+| 424, 435 und 446, rechte Hangseite | Erst Liegen unter gestreiften Schirmen, dann ein türkis leuchtender Pool mit Flamingo und Tänzern, zuletzt ein DJ mit Tanzfläche |
+| 790–905, linke Aussichtspassage | Ein Paar am Geländer neben seinem Cabrio, dahinter die bewohnten Hänge mit beleuchteten Straßen und die Skyline |
 | 930, rechter Hang | Kleine Sonnenuhr am Gehweg; direkt gezeichnet, ohne eigene Grafikfläche |
 | 1060, rechte Villenzufahrt | Filmset mit Kamerakran, Stativen, Crew, Cabrio und langsam über die Fassade wanderndem Licht |
 
-Poolparty, Sonnenuhr und Filmset ersetzen bestehende Blickfänge. Ihre
-Grundstücke verwenden die vorhandenen projizierten Terrassen, mit genügend
-Abstand zu den Nachbarhäusern und freigehaltenen Sichtachsen. Die Hochzeit
-bleibt innerhalb der Hotelvorfahrt. Die Läden bleiben längs zur Straße.
+Die drei Terrassen folgen dem Gefälle der Linkskurve. So bleibt die Party
+länger sichtbar und die Sicht auf die Umleitung frei. Bei reduzierter
+Bewegung ruhen die Tänzer, der Flamingo und die Wellen. Die Villen haben
+je nach Baustil Ziegeldächer, Fensterläden, Glasbalkone und Blumenkästen.
+Mit der Dämmerung leuchten einzelne Fenster auf.
+
+An den Kuppen kommt die Stadt über dem Hügelkamm zum Vorschein. Die Höhe
+der Skyline folgt der interpolierten Höhe des Fahrzeugs auf der Strecke.
+Der Schriftzug SUNSET HILLS hat eine dunkle Kontur vor der Sonne und
+leuchtet abends auf.
 
 Die künstlichen Taleinschnitte wurden nach Rückmeldung zu ihrer steilen,
 unnatürlichen Form vollständig entfernt. Der Hintergrund verwendet wieder
@@ -28,7 +34,29 @@ die ursprüngliche, periodische Hügelkontur. Häuser und Schriftzug bleiben an
 diesem Gelände verankert. Fenster- und Straßenlichter liegen in einem kleinen,
 einmal vorbereiteten Bild an den passenden Positionen auf dem Hang.
 
-## Aufwand und Prüfungen
+## Prüfung der neuen Terrassen und der Skyline
+
+`hills-neighborhood` prüft die Sicht auf alle drei Terrassen einzeln.
+`hills-evening` vergleicht das Bild auf der Kuppe mit und ohne Stadt und
+prüft den transparenten Abstand zwischen den Grafiken für Tag und Nacht.
+Dieser Abstand verhindert eine feine horizontale Linie am Nachthimmel.
+
+Beim Vergleich mit Version `4507f1d` dauerten die drei Runden mit denselben
+Lenkeingaben und fünf Gegnern in beiden Versionen 2:10,824 Minuten.
+In Chromium mit zweifacher CPU-Drosselung lag der Median der Bildabstände
+in allen vier Stichproben bei 16,7 ms. Die rechnerische Größe der
+Grafikflächen stieg von 21,1 auf 23,0 MiB. In den 480 Fahrbildern gab es
+keine Schreibzugriffe auf Hilfsflächen. Der Test simuliert kein konkretes
+Handymodell.
+
+| Zeichenzeit im 95. Perzentil | Vorher | Jetzt |
+| --- | ---: | ---: |
+| Party in Runde 1 | 11,7 ms | 9,8 ms |
+| Party in Runde 3 | 12,2 ms | 10,4 ms |
+| Umleitung in Runde 3 | 9,7 ms | 12,9 ms |
+| Aussicht in Runde 3 | 9,9 ms | 10,0 ms |
+
+## Frühere Korrektur des Abendlichts
 
 Die erste Abendlicht-Version verursachte auf dem Gerät des Nutzers starkes
 Ruckeln. Die vielen Farbvarianten, doppelte Zeichnung der Gebäude und laufende

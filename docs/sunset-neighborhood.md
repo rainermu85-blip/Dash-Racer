@@ -12,13 +12,14 @@ bleiben fest mit derselben zwischengespeicherten Landschaft verbunden.
 | 30–120 | SUNSET PLAZA: offene Einkaufsstraße mit Schaufenstern, schwarzen Markisen und Messinglaternen |
 | 120–220 | Rosa PINK PALACE mit grün-weißen Markisen, eigener Vorfahrt, Limousine und Portier; anschließend private Villen |
 | 220–400 | Heckengärten, Zypressen, Brunnenhof und SUNSET TENNIS |
-| 400–522 | Poolparty auf der Hangterrasse und großes Anwesen vor der Umleitung |
+| 400–522 | Drei Partyterrassen mit Liegen, Pool und DJ, dann das große Anwesen vor der Umleitung |
 | 522–765 | Bestehende schmale Umleitung mit hohen Grundstücksmauern |
-| 765–960 | Offene Aussicht auf beleuchtete Hänge und kleine Sonnenuhr am Gehweg |
+| 765–960 | Blick über die Hänge zur Stadt, Paar am Geländer mit geparktem Cabrio und kleine Sonnenuhr am Gehweg |
 | Ab 960 | Moderne Villen, Filmset, Agaven und Pergola mit Gartenskulptur |
 
-Die neun größeren Blickfänge liegen bei 135, 225, 345, 435, 490, 865, 930,
-1000 und 1060. Dazu kommen sechs Ladenensembles bei 48, 60, 72, 84, 96 und 108. Ihre Straßenseite ist auf die Sicht in der jeweiligen Kurve
+Die elf größeren Blickfänge liegen bei 135, 225, 345, 424, 435, 446, 490,
+865, 930, 1000 und 1060. Dazu kommen sechs Ladenensembles bei 48, 60, 72,
+84, 96 und 108. Ihre Straßenseite ist auf die Sicht in der jeweiligen Kurve
 abgestimmt. Die Brunnenanlage steht vor der Baustelle und wird nicht vom
 Baustellengatter verdeckt. Andere Häuser halten auf derselben Straßenseite
 Abstand zu diesen größeren Grundstücken.
@@ -62,9 +63,9 @@ diesen Umbau unverändert.
 
 `node scripts/assess-game.cjs hills-neighborhood` prüft die Tragflächen über
 dem ganzen Hangprofil, Grundstücksabstände, die tatsächliche Deckung von
-gezeichnetem Hausfuß und Plattform sowie die Sichtbarkeit aller fünfzehn
-Blickfänge einschließlich der neuen Ladenfronten. Eine vollständige Runde fährt mit echten Physikschritten und
-Lenkeingaben; die dabei gespeicherten Bilder wurden kontrolliert.
+gezeichnetem Hausfuß und Plattform sowie die Sichtbarkeit aller siebzehn
+Blickfänge einschließlich der Ladenfronten. Die Testfahrt umfasst eine Runde
+mit echten Physikschritten und Lenkeingaben.
 
 `hills-stability` und `detour` prüfen zusätzlich die frühere Fahrzeugunruhe,
 Straßenbänder, Asphaltkanten, Mauerschnittkanten und die Umleitung. Der

@@ -8573,17 +8573,29 @@ function hillsDistrict(index){
   if(index<960)return 'panorama';
   return 'modern';
 }
+// Anchor each level of the pool party to its own piece of the downhill bend.
+// [scene, artwork, first segment, end (exclusive)]
+const HILLS_PARTY=[
+  [424,'hills_cabana',414,429],
+  [435,'pool_party',429,440],
+  [446,'hills_dance',440,454]
+];
+function isHillsParty(kind){
+  return kind==='pool_party'||kind==='hills_cabana'||kind==='hills_dance';
+}
 function addHillsProperty(index,kind,side,size,extra={}){
-  const start=index-(['hotel','pool_party','film_set'].includes(kind)?14:6),end=index+7;
+  const deck=HILLS_PARTY.find(([,name])=>name===kind),party=!!deck;
+  const start=party?deck[2]:index-(['hotel','film_set'].includes(kind)?14:6);
+  const end=party?deck[3]:index+7;
   if(start<3||end>=segments.length-3)return;
-  const grand=!!extra.estateGrand,depth=end-start;
-  const width=kind==='hotel'?2.5:['pool_party','film_set'].includes(kind)?2.3:kind==='hills_estate'?(grand?1.6:1.2):1.9;
+  const grand=!!extra.estateGrand;
+  const width=party?3.6:kind==='hotel'?2.5:kind==='film_set'?2.3:kind==='hills_estate'?(grand?1.6:1.2):1.9;
   const inner=hillsDetourCenter(index)+side*1.5*hillsRoadHalfWidth(index);
   const x=inner+side*(kind==='hills_sundial'?.40:width/2);
   let baseY=-Infinity;
   for(let i=start;i<=end;i++)baseY=Math.max(baseY,segments[i].worldY,segments[i].worldY+segments[i].hillDelta);
   baseY+=35; // A level cut terrace, above every point under the property.
-  const lot={id:index,kind,start,end,side,width,baseY,district:hillsDistrict(index),style:extra.estateStyle||0,pool:kind==='hill_mansion'||(kind==='hills_estate'&&Math.floor(index/24)%3===0)};
+  const lot={id:index,kind,start,end,side,width,baseY,party,district:hillsDistrict(index),style:extra.estateStyle||0,pool:kind==='hill_mansion'||(kind==='hills_estate'&&Math.floor(index/24)%3===0)};
   for(let i=start;i<end;i++){
     segments[i].hillsLots??=[];segments[i].hillsLots.push(lot);
   }
@@ -8625,7 +8637,19 @@ function drawHillsPropertySlice(x1,y1,w1,x2,y2,w2,index){
       flat(.65,lot.width*.68,lot.baseY+6,'#efd6bd');
       if(phase>.12&&phase<.34)flat(.72,lot.width*.64,lot.baseY+8,'#54775c');
     }
-    if(lot.kind!=='hills_boutiques'&&lot.kind!=='hotel'&&phase>.25&&phase<.62){
+    if(lot.party){
+      // Three contiguous levels descend with the road. Carry the cap and
+      // climbing greenery all the way around the front of the terraces.
+      flat(.04,lot.width,lot.baseY+4,'#dbad9d');
+      const band=(lower,upper,color)=>scenePoly([a(near,lot.baseY-lower),b(far,lot.baseY-lower),
+        b(far,lot.baseY-upper),a(near,lot.baseY-upper)],hillsColor(color));
+      band(0,49,'#ffe0bd');
+      band(49,92,'#92627d');
+      if(lot.baseY-ground1>185){
+        band(98,145+polishHash(index)*75,'#35594f');
+        if(index%3)band(105,138,'#e86a9f');
+      }
+    }else if(lot.kind!=='hills_boutiques'&&lot.kind!=='hotel'&&phase>.25&&phase<.62){
       flat(.04,lot.width*.70,lot.baseY+4,'#c59fa3');
     }
     if(lot.pool&&phase>.06&&phase<.25){flat(lot.width*.20,lot.width*.92,lot.baseY+7,'#f2d8bd');flat(lot.width*.24,lot.width*.88,lot.baseY+9,'#48b9be');}
@@ -8710,8 +8734,9 @@ function drawHillsShopLotSlice(road,lot){
       }
       // Solid end wall closes the building. It is outside the sidewalk.
       if(Math.abs(road.segIdx+a-start)<1e-6){
-        scenePoly([point(a,front,0),point(a,back,0),point(a,back,h),point(a,front,h)],lot.style===1?'#be8195':'#ad9b9f');
-        sceneLine([point(a,front,h),point(a,back,h)],'#ecd4ba',Math.max(.6,road.w2*.004));
+        const [u,y]=point(a,front,h),[v,bottom]=point(a,back,0);
+        const mural=part===0&&(lot.id===48||lot.id===60);
+        drawHillsStaticImage(image,mural?160:0,0,160,120,Math.min(u,v),y,Math.abs(v-u),bottom-y);
       }
     }
     ctx.restore();
@@ -8721,7 +8746,7 @@ function addPolishScenery(){
   if(currentLevel===LEVEL_HIGHWAY){add(918,'substation',2.3,1.0);}
   if(currentLevel===LEVEL_HILLS){
     const landmarks=[[135,'hotel',-1,1],[225,'hills_fountain',-1,1],[345,'tennis',1,1],
-      [435,'pool_party',1,1],[490,'hill_mansion',1,1],[865,'overlook',-1,1],
+      ...HILLS_PARTY.map(([i,kind])=>[i,kind,1,1.56]),[490,'hill_mansion',1,1],[865,'overlook',-1,1],
       [930,'hills_sundial',1,1],[1060,'film_set',1,1],[1000,'hills_pergola',1,1]];
     for(const [i,kind,side,size] of landmarks)addHillsProperty(i,kind,side,size);
     // A short retail boulevard leads into the pink hotel's arrival court.
@@ -8766,10 +8791,11 @@ function addPolishScenery(){
     for(const i of[975,1025,1090,1145,1175])add(i,'hills_agave',i%2?-1.46:1.46,.55);
     // Open the valley rail, and preserve approach views of the three scenes.
     for(let i=790;i<=905;i++)if(segments[i].spriteX<0)segments[i].sprite=null;
-    for(const [anchor,side]of[[435,1],[930,1],[1060,1]])for(let i=anchor-20;i<=anchor+7;i++)
+    for(const [anchor,side]of[[435,1],[446,1],[930,1],[1060,1]])for(let i=anchor-20;i<=anchor+7;i++)
       if(segments[i].spriteX*side>0)segments[i].sprite=null;
-    getHillsCityTile();getHillsBackdropTile(0);getHillsBackdropTile(1);getHillsPanoramaLights();
-    for(const kind of['pool_party','film_set'])getHillsLifeTile(kind);
+    getHillsFlowers();getHillsCityTile();getHillsBackdropTile(0);getHillsBackdropTile(1);getHillsPanoramaLights();
+    for(const [,kind] of HILLS_PARTY)getHillsLifeTile(kind);
+    getHillsLifeTile('film_set');
     for(const [i,x,color,model] of[[605,.47,'#f3e9cf','suv'],[705,-.47,'#d789a2','coupe']]){
       segments[i].parkedCar={active:true,x,color,model};
       add(i,'parked_car',x,.62);
@@ -9346,7 +9372,9 @@ function drawPolishScene(s){
   const k=s.kind,t=chapterTime,idx=s.segIdx;
   if(k==='hills_estate')drawHillsEstate(s.estateStyle,s.estatePalette,s.estateGrand);
   else if(k==='hotel'){drawHillsStaticImage(getHillsDestinationTile(k,s.estateStyle||0),-250,-359);drawHillsHotelLights();}
-  else if(['pool_party','film_set'].includes(k))drawHillsLifeScene(k,t);
+  else if(k==='film_set'||isHillsParty(k)){
+    if(s.x+250*s.sc>0&&s.x-250*s.sc<W)drawHillsLifeScene(k,t);
+  }
   else if(k==='substation')drawSubstation();
   else if(k==='pine_grove')drawPineGrove(idx);
   else if(k==='winter_thorn')drawWinterThorn(idx);
@@ -9379,7 +9407,7 @@ function drawPolishScene(s){
 }
 // Cache a small set of complete properties, rather than rebuilding floors and
 // windows for both sides of every road segment on every frame.
-const hillsEstateCache=new Map();
+const hillsEstateCache=new Map(),hillsPaneLights=new WeakMap();
 function getHillsEstate(style=0,palette=0,grand=false){
   const key=`${style}:${palette}:${grand?1:0}`;
   let image=hillsEstateCache.get(key);
@@ -9390,8 +9418,54 @@ function getHillsEstate(style=0,palette=0,grand=false){
     const poly=(points,c)=>{g.fillStyle=c;g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill();};
     const oval=(x,y,rx,ry,c)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();};
     const wall=palette?'#efc9bd':'#f4d9bb',shade=palette?'#b8849e':'#c3958b',cream='#ffead1',glass='#46425b',roof=palette?'#a16981':'#b97071';
-    const window=(x,y,w,h)=>{rect(x,y,w,h,glass);rect(x+3,y+3,w-6,3,'#dd969e');for(let j=1;j<Math.ceil(w/23);j++)rect(x+j*w/Math.ceil(w/23),y,2,h,cream);};
-    const hip=(x,y,w,h)=>{poly([[x-9,y],[x+w*.22,y-h],[x+w*.77,y-h],[x+w+9,y]],roof);poly([[x-9,y],[x+w*.22,y-h],[x+w*.5,y-h],[x+w*.27,y]],'#ce8b83');rect(x-9,y,w+18,5,cream);};
+    const lamps=[];
+    // Keep an inset for each lit pane in artwork coordinates. This lets the
+    // sun go down without rebuilding the houses or painting over the frames.
+    const window=(x,y,w,h)=>{
+      const panes=Math.max(2,Math.round(w/25)),step=w/panes;
+      rect(x-3,y-3,w+6,h+6,'#ad777b');
+      const tint=g.createLinearGradient(0,y,0,y+h);
+      tint.addColorStop(0,'#372e4b');tint.addColorStop(.38,palette?'#ab6682':'#86658c');
+      tint.addColorStop(.58,'#fcaf91');tint.addColorStop(.6,'#605078');tint.addColorStop(1,'#362e4c');
+      rect(x,y,w,h,tint);
+      poly([[x+2,y],[x+w*.48,y],[x+w*.30,y+h],[x+2,y+h]],'#ffdaab42');
+      rect(x,y,w,4,'#532c4b93');
+      for(let j=0;j<panes;j++){
+        const u=x+j*step;
+        if((j+palette)%3===0){
+          rect(u+3,y+3,4,h-4,'#f1bb9c8c');
+          lamps.push([u+3,y+37,step-5,h-5]);
+        }
+        rect(u,y,2.4,h,cream);
+      }
+      rect(x-4,y+h,w+8,3,cream);
+    };
+    const hip=(x,y,w,h)=>{
+      const left=x+w*.22,right=x+w*.77;
+      poly([[x-9,y],[left,y-h],[right,y-h],[x+w+9,y]],roof);
+      poly([[x-9,y],[left,y-h],[x+w*.47,y-h],[x+w*.27,y]],'#d48478');
+      poly([[right,y-h],[x+w+9,y],[x+w*.66,y]],'#854969');
+      for(let j=1;j<4;j++){
+        const t=j/4,u=x-9+(left-x+9)*t;
+        rect(u,y-h*t,x+w+9-(x+w+9-right)*t-u,1.65,'#65365959');
+      }
+      rect(left-3,y-h-2,right-left+6,3,'#ec9b7c');
+      rect(x-9,y,w+18,5,cream);rect(x,y+5,w,5,'#8a516675');
+    };
+    const rail=(x,y,w)=>{
+      rect(x,y-20,w,18,'#43889783');
+      for(let u=x;u<=x+w;u+=16)rect(u,y-20,2,20,'#694d65');
+      rect(x-1,y-22,w+2,3,cream);
+      rect(x-5,y,w+10,5,cream);rect(x,y+5,w,5,'#5433527a');
+    };
+    const planter=(x,y,w)=>{
+      rect(x,y,w,9,'#b66965');rect(x-2,y,w+4,3,'#ffd3ab');
+      for(let j=0;j<w;j+=4){
+        const h=5+polishHash(x+j)*11;
+        oval(x+j,y-h*.4,6,h*.5,j%3?'#3e5a56':'#33675a');
+        if(j%3)oval(x+j,y-h*.73,4,4,j%8?'#d34483':'#ff919a');
+      }
+    };
     // Building-only artwork. Gardens and foundations are projected geometry.
     if(style===0){ // Low Spanish courtyard villa, asymmetric garage wing.
       rect(-126,-132,168,98,wall);hip(-126,-132,168,39);
@@ -9447,25 +9521,73 @@ function getHillsEstate(style=0,palette=0,grand=false){
         for(let j=0;j<13;j++)rect(-129+j*21,-176+row*52,2,14,cream);
       }
     }
-    if(grand){ // Taller approach homes have terraces, not repeated storeys.
-      rect(-157,-49,314,9,cream);rect(-150,-37,300,7,'#b48b90');
-      for(const x of[-158,147]){rect(x,-89,11,55,cream);oval(x+5,-97,15,18,'#536d53');}
+    if(style===0){
+      // A wrought-iron balcony and open shutters on the stucco tower.
+      for(const x of[-91,-37]){
+        rect(x,-175,11,26,'#4c6466');
+        for(let j=1;j<=4;j++)rect(x,-175+j*5,10,1.7,'#253f51');
+      }
+      rail(-87,-141,58);planter(-69,-140,34);
+      for(const x of[-105,-53]){
+        rect(x,-90,26,2,cream);
+        rect(x+3,-106,3,46,'#efa18d');
+      }
+      planter(-109,-54,36);planter(-57,-54,35);
+      rect(21,-66,4,5,'#fff2a1');
+    }else if(style===1||style===5){
+      const y=style===1?-122:-115;
+      rail(-142,y,166);
+      planter(-125,y-3,58);
+      // A recessed clerestory and the long shade of the roof overhang.
+      rect(-67,-193,153,6,'#a9627877');
+      if(style===1){
+        rect(-41,-216,92,5,cream);
+        rect(30,-211,6,14,'#905d6d');
+        for(let j=0;j<4;j++)rect(67+j*14,-117,4,29,'#533f5999');
+      }else{
+        rect(63,-127,58,4,'#ffa081');rect(94,-125,5,63,cream);
+        planter(64,-57,50);
+      }
+    }else if(style===2){
+      poly([[-137,-134],[-42,-114],[-137,-106]],'#5b4b65');
+      rect(39,-149,99,7,'#a76576');
+      for(let j=0;j<7;j++)rect(43+j*14,-80,6,14,'#e1a292');
+      planter(-120,-49,48);planter(59,-55,44);
+    }else if(style===3){
+      rail(-56,-119,112);
+      for(const x of[-131,78])planter(x,-52,47);
+      rect(-25,-96,50,59,'#795064');rect(-2,-95,4,58,'#f2b980');
+      for(const x of[-52,51])rect(x,-99,3,58,'#c38b82');
+      oval(0,-118,6,6,'#bd8177');oval(0,-118,4,4,cream);
+    }else{
+      for(let j=0;j<3;j++)planter(j%2?-104:41,-163+j*52,54);
     }
+    if(grand){
+      rect(-157,-49,314,9,cream);rect(-150,-40,300,7,'#b48b90');
+      for(const x of[-135,127]){
+        rect(x,-87,9,51,'#77515b');
+        const h=style%2?78:60;
+        for(let j=0;j<4;j++)oval(x+5,-81-j*h/5,17-j*3,h*.24,j%2?'#456955':'#345757');
+        planter(x-12,-52,32);
+      }
+    }
+    hillsPaneLights.set(image,lamps);
     rect(-147,-38,294,4,shade); // A continuous sill meets the terrace plane.
     hillsEstateCache.set(key,image);
   }
   return image;
 }
 function drawHillsEstate(style=0,palette=0,grand=false){
-  ctx.save();ctx.scale(.8,grand?1.8:1.15);
-  drawHillsStaticImage(getHillsEstate(style,palette,grand),0,0,400,264,-200,-264,400,264);
-  if(hillsEvening.night>.01){
-    ctx.globalAlpha*=hillsEvening.night*.62;
-    const windows=[[[ -75,-171,15,20],[-49,-94,9,31]],[[-55,-176,16,38],[-123,-98,16,42]],
-      [[-122,-94,17,42],[62,-134,15,54]],[[-48,-159,16,28],[81,-96,16,27]],
-      [[-106,-198,14,25],[10,-94,14,25]],[[-53,-175,17,38],[-125,-91,17,38]]][style];
-    for(const [x,y,w,h]of windows||[])sceneRect(x,y+34,w,h,'#edbb8b');
-  }ctx.restore();
+  const image=getHillsEstate(style,palette,grand);
+  ctx.save();ctx.scale(grand?.94:.85,grand?1.58:1.13);
+  drawHillsStaticImage(image,0,0,400,264,-200,-264,400,264);
+  const lights=clamp((hillsEvening.progress-.36)/.5,0,1);
+  if(lights>0){
+    ctx.globalAlpha*=lights*.86;
+    ctx.fillStyle=palette?'#ffd496':'#ffbc74';
+    for(const [x,y,w,h] of hillsPaneLights.get(image))ctx.fillRect(x,y,w,h);
+  }
+  ctx.restore();
 }
 function drawSunsetHouse(seed,variant=null){
   const type=variant??Math.floor(polishHash(seed)*5),warm=['#f2c5ab','#e6bcbd','#f7d6b7','#bda2b5','#ddd8cd'][type];
@@ -9502,13 +9624,28 @@ function drawSunsetHouse(seed,variant=null){
   sceneLine([[21,-1],[21,-29],[64,-29],[64,-1]],'#b89c94',3);
   for(let j=0;j<5;j++)sceneLine([[24+j*9,-27],[24+j*9,-1]],'#765c72',1.5);
 }
-function drawSideCoupe(x,y,color){
-  ctx.save();ctx.translate(x,y);ctx.scale(1.3,1.3);x=0;y=0;
-  sceneEllipse(x,y,40,4,'rgba(21,14,32,.35)');scenePoly([[x-39,y-5],[x-33,y-20],[x-9,y-33],[x+16,y-31],[x+29,y-18],[x+41,y-14],[x+40,y-4]],color);
-  scenePoly([[x-24,y-20],[x-8,y-29],[x+12,y-28],[x+23,y-18]],'#3b4159');sceneLine([[x-4,y-28],[x-3,y-18]],'#b7a3b4',2);
-  for(const dx of[-25,26]){sceneEllipse(x+dx,y-5,8,8,'#1d192b');sceneEllipse(x+dx,y-5,4,4,'#9d99b2');}
-  sceneRect(x-40,y-14,7,5,'#f58194');sceneRect(x+35,y-14,7,4,'#fff3c5');
-  ctx.restore();
+// The couple at the rail and their parked convertible share the viewpoint's
+// original footprint. Both stay on its terrace, outside the collision lanes.
+function drawHillsOverlook(){
+  scenePoly([[-140,0],[142,0],[123,-24],[-120,-24]],'#b38591');
+  for(let j=0;j<9;j++)sceneRect(-122+j*30,-50,3,31,'#54455f');
+  sceneLine([[-124,-48],[124,-48]],'#f8d3b1',4);
+  sceneLine([[-124,-33],[124,-33]],'#805879',2);
+  for(const [x,shirt,hair,h] of [[56,'#65c6ca','#42293f',-82],[76,'#e86b9c','#572d44',-78]]){
+    sceneLine([[x-4,-44],[x-8,-18]],'#322739',6);sceneLine([[x+4,-44],[x+5,-18]],'#322739',6);
+    scenePoly([[x-11,h+13],[x+10,h+11],[x+9,-39],[x-9,-39]],shirt);
+    sceneEllipse(x,h+6,8,9,hair);
+    if(x===76)sceneEllipse(x+2,h+14,9,10,hair);
+  }
+  sceneLine([[50,-66],[68,-59],[85,-62]],'#8ce0d4',5);
+  sceneEllipse(-45,-8,85,6,'#724d6c');
+  scenePoly([[-126,-16],[-121,-41],[-53,-40],[-24,-56],[-5,-38],[26,-33],[42,-23],[42,-14]],'#ffe0c5');
+  scenePoly([[-35,-56],[-24,-56],[-9,-38],[-19,-38]],'#5a7383');
+  sceneRect(-88,-46,17,7,'#684250');sceneRect(-58,-46,14,7,'#684250');
+  sceneRect(-125,-24,165,8,'#c2838b');sceneRect(-124,-35,16,8,'#f3526a');sceneRect(18,-29,16,4,'#fff6b8');
+  for(const x of[-94,7]){
+    sceneEllipse(x,-18,14,14,'#271e37');sceneEllipse(x,-18,8,8,'#ecd3c0');sceneEllipse(x,-18,5,5,'#716070');
+  }
 }
 // Roadside luxury cars have their own silhouettes; racing Countachs keep their skin.
 function drawEstateCar(model,color){
@@ -9581,6 +9718,41 @@ function getHillsDestinationTile(kind,variant=0){
   if(kind==='hills_boutiques'){
     const names=[['ATELIER 89','AUREL'],['VELOUR','LUMIERE'],['STEREO','PALM CLUB']][variant];
     const colors=[['#e9d2b3','#c9a7ae'],['#d997aa','#e6d8c7'],['#d7c0ba','#a6bcb5']][variant];
+    // The top strip of the shop atlas holds the short end walls. The two
+    // entrances to the Plaza share a sunset mural, seen from the grid.
+    g.save();g.setTransform(1,0,0,1,0,0);
+    for(let i=0;i<2;i++){
+      const left=i*160;
+      g.save();g.translate(left,0);
+      rect(0,0,160,120,variant===1?'#bd8195':'#ad9b9f');
+      rect(0,2,160,4,'#ffe5bd');rect(0,8,160,2,'#674761');rect(0,111,160,9,'#806277');
+      if(i){
+        rect(15,18,130,86,'#fac891');
+        if(variant===1){
+          rect(19,22,122,78,'#38667a');rect(19,70,122,30,'#6dcfc5');
+          for(let j=0;j<5;j++)rect(25+j*19,77+j%3*8,13,2,'#cce8c9');
+          oval(69,70,24,10,'#ff7b99');
+          poly([[75,70],[99,53],[88,70]],'#ffa0b2');
+          line([[57,70],[51,58],[64,48],[58,40]],'#ff7b99',8);
+          oval(55,40,9,7,'#ff7b99');oval(53,38,2,2,'#342349');
+          poly([[49,40],[43,41],[41,49],[51,44]],'#ffe0b6');
+        }else{
+          rect(19,22,122,78,'#b95583');oval(80,61,31,31,'#ffb96f');
+          for(let j=0;j<4;j++)rect(40,56+7*j,80,2+j*.45,'#b95583');
+          poly([[19,73],[52,64],[106,82],[141,58],[141,100],[19,100]],'#784e7c');
+          poly([[19,74],[77,88],[141,73],[141,100],[19,100]],'#44374e');
+        }
+        drawMiamiPalm(variant===1?116:45,94,.22,variant===1?1:0,0,0,false,null,g);
+      }else{
+        rect(14,32,132,64,'#e1ba95');
+        rect(18,36,124,56,'#5e4d67');
+        for(let j=0;j<5;j++)rect(22+j*24,41,20,45,'#ad8392');
+        rect(8,27,144,10,'#3b2b47');rect(8,35,144,2,'#ebc882');
+        rect(12,89,136,9,'#455951');
+      }
+      g.restore();
+    }
+    g.restore();
     // Two individual shops: Deco tower, low gallery, or rounded corner salon.
     for(let b=0;b<2;b++){
       const x=-178+b*180,h=[174,142,188][(variant+b)%3],body=colors[b];
@@ -9660,35 +9832,85 @@ function getHillsDestinationTile(kind,variant=0){
 const hillsLifeCache=new Map();
 function getHillsLifeTile(kind){
   if(hillsLifeCache.has(kind))return hillsLifeCache.get(kind);
-  const image=document.createElement('canvas');image.width=500;image.height=400;
-  const g=image.getContext('2d');g.translate(250,399);
+  const image=document.createElement('canvas');image.width=500;image.height=300;
+  const g=image.getContext('2d');g.translate(250,image.height-1);
   const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
   const poly=(points,c)=>{g.fillStyle=c;g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill();};
   const line=(points,c,w=1)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke();};
   const oval=(x,y,rx,ry,c)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();};
-  if(kind==='pool_party'){
-    // Terraced pool pavilion. The front retaining face meets the supported lot.
-    rect(-191,-167,145,120,'#e4bcad');rect(-199,-174,160,9,'#f9dcc0');
-    rect(-177,-151,117,60,'#526574');for(let j=0;j<4;j++)rect(-174+j*30,-151,3,60,'#e4c4bc');
-    rect(53,-130,142,83,'#d5a2ad');rect(47,-137,157,9,'#f4d5bd');
-    for(const x of[65,107,149]){rect(x,-117,29,50,'#61556a');rect(x,-117,29,4,'#ee9dbd');}
-    poly([[-214,0],[214,0],[214,-36],[-214,-36]],'#ae8493');
-    poly([[-214,-36],[214,-36],[183,-74],[-179,-74]],'#ecd1b9');
-    rect(-214,-37,428,4,'#ffe0c2');
-    // Infinity lip: water is animated on this bounded deck, not a screen overlay.
-    poly([[-135,-28],[146,-28],[127,-64],[-115,-64]],'#faf0d2');
-    poly([[-125,-31],[135,-31],[117,-60],[-107,-60]],'#51b9c3');
-    rect(-125,-31,260,8,'#499da9');rect(-125,-23,260,4,'#b9d8cb');
-    for(const x of[-194,189]){
-      rect(x-10,-59,20,23,'#be8c8f');oval(x,-68,22,21,'#456954');
-      oval(x-7,-76,9,8,'#ec79b4');oval(x+7,-64,7,7,'#f69ac6');
+  if(isHillsParty(kind)){
+    const ice='#fff0cc',rose='#ff6891',aqua='#78efe3',ink='#352941';
+    const pool=kind==='pool_party',lounge=kind==='hills_cabana';
+    const y=pool?-74:-39;
+    // Cantilevered pavilion and a single long wall of tinted glass.
+    const left=lounge?-204:pool?-195:-167,right=lounge?72:pool?141:199;
+    const top=pool?-190:-154;
+    rect(left,top,right-left,y-top,'#e7a499');
+    const glass=g.createLinearGradient(0,top,0,y);
+    glass.addColorStop(0,'#644260');glass.addColorStop(.38,'#bb6f87');glass.addColorStop(.45,'#563c63');glass.addColorStop(1,'#302e48');
+    rect(left+12,top+13,right-left-24,y-top-13,glass);
+    for(let u=left+13;u<right-16;u+=40)rect(u,top+13,3,y-top-13,'#c5989f');
+    rect(left-11,top-5,right-left+23,12,ice);
+    rect(left-4,top+7,right-left+10,5,'#a35878');
+    rect(left+3,top+13,right-left-6,3,aqua);
+    drawMiamiPalm(lounge?113:-146,y+.5,.69,lounge?1:0,0,0,false,null,g);
+    if(pool||!lounge)drawMiamiPalm(165,y,.79,1,0,0,false,null,g);
+    rect(-226,-28,452,28,'#a6647e');
+    poly([[-226,-26],[226,-26],[201,y-3],[-202,y-3]],'#efbb9c');
+    rect(-226,-28,452,6,ice);
+    rect(-226,-22,452,4,rose);
+    // Warm strings follow two shallow arcs between fixed brass poles.
+    for(const x of[-192,0,192])rect(x-1,y-95,2,95,ink);
+    for(const x of[-192,0]){
+      const at=t=>[x+t*192,y-95+72*t*(1-t)];
+      for(let j=0;j<8;j++){
+        const [u,v]=at(j/8);
+        line([[u,v],at((j+1)/8)],ink,1.5);
+        oval(u,v+3,3,4,j%3?ice:rose);
+      }
     }
-    // One pair of speakers and a low deck bar.
-    for(const x of[-140,154]){rect(x,-110,18,34,'#2c2c43');oval(x+9,-89,6,6,'#6b7289');oval(x+9,-103,3,3,'#b6a5bb');}
-    rect(0,-107,48,30,'#a47c8e');rect(-4,-110,56,5,'#efc8b4');
-    for(const x of[6,21,36]){rect(x,-117,3,7,'#7adddc');line([[x,-117],[x+2,-122]],'#f9d2bc',1);}
-    line([[-183,-153],[-55,-139],[76,-150],[187,-141]],'#504259',1.4);
-    for(let j=0;j<12;j++)oval(-175+j*32,-147+Math.sin(j*.6)*7,2,3,j%2?'#f5b8a1':'#e7a1cb');
+    if(pool){
+      poly([[-178,-13],[181,-13],[147,-74],[-144,-74]],ice);
+      const water=g.createLinearGradient(0,-70,0,-12);
+      water.addColorStop(0,'#249ead');water.addColorStop(.72,'#78efe2');water.addColorStop(1,'#2cbad2');
+      poly([[-167,-16],[170,-16],[141,-70],[-138,-70]],water);
+      rect(-167,-17,337,14,'#218ea7');rect(-167,-17,337,4,'#d4fff1');
+      for(let j=0;j<30;j++)rect(-125+polishHash(j+8)*232,-65+polishHash(j+13)*47,6+j%7,1.6,'#93f6da');
+    }else if(lounge){
+      for(const x of[-77,70]){
+        rect(x-2,-105,4,69,'#b07563');
+        for(let j=-3;j<3;j++){
+          const a=x+j*23;
+          poly([[x,-130],[a,-101],[a+23,-101]],j%2?rose:ice);
+          rect(a,-102,23,9,j%2?'#ca416b':'#f1bcac');
+        }
+        oval(x,-130,4,4,ice);
+        for(const a of[x-35,x+14]){
+          poly([[a-21,-34],[a+21,-34],[a+21,-63],[a-7,-63]],ice);
+          poly([[a-12,-39],[a+16,-39],[a+16,-58],[a-2,-58]],'#55b3b0');
+          rect(a-20,-35,46,6,'#ae706d');
+        }
+      }
+    }else{
+      // Record decks, a pair of tall speakers and a DJ in headphones.
+      for(const x of[-134,134]){
+        rect(x-19,-108,38,72,ink);
+        for(const [h,r] of [[-60,15],[-92,8]]){
+          oval(x,h,r,r,'#99799a');oval(x,h,r-3,r-3,'#211d36');oval(x,h,4,4,rose);
+        }
+      }
+      rect(-13,-90,26,34,aqua);oval(0,-92,9,10,'#b97460');oval(0,-99,11,6,ink);
+      for(const x of[-12,8])rect(x,-98,5,12,ice);
+      rect(-51,-74,102,40,ink);rect(-55,-75,110,5,ice);
+      for(const x of[-27,27])rect(x-14,-78,28,4,'#77819c');
+      for(let j=0;j<13;j++)rect(-44+j*7,-46-12*polishHash(j),4,7+12*polishHash(j),j%3?rose:aqua);
+    }
+    for(const x of[-202,202]){
+      rect(x-14,-33,28,28,'#ffd3ab');
+      for(let j=0;j<17;j++){
+        oval(x+Math.cos(j*2.4)*j*1.35,-38-Math.sin(j*.52)*13,9,9,j%3?'#325553':'#ed548b');
+      }
+    }
   }else{
     // A low mansion leaves room for a recognisable camera crane and equipment.
     rect(-176,-202,351,142,'#dbc1ae');rect(-183,-209,365,9,'#f8dfc2');
@@ -9747,22 +9969,64 @@ function drawHillsHotelLights(){
   for(const [x,c]of[[37,'#d38eb6'],[55,'#586b87']])drawHillsGuest(x,-1,c,0,false,x===37);
   drawHillsConvertible(-120,-1,'#f3eadb',.83);
 }
+function drawHillsDancer(x,y,phase,dress,shirt,skin){
+  const step=Math.sin(phase),lift=Math.cos(phase);
+  const sway=step*4,hip=step*2;
+  for(const s of [-1,1]){
+    sceneLine([[x+hip+s*4,y-17],[x+s*7+step*3,y-9],[x+s*8,y]],dress?skin:'#2f2540',4);
+    const handX=x+sway+s*(14+lift*2);
+    sceneLine([[x+sway+s*6,y-32],[x+sway+s*13,y-26-s*step*11],[handX,y-29-s*step*18]],skin,4);
+  }
+  scenePoly([[x+sway-8,y-35],[x+sway+8,y-35],[x+hip+6,y-24],[x+hip+(dress?13:7),y-13],
+    [x+hip-(dress?12:7),y-13],[x+hip-6,y-24]],shirt);
+  sceneEllipse(x+sway,y-41,6,7,skin);
+  sceneEllipse(x+sway-1,y-45,7,3.8,dress?'#ffc565':'#281e36');
+  if(dress)sceneEllipse(x+sway-6,y-41,3,7,'#ffc565');
+  else sceneRect(x+sway-5,y-43,11,3,'#2f2540');
+}
 function drawHillsLifeScene(kind,time){
-  drawHillsStaticImage(getHillsLifeTile(kind),-250,-399);
+  const image=getHillsLifeTile(kind);
+  drawHillsStaticImage(image,-250,1-image.height);
   const night=hillsEvening.night;
-  if(kind==='pool_party'){
-    const water=interpolateColor('#62c6ca','#62f5e2',night);
-    scenePoly([[-125,-31],[135,-31],[117,-60],[-107,-60]],water);
-    sceneLine([[-125,-30],[135,-30]],'#bbfff0',2);
-    ctx.save();ctx.globalAlpha*=.3;
-    for(let j=0;j<4;j++){const x=-87+j*52+Math.sin(time*.00065+j)*6;sceneLine([[x,-40-j%2*9],[x+24,-42-j%2*9]],'#e0fff4',1.2);}ctx.restore();
-    // Flamingo ring; very slow bobbing, a curved neck and contrasting beak.
-    const bob=Math.sin(time*.001)*1.1;
-    sceneEllipse(60,-46+bob,18,7,'#ed6fa9');sceneEllipse(60,-47+bob,10,3,water);
-    ctx.strokeStyle='#ff99c6';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(73,-47+bob);ctx.bezierCurveTo(84,-51+bob,73,-65+bob,81,-66+bob);ctx.stroke();
-    sceneEllipse(83,-66+bob,5,4,'#ff99c6');scenePoly([[87,-66+bob],[92,-63+bob],[87,-62+bob]],'#353043');
-    for(const [j,x,y,c]of[[0,-93,-71,'#e77cae'],[1,-57,-76,'#76d9d4'],[2,79,-74,'#efca86'],[3,117,-69,'#b69bcf']])drawHillsGuest(x,y,c,time*.0016+j*1.8,true,j%2===0);
-    if(night>.01){ctx.save();ctx.globalAlpha*=night;sceneLine([[-125,-25],[135,-25]],'#71f7e1',2);sceneRect(-169,-145,30,42,'#dfb48e');ctx.restore();}
+  if(isHillsParty(kind)){
+    if(worldReducedMotion.matches)time=0;
+    const pool=kind==='pool_party',lounge=kind==='hills_cabana';
+    if(night>.01){
+      ctx.save();ctx.globalAlpha*=night*.8;
+      const y=pool?-74:-39;
+      for(let j=0;j<16;j++){
+        const t=(j%8)/8;
+        sceneEllipse(-192+j*24,y-92+72*t*(1-t),3.7,4.6,j%3?'#fffbd9':'#ffb2de');
+      }
+      sceneRect(-224,-22,448,4,'#ffb4c6');
+      if(pool){
+        scenePoly([[-167,-16],[170,-16],[141,-70],[-138,-70]],'#51f1e4');
+        sceneRect(-167,-17,337,6,'#affff6');
+      }
+      ctx.restore();
+    }
+    if(lounge)return;
+    const dancers=pool?[-102,-65,60,98]:[-88,-61,56,92];
+    dancers.forEach((x,j)=>drawHillsDancer(x,pool?-66:-34,time*.006+j*1.85,j%2===0,
+      ['#f95b8c','#62e9dd','#ffd273','#f9e9ff'][j],j%3?'#f7b380':'#ae6551'));
+    if(!pool)return;
+    // The float rocks in the water, with a matching reflection and trailing ripples.
+    const bob=Math.sin(time*.002);
+    ctx.save();ctx.translate(-32+bob*5,-40+bob*2);
+    sceneEllipse(0,4,52,10,'#2fb7c4');sceneEllipse(-5,8,39,4,'#85ebe1');
+    sceneEllipse(0,0,41,12,'#dc407f');sceneEllipse(0,-4,40,10,'#ff78ae');
+    sceneEllipse(0,-4,23,5,'#4298b3');
+    scenePoly([[22,-6],[45,-21],[34,-4]],'#ff80ba');
+    ctx.lineWidth=10;ctx.strokeStyle='#ff78ae';ctx.beginPath();
+    ctx.moveTo(-26,-6);ctx.bezierCurveTo(-43,-14,-13,-36,-35,-42);ctx.stroke();
+    sceneEllipse(-37,-42,11,9,'#ff92bd');sceneEllipse(-39,-44,2,2,'#41283b');
+    scenePoly([[-46,-44],[-52,-42],[-54,-32],[-42,-37]],'#fff0bc');
+    scenePoly([[-53,-39],[-50,-35],[-54,-32]],'#42273e');
+    ctx.restore();
+    for(let j=0;j<4;j++){
+      const x=41+j*20+Math.sin(time*.002+j)*7;
+      sceneLine([[x,-35-j%2*15],[x+19,-37-j%2*15]],'#e6fff7',2);
+    }
   }else{
     // A slow spotlight sweeps only the mansion's walls, never the road or sky.
     ctx.save();ctx.beginPath();ctx.rect(-176,-202,351,142);ctx.clip();
@@ -9791,9 +10055,7 @@ function drawSunsetScene(kind,seed,time){
   }else if(kind==='hill_mansion'){
     drawHillsEstate(seed%3===0?5:1,seed%2,true);
   }else if(kind==='overlook'){
-    scenePoly([[-140,0],[142,0],[123,-24],[-120,-24]],'#c494a2');
-    sceneLine([[-135,-18],[135,-18]],'#ead0b8',4);for(let j=0;j<10;j++)sceneLine([[-129+j*29,-18],[-129+j*29,0]],'#b48798',3);
-    drawSideCoupe(-22,-6,'#b8b8d2');sceneRect(75,-26,37,5,'#705365');sceneRect(78,-21,4,18,'#705365');sceneRect(104,-21,4,18,'#705365');
+    drawHillsOverlook();
   }else if(kind==='hills_cypress'){
     for(let j=0;j<3;j++){
       const x=(j-1)*32,h=172+(j===1?42:0);sceneRect(x-3,-h*.7,6,h*.7,'#65505a');
@@ -9891,7 +10153,7 @@ function getHillsPanoramaLots(layer){
       const seed=j+row*73+layer*137,x=step*(j+.45)+(polishHash(seed+4)-.5)*step*.3;
       if(layer&&row===0&&x>130&&x<360)continue; // Leave the hillside sign clear.
       const scale=(layer?(row?.060:.083):.037)+polishHash(seed+11)*(layer?.018:.012);
-      const half=156*scale,depth=layer?(row===0?7:row===1?31:72):4;
+      const half=156*scale,depth=layer?(row===0?7:row===1?31:72):x>80&&x<400?22:4;
       const terrain=px=>Math.min(-sunsetRidgeHeight(px,layer)+depth,layer?96:-2);
       const top=Math.min(terrain(x-half),terrain(x),terrain(x+half))-1;
       lots.push({x,scale,half,depth,top,leftBottom:Math.max(top+4,terrain(x-half)+5),rightBottom:Math.max(top+4,terrain(x+half)+5),
@@ -9900,19 +10162,136 @@ function getHillsPanoramaLots(layer){
   }
   hillsPanoramaLots.set(layer,lots);return lots;
 }
+// The skyline and its windows are two strips of one immutable texture.
+// Keeping both passes in the same coordinates prevents light drift in turns.
+const HILLS_CITY_HEIGHT=176;
 function getHillsCityTile(){
   if(hillsBackdropTiles.has('city'))return hillsBackdropTiles.get('city');
-  const tile=document.createElement('canvas');tile.width=BG_W;tile.height=160;
-  const g=tile.getContext('2d');g.translate(0,160);
-  for(let j=0;j<57;j++){
-    const x=j*25,w=17+polishHash(j+17)*9,h=(24+polishHash(j+71)*47+([3,25,43].includes(j)?25:0))*(j>=6&&j<=14?.45:1);
-    g.fillStyle=j%3?'#77516e':'#865c79';g.fillRect(x,-h,w,h);
-    g.fillStyle='#ac788a';g.fillRect(x,-h,w,2);
-    for(let y=-h+7;y<-3;y+=8)for(let k=0;k<3;k++){
-      g.fillStyle=(j+k+Math.floor(y))%4?'#dba28d':'#ae91b0';g.fillRect(x+3+k*5,y,2,2);
+  const tile=document.createElement('canvas'),h=HILLS_CITY_HEIGHT;
+  tile.width=BG_W;tile.height=h*2;
+  const g=tile.getContext('2d');g.translate(0,h);
+  const rect=(x,y,w,d,color)=>{g.fillStyle=color;g.fillRect(x,y,w,d);};
+  const light=(x,y,w,d,color)=>rect(x,y+h,w,d,color);
+  const haze=g.createLinearGradient(0,-133,0,0);
+  haze.addColorStop(0,'#ac7191');haze.addColorStop(1,'#fbad91');
+  for(let i=0;i<140;i++){
+    const height=38+polishHash(i+8)*35+15*Math.cos(i*.14);
+    rect(i*10,-height,11,height,haze);
+  }
+  function tower(x,width,height,style){
+    const y=-height,side=Math.floor(width*.36);
+    // Occlude the windows of the previous row in both passes.
+    g.clearRect(x,y+h,width,height);
+    const facade=g.createLinearGradient(0,y,0,0);
+    facade.addColorStop(0,['#69557d','#594d75','#75527a','#714c72'][style]);
+    facade.addColorStop(.95,'#bb7992');
+    rect(x,y,width,height,facade);
+    rect(x,y,side,height,'#ed958a');rect(x+1,y,side-1,height,'#a46788');
+    rect(x,y,width,1.7,'#ffb48e');
+    for(let j=0;y+5+j*5<-5;j++){
+      const row=y+5+j*5;
+      if(style===1||style===2)rect(x+1,row,width-2,1.6,'#51345659');
+      for(let k=2;k<width-2;k+=4){
+        const seed=polishHash(73*x+j*17+k);
+        if(seed<.34)continue;
+        rect(x+k,row,2,1.6,seed<.69?'#bd8991':'#e9a18f');
+        light(x+k,row,2,1.6,seed<.55?'#9ed0e0':seed<.68?'#f5a2c2':'#ffe3a2');
+      }
+    }
+    const trim=style%2?'#ff8da9':'#7ce3df';
+    if(style===3){
+      // A stepped crown with a short, fluted lantern.
+      for(let j=0;j<3;j++){
+        const w=width-4-j*4,u=x+2+j*2,v=y-j*6-6;
+        rect(u,v,w,6,'#956383');rect(u,v,w*.28,6,'#d58490');
+        rect(u,v,w,1.5,'#ffc397');light(u,v,w,1.5,'#ffe3ab');
+        if(j===2)for(let k=1;k<w;k+=3)light(u+k,v+1,1,5,trim);
+      }
+    }else if(style===2){
+      rect(x+3,y-5,width-7,5,'#926184');
+      rect(x+5,y-20,1,17,'#aa6785');light(x+4,y-21,3,2,'#ff726d');
+      light(x+side,y+1,1.2,height*.65,trim);
+    }else if(style===1){
+      light(x+width-2,y+2,1,height*.7,trim);
+    }
+    light(x,y,width,1.4,trim);
+  }
+  // The valley between clusters leaves the hillside lettering against the sky.
+  for(const block of [
+    [4,17,100,0],[24,18,119,1],[49,25,137,3],[81,26,109,0],[116,19,88,1],
+    [320,21,79,0],[355,21,95,1],[382,32,115,2],[416,18,92,0],[448,24,80,1],
+    [1178,18,84,1],[1205,23,106,2],[1236,17,98,1],[1258,33,83,0],[1333,20,104,1],[1370,24,109,2],
+    [13,25,87,0],[34,21,111,2],[68,17,98,1],[98,23,80,0],[336,32,69,2],[370,22,82,0],
+    [410,25,71,1],[1217,24,72,0],[1278,22,62,1],[1354,27,84,0]
+  ])tower(...block);
+  // A transparent gutter keeps the atlas edge out of the filtered night sky.
+  g.clearRect(0,-2,BG_W,4);
+  hillsBackdropTiles.set('city',tile);return tile;
+}
+function hillsLettering(g,lit){
+  g.save();
+  g.font='900 22px sans-serif';g.textAlign='center';g.lineJoin='round';
+  for(const [j,letter] of [...'SUNSET HILLS'].entries()){
+    if(letter===' ')continue;
+    const x=150+j*16.5,y=-sunsetRidgeHeight(x,1),base=y-11;
+    if(!lit){
+      for(const dx of [-3.6,3.6]){
+        g.fillStyle='#774d65';g.fillRect(x+dx,base,1.3,14);
+      }
+      g.strokeStyle='#693957';g.lineWidth=2.2;
+      g.strokeText(letter,x+1.6,base+2);
+      g.fillStyle='#925273';g.fillText(letter,x+1.6,base+2);
+      g.strokeStyle='#884765';g.lineWidth=1.2;g.strokeText(letter,x,base);
+    }else{
+      g.shadowColor='#ff93b9';g.shadowBlur=6;
+    }
+    g.fillStyle=lit?'#fff5ce':'#ffead3';g.fillText(letter,x,base);
+  }
+  g.restore();
+}
+
+// The road, its pools of light and the ribbons of headlights share the
+// same curves. Nothing in this layer is repainted when the camera moves.
+function hillsWindingRoad(g,lit){
+  g.save();
+  for(const [row,depth] of [15,43,84].entries()){
+    const at=x=>-sunsetRidgeHeight(x,1)+depth+5*Math.sin(x/BG_W*Math.PI*12+row*2);
+    if(!lit){
+      g.beginPath();
+      for(let x=0;x<=BG_W;x+=5)x?g.lineTo(x,at(x)):g.moveTo(x,at(x));
+      g.lineWidth=5;g.strokeStyle='#422f4b';g.stroke();
+      g.lineWidth=2.5;g.strokeStyle='#926076';g.stroke();
+    }else{
+      for(let x=4;x<BG_W;x+=4){
+        const seed=polishHash(x*3+row*160);
+        if(seed<.18)continue;
+        const y=at(x);
+        g.fillStyle=seed>.6?'#ff8e78':'#ffe0a2';g.fillRect(x-1,y-.45,seed>.8?3:1.75,1.2);
+        if(x%16===0){
+          g.fillStyle='#ff958638';g.beginPath();g.ellipse(x,y,5,2.1,0,0,Math.PI*2);g.fill();
+        }
+      }
     }
   }
-  hillsBackdropTiles.set('city',tile);return tile;
+  g.restore();
+}
+
+function hillsGarden(g,lot){
+  const {x,top,half,seed}=lot;
+  const px=x+(seed%2?-1:1)*(half+2);
+  // A cluster of cypresses or fan palms on one side of the driveway.
+  if(seed%3===0){
+    drawMiamiPalm(px,top+3,.079,seed,0,0,false,null,g);
+  }else{
+    for(let i=0;i<3;i++){
+      const h=4+polishHash(i+seed)*7;
+      g.fillStyle=i%2?'#344450':'#42394e';
+      g.beginPath();g.ellipse(px+2.7*i,top-h*.5+3,1.8,h*.68,0,0,Math.PI*2);g.fill();
+    }
+  }
+  g.fillStyle='#524258';g.fillRect(x-half-2,top+2,half,2.5);
+  g.fillStyle='#956478';g.fillRect(x-half-2,top+2,half,.8);
+  if(seed%3===0){g.fillStyle='#64beba';g.fillRect(x+half*.2,top+1,half*.65,2);}
 }
 function getHillsBackdropTile(layer){
   if(hillsBackdropTiles.has(layer))return hillsBackdropTiles.get(layer);
@@ -9922,15 +10301,16 @@ function getHillsBackdropTile(layer){
   const ridge=[[0,120]];for(let j=0;j<=140;j++){const x=j/140*BG_W;ridge.push([x,-sunsetRidgeHeight(x,layer)]);}ridge.push([BG_W,120]);
   poly(ridge,layer?'#52334f':'#875273');
   g.save();g.clip();
-  // Winding access lanes and planted contours connect the separate plots.
-  for(const depth of[layer?18:12,layer?40:27,...(layer?[80,110]:[])]){
-    g.strokeStyle=layer?'#765064':'#9b697e';g.lineWidth=layer?2.4:1.3;g.beginPath();
-    for(let j=0;j<=140;j++){const x=j/140*BG_W,y=-sunsetRidgeHeight(x,layer)+depth+Math.sin(x*.019)*3;j?g.lineTo(x,y):g.moveTo(x,y);}g.stroke();
-  }
-  for(let j=0;j<(layer?38:20);j++){
-    const x=j*BG_W/(layer?38:20)+polishHash(j+41)*16,y=-sunsetRidgeHeight(x,layer)+13+polishHash(j+21)*32;
-    g.fillStyle=layer?'#435749':'#6c6f5d';g.beginPath();
-    for(let k=0;k<9;k++){const a=k/9*Math.PI*2,r=.7+polishHash(j*13+k)*.5,px=x+Math.cos(a)*r*(8+polishHash(j)*14),py=y+Math.sin(a)*r*5;k?g.lineTo(px,py):g.moveTo(px,py);}g.closePath();g.fill();
+  if(layer)hillsWindingRoad(g,false);
+  // Graduated, planted slopes break up the bare space between terraces.
+  for(let i=0;i<(layer?124:50);i++){
+    const x=polishHash(i+41)*BG_W,depth=7+polishHash(i*17+2)*(layer?103:33);
+    const y=-sunsetRidgeHeight(x,layer)+depth;
+    for(let k=0;k<5;k++){
+      const h=1.8+polishHash(40*i+k)*4;
+      g.fillStyle=layer?['#484151','#42364f','#49394f','#504054','#4e4350'][k]:'#77506c';
+      g.beginPath();g.ellipse(x+k*4,y-h*.4,5,h,0,0,Math.PI*2);g.fill();
+    }
   }
   g.restore();
   for(const lot of getHillsPanoramaLots(layer)){
@@ -9939,23 +10319,11 @@ function getHillsBackdropTile(layer){
     // at BOTH corners. A wide house no longer balances on one ridge point.
     poly([[x-half-2,top],[x+half+2,top],[x+half+2,lot.rightBottom],[x-half-2,lot.leftBottom]],layer?'#a78089':'#b38b96');
     g.fillStyle=layer?'#d9b5a5':'#d4b1a7';g.fillRect(x-half-2,top-1,half*2+4,2);
-    if(layer&&lot.seed%3===0){g.fillStyle='#6eafad';g.fillRect(x+half*.2,top+1,half*.65,2);}
+    if(layer)hillsGarden(g,lot);
     g.save();g.translate(x,top);g.scale(scale*.8,scale*1.15);
     g.drawImage(getHillsEstate(lot.style,lot.palette,false),0,0,400,264,-200,-264,400,264);g.restore();
-    if(layer&&lot.seed%3===1){
-      const px=x-half-4;g.strokeStyle='#453d49';g.lineWidth=1.1;g.beginPath();g.moveTo(px,top+3);g.quadraticCurveTo(px-2,top-3,px,top-11);g.stroke();
-      g.strokeStyle='#3d5b49';g.beginPath();g.moveTo(px-6,top-9);g.quadraticCurveTo(px,top-16,px+6,top-10);g.moveTo(px,top-12);g.lineTo(px-4,top-15);g.stroke();
-    }
   }
-  if(layer===1){
-    // Sign and hillside stay on the same cached surface during parallax.
-    g.textAlign='center';g.font='bold 19px sans-serif';
-    [...'SUNSET HILLS'].forEach((letter,j)=>{
-      const x=154+j*15.5,ground=-sunsetRidgeHeight(x,layer);
-      g.strokeStyle='#b093a1';g.lineWidth=1.3;g.beginPath();g.moveTo(x,ground);g.lineTo(x,ground-12);g.stroke();
-      g.fillStyle='#f4d2c7';g.fillText(letter,x,ground-10);
-    });
-  }
+  if(layer)hillsLettering(g,false);
   hillsBackdropTiles.set(layer,tile);return tile;
 }
 // One small, immutable light layer. Lights are anchored to the same house
@@ -9965,29 +10333,68 @@ function getHillsPanoramaLights(){
   const tile=document.createElement('canvas');tile.width=BG_W;tile.height=240;
   const g=tile.getContext('2d');g.translate(0,120);
   const windows=[[-75,-171],[-55,-176],[-122,-94],[-48,-159],[-106,-198],[-53,-175]];
+  hillsWindingRoad(g,true);
   for(const lot of getHillsPanoramaLots(1)){
+    const {x,half,top,seed,scale}=lot;
     const [wx,wy]=windows[lot.style];
-    g.fillStyle=lot.seed%3?'#edbd91':'#91cbd3';
-    g.fillRect(lot.x+wx*lot.scale*.8,lot.top+(wy+34)*lot.scale*1.15,Math.max(.7,16*lot.scale*.8),Math.max(.6,18*lot.scale*1.15));
-    if(lot.seed%2===0)g.fillRect(lot.x+lot.half*.35,lot.top-3,1,.8);
+    g.fillStyle=seed%3?'#ffe19f':'#a1f2eb';
+    g.fillRect(x+wx*scale*.8,top+(wy+34)*scale*1.15,Math.max(1.3,21*scale*.8),Math.max(.9,18*scale*1.15));
+    if(seed%2===0)g.fillRect(x+half*.35,top-4,2,1.4);
+    if(seed%3===0){
+      g.fillStyle='#46fff3';g.fillRect(x+half*.2,top+1,half*.65,2);
+    }
+    g.fillStyle='#ffc38f';g.fillRect(x-half,top,1.5,1.4);g.fillRect(x+half,top,1.5,1.4);
+    g.fillStyle='#ffac782a';g.fillRect(x-half,top+1,half*2,2);
   }
-  // Small road lights sit low on the inhabited slopes, not in the sky.
-  for(let j=0;j<150;j++){
-    const x=j*BG_W/150,depth=40+Math.sin(x*.017)*6,y=-sunsetRidgeHeight(x,1)+depth;
-    if(j%4===0)continue;
-    g.fillStyle=j%5?'#d6a177':'#80b8c5';g.fillRect(x,y,.8,.7);
-  }
+  hillsLettering(g,true);
   hillsBackdropTiles.set(key,tile);return tile;
 }
 function drawSunsetBackdrop(horizonY){
-  drawTile(bgOffset*.075,horizonY,()=>ctx.drawImage(getHillsCityTile(),0,-160));
+  const lights=clamp((hillsEvening.progress-.36)/.5,0,1);
+  // Reveal downtown over the ridge as the car climbs. Sample the road
+  // continuously so this stays independent of steering, speed and lap.
+  const index=player.z/SEGMENT_LENGTH,seg=getSeg(player.z);
+  const altitude=seg.worldY+(index-Math.floor(index))*seg.hillDelta;
+  const rise=clamp((altitude+750)/2850,0,1);
+  const h=HILLS_CITY_HEIGHT,city=getHillsCityTile();
+  drawTile(bgOffset*.095,horizonY+60-56*rise*rise*(3-2*rise),()=>{
+    ctx.drawImage(city,0,0,BG_W,h,0,-h,BG_W,h);
+    if(lights>0){
+      ctx.save();ctx.globalAlpha*=lights;ctx.drawImage(city,0,h,BG_W,h,0,-h,BG_W,h);ctx.restore();
+    }
+  });
   drawTile(bgOffset*.10,horizonY,()=>ctx.drawImage(getHillsBackdropTile(0),0,-220));
   drawTile(bgOffset*.17,horizonY,()=>{
     ctx.drawImage(getHillsBackdropTile(1),0,-220);
-    const lights=clamp((hillsEvening.progress-.36)/.5,0,1);
     if(lights>0){ctx.save();ctx.globalAlpha*=lights;ctx.drawImage(getHillsPanoramaLights(),0,-120);ctx.restore();}
   });
 }
+// Short sprays of bougainvillea spill over the top of the stucco walls.
+function getHillsFlowers(){
+  if(hillsBackdropTiles.has('flowers'))return hillsBackdropTiles.get('flowers');
+  const tile=document.createElement('canvas');tile.width=320;tile.height=120;
+  const g=tile.getContext('2d');
+  for(let k=0;k<2;k++){
+    const dot=(x,y,r,c)=>{
+      g.fillStyle=c;g.beginPath();g.ellipse(x+160*k,y,r,r*.87,0,0,Math.PI*2);g.fill();
+    };
+    for(let i=0;i<38;i++){
+      const x=18+polishHash(i+8)*124;
+      const y=19+polishHash(i+21)*16;
+      const trail=10+Math.cos(i*13+k)*8+(i%6===0?34:0);
+      dot(x,y+trail,10,'#424755');
+      for(let j=0;j<4;j++)dot(x,y+j*trail*.28,11-j,'#2d574c');
+      dot(x-4,y-8,8,'#50805b');
+      const bloom=k?'#ec7c74':'#da4383';
+      if(i%4){
+        dot(x+1,y+1,9,bloom);dot(x-3,y-3,5,k?'#ffbaa0':'#ff9baf');
+        dot(x+3,y+trail,6,bloom);
+      }
+    }
+  }
+  hillsBackdropTiles.set('flowers',tile);return tile;
+}
+
 function drawEstateWallSlice(x1,y1,w1,x2,y2,w2,index,narrow,heightScale1=1,heightScale2=1){
   const limit=(CAMERA_DEPTH+player.fovOffset)/64*ROAD_WIDTH*W/2;
   if(w2>limit)return;
@@ -10011,7 +10418,7 @@ function drawEstateWallSlice(x1,y1,w1,x2,y2,w2,index,narrow,heightScale1=1,heigh
       // Open pavement in front of shops, with no residential hedge or gate.
       panel(lane,0,.035,'#ead8bc');band(lane,lane+side*.1,.035,'#ead8bc');continue;
     }
-    const courtyard=segments[index]?.hillsLots?.some(lot=>lot.side===side&&['hotel','tennis','hills_fountain','hills_pergola','overlook','pool_party','hills_sundial','film_set'].includes(lot.kind));
+    const courtyard=segments[index]?.hillsLots?.some(lot=>lot.side===side&&(lot.party||['hotel','tennis','hills_fountain','hills_pergola','overlook','hills_sundial','film_set'].includes(lot.kind)));
     if(courtyard){
       if(segments[index].hillsLots.some(lot=>lot.side===side&&lot.kind==='hotel')){panel(lane,0,.03,'#efd4be');continue;}
       panel(lane,0,.04,'#c3a3a0');panel(lane,.13,.15,'#f2d8bd');
@@ -10025,30 +10432,43 @@ function drawEstateWallSlice(x1,y1,w1,x2,y2,w2,index,narrow,heightScale1=1,heigh
     }
     const entrance=phase>=12&&phase<23;
     if(index>=220&&index<400&&!entrance)panel(lane,h,h+.18,'#46634f');
+    // Keep the architecture inside the original estate boundary.
     const wall=['#efd3b9','#e3bfba','#d9c8c1','#f2ddc7'][variant];
     panel(lane,0,h,entrance?(index>=960?'#3e3c4c':variant===1?'#564857':'#655968'):wall);
     band(lane,lane+side*.055,h+.025,'#fff0d4');
     if(entrance){
-      // Gate, timber garage, recessed drive or formal metal entrance.
-      if(variant===1){
-        for(let row=.045;row<h-.04;row+=Math.max(.085,1.5/w1))panel(lane-side*.007,row,row+.018,'#bca19d');
-        panel(lane-side*.01,h*.65,h*.79,'#403d50');
-      }else if(variant===2){
-        panel(lane,.0,h*.82,'#382f42');
-        if(phase%3===0)panel(lane-side*.01,.04,h*.8,'#9a8592');
-        if(phase===17)panel(lane-side*.015,.05,h*.80,'#e4bca5');
-      }else if(phase%2===0)panel(lane-side*.01,.03,h-.04,'#bda5a0');
+      // Alternating timber, brass and dark steel entrances.
+      if(variant%2){
+        for(let row=.045;row<h-.04;row+=Math.max(.093,1.5/w1))panel(lane-side*.005,row,row+.014,'#b98982');
+        if(narrow)panel(lane,h*.65,h*.78,'#3f3049');
+      }else{
+        if(phase%2===0)panel(lane,.04,h*.86,'#54475b');
+        panel(lane,h*.76,h*.81,'#bc897a');
+        if(phase===17)panel(lane,.04,h*.78,'#cf986f');
+      }
       if(phase===12||phase===22){
         const q=phase===12?a:b;
-        scenePoly([q(lane-side*.045,0),q(lane-side*.045,h+.10),q(lane+side*.055,h+.10),q(lane+side*.055,0)],'#f9e4c9');
+        const post=(offset,lo,hi,color)=>{
+          scenePoly([q(lane-side*offset,lo),q(lane-side*offset,hi),q(lane+side*offset,hi),q(lane+side*offset,lo)],color);
+        };
+        post(.053,0,h+.06,hillsColor('#f9e4c9'));
+        if(narrow){
+          post(.067,h+.045,h+.08,'#795262');post(.032,h+.08,h+.17,'#ffe0a6');
+          post(.044,h+.17,h+.19,'#694658');
+        }
       }
-      // Drive paving meets the sidewalk without a raised flower box in its way.
       band(side*1.19,lane,0,'#bca1a1');
     }else{
       if(phase%7===0)panel(lane-side*.012,0,h+.035,'#d3b19f');
       if(!narrow)panel(lane,.20,.31,'#4b604b');
-      if(phase%13<3)panel(lane-side*.01,h*.62,h+.04,'#496354');
-      if(phase%13===1)panel(lane-side*.015,h*.74,h*.85,'#de68a6');
+      else{
+        panel(lane,0,.085,'#996e75');panel(lane,h-.046,h+.02,'#fff2d6');
+      }
+      if((phase===5||phase===26&&narrow)&&w2>8){
+        const [x,y]=b(lane,narrow?h:.32);
+        const size=w2*(narrow?.43:.34);
+        drawHillsStaticImage(getHillsFlowers(),variant%2*160,0,160,120,x-size*.5,y-size*.17,size,size*.75);
+      }
     }
   }
 }

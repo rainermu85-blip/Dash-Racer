@@ -35,12 +35,29 @@ module.exports=async function assessHillsEvening(browser,baseUrl,output){
    const ridge=Array.from({length:1401},(_,x)=>sunsetRidgeHeight(x,1));
    const maxSlope=Math.max(...ridge.slice(1).map((h,i)=>Math.abs(h-ridge[i])));
    record('hills-keep-the-original-gentle-contour',maxSlope<.4&&ridge.every((h,x)=>Math.abs(h-(51+Math.sin(x/BG_W*Math.PI*4+1)*24+Math.cos(x/BG_W*Math.PI*6)*12))<1e-6),{maxSlope});
-   for(const lap of[1,3])for(const [name,index]of[['wedding',95],['party',415],['sundial',896],['film-set',1024]]){
+   // Compare the same view at the crest with and without downtown. The
+   // foreground hills used to hide almost all the buildings even here.
+   const city=getHillsCityTile(),drawImage=ctx.drawImage,offset=bgOffset;
+   position(840,3);bgOffset=548;render(2400);
+   const normal=ctx.getImageData(0,0,W,H).data;
+   try{
+    ctx.drawImage=function(tile,...args){if(tile!==city)drawImage.call(this,tile,...args);};
+    render(2400);
+   }finally{ctx.drawImage=drawImage;bgOffset=offset;}
+   const hidden=ctx.getImageData(0,0,W,H).data;
+   let pixels=0;
+   for(let i=0;i<normal.length;i+=4){
+    if(Math.abs(normal[i]-hidden[i])+Math.abs(normal[i+1]-hidden[i+1])+Math.abs(normal[i+2]-hidden[i+2])>36)pixels++;
+   }
+   record('downtown-visible-over-the-ridge',pixels>1200,{pixels});
+   const edge=city.getContext('2d').getImageData(0,HILLS_CITY_HEIGHT-1,city.width,2).data;
+   record('city-textures-have-a-transparent-gap',!edge.some((v,i)=>i%4===3&&v>0),{});
+   for(const lap of[1,3])for(const [name,index]of[['wedding',95],['cabana',400],['party',410],['dj',420],['sundial',896],['film-set',1024]]){
     position(index,lap);chapterTime=3400;render(3400);shots.push({name:`${name}-lap-${lap}`,image:C.toDataURL()});
    }
    // Render each animated scene in isolation: all changed pixels must stay in
    // its local area. In particular, the set light cannot reach the street.
-   for(const [kind,bounds]of[['film_set',[-178,-204,177,-58]],['pool_party',[-132,-120,150,-19]]]){
+   for(const [kind,bounds]of[['film_set',[-178,-204,177,-58]],['pool_party',[-132,-120,150,-19]],['hills_dance',[-115,-90,120,-28]]]){
     const sample=t=>{ctx.clearRect(0,0,W,H);ctx.save();ctx.translate(W/2,H*.65);ctx.scale(.65,.65);drawHillsLifeScene(kind,t);ctx.restore();return ctx.getImageData(0,0,W,H).data;};
     hillsEvening=getHillsEvening(.85);const a=sample(0),b=sample(2900);let changed=0,outside=0;
     for(let y=0;y<H;y++)for(let x=0;x<W;x++){
