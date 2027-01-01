@@ -8,7 +8,7 @@ Bei jeder Fahrt prüfen, ob man die Kurven rechtzeitig lesen kann, wo sich
 
 - [x] **1. [Paradise Circuit](paradise-circuit.md)** – 3D-Runde über fünf karibische Inseln mit Bergabfahrt und Blick über die Lagune. Vier freie Blitze, drei zwischen Pylonen und zwei auf der Gegenfahrbahn.
 - [x] **2. [Dream Odyssey](course-polish.md#dream-odyssey)** – Vier Landschaften, drei Verwandlungen in den Tunneln und zwei zusätzliche Kurvenfolgen rund um die schwebende Pyramide. Die Uhrenpfützen verzerren die Sicht für je 3,5 Sekunden.
-- [ ] **3. Redline Rush** – Den Rummel unter der Achterbahn beleben und den Ausblick vom höchsten Punkt aufwerten. Streckenverlauf und Geisterbahn weitgehend erhalten. Freie Turbos reduzieren.
+- [x] **3. Redline Rush** – Stahlschienen und rote Schwellen, Blick von der Kuppe auf den beleuchteten Rummel und sechs freie Blitze pro Runde. In der Geisterbahn fliegen Fledermäuse und Geister über die Wagen. Der Schaffner hebt die Laterne und der Minutenzeiger der Bahnhofsuhr dreht sich auf zwölf.
 - [ ] **4. Ocean Drive** – Wasser, Brandung, Felsen und Strandparty aufwerten. Den Sonnenuntergang über drei Runden entwickeln. Kurven und Turboverteilung beibehalten.
 - [ ] **5. Sunset Hills** – Villen, Poolparty und Aussicht auf die Stadt verfeinern. Pastellfarben und enge Umleitung erhalten.
 - [ ] **6. Backyard Blast** – Mit einzelnen Gartendetails den Spielzeugmaßstab betonen. Das Zusammenspiel von sieben Blitzen und sieben Beschleunigungsfeldern pro Runde prüfen. Keine Baustellen oder Verkehrspylonen.

@@ -298,7 +298,7 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
   <img data-course="21" src="./assets/courses/alien-paradise.webp" alt="The yellow racer crosses a living reef under the wings of a sky ray." width="768" height="576">
   <img data-course="9" src="./assets/courses/coast-to-coast.webp" alt="A yellow racer passes the Route 66 shield and Starlite Motel at sunset." width="768" height="576">
   <img data-course="10" src="./assets/courses/drive-in-dreams.webp" alt="The illuminated Starlight marquee marks the entrance to a drive-in cinema." width="768" height="576">
-  <img data-course="11" src="./assets/courses/redline-rush.webp" alt="The red track drops toward a fairground and its Ferris wheel." width="768" height="576">
+  <img data-course="11" src="./assets/courses/redline-rush.webp" alt="A yellow racer dives down the red rails toward the big top and the Ferris wheel." width="768" height="576">
   <img data-course="12" src="./assets/courses/backyard-blast.webp" alt="An orange toy track curves around a suburban backyard." width="768" height="576">
   <img data-course="14" src="./assets/courses/venice.webp" alt="Palazzi and carnival lights frame the moonlit canal and an arched bridge." width="768" height="576">
   <img data-course="15" src="./assets/courses/kyoto.webp" alt="Lanterns frame a five-storey pagoda against the moon at the end of the torii tunnel." width="768" height="576">
@@ -11822,8 +11822,7 @@ function racePaceMultiplier(level){
   return 1;
 }
 const COASTER_DROP_START=775,COASTER_DROP_END=970;
-const COASTER_BOOSTS = new Map([[91,-.46],[311,.44],[685,-.45],[903,.31],[1128,-.43],
-  [1354,.41],[1588,-.42],[1916,.44]]);
+const COASTER_BOOSTS = new Map([[91,-.46],[311,.44],[685,-.45],[1128,-.43],[1354,.41],[1588,-.42]]);
 const GHOST_TRAIN = {entry:1952,galleryEnd:2024,cemeteryEnd:2112,exit:2200};
 const COASTER_STEEL = { top:'#ee5864', red:'#c9344a', side:'#9c263c', brace:'#96283d', shade:'#551d32' };
 const COASTER_STATIONS = [
@@ -12028,27 +12027,55 @@ function addWorldRail(mesh,a,b,side,inner,outer,top,bottom,colors) {
   panels.forEach((panel,i)=>mesh.faces.push([side>0?panel:panel.reverse(),colors[i],true]));
 }
 
+// The rail heads are flush enough to cross anywhere. Only the two red
+// outside girders constrain the cars, just as on the original racing deck.
+function buildCoasterSpan(mesh,a,b,room) {
+  const edge=COASTER_HALF_WIDTH-COASTER_RAIL_INSET;
+  const bed=room?room.deck[0]:'#523846', tie=room?room.deck[1]:'#69414a';
+  const rail=room?'#92a2ad':'#dfbda8', light=room?'#c5dad6':'#ffe6c2';
+  // Each span shares its end profile with the next, including on banked turns.
+  const band=(l,r,y1,y2,color,cap,shadow)=>{
+    const left=coasterOffset(a,l,y1),right=coasterOffset(a,r,y2);
+    const farLeft=coasterOffset(b,l,y1),farRight=coasterOffset(b,r,y2);
+    let p=left,q=right;
+    // Split the actual surface at each joint. Coplanar overlays can flicker
+    // when the two ends of a sleeper have different banking angles.
+    function joint(t,ink){
+      const nextL=left.map((v,k)=>v+(farLeft[k]-v)*t);
+      const nextR=right.map((v,k)=>v+(farRight[k]-v)*t);
+      mesh.faces.push([[p,nextL,nextR,q],ink,true]);
+      p=nextL;q=nextR;
+    }
+    if(cap){joint(.055,shadow);joint(.24,cap);}
+    mesh.faces.push([[p,farLeft,farRight,q],color,true]);
+  };
+  band(-2.39,2.39,0,0,bed,tie,room?'#241f30':'#422e3b');
+  for(const side of [-1,1]){
+    const strip=(inner,outer,low,high,...colors)=>side>0?band(inner,outer,low,high,...colors):band(-outer,-inner,high,low,...colors);
+    // Bevelled running rails on red steel shoes, with the ends of the
+    // sleepers visible in the recessed channels outside the wheels.
+    strip(2.39,2.55,0,.03,'#922f43');
+    strip(2.55,2.63,.03,.072,light);
+    strip(2.63,2.82,.072,.062,rail);
+    strip(2.82,2.93,.062,-.08,'#79263c');
+    strip(2.93,edge,-.08,0,room?'#1a1b29':'#2e2032',room?'#763347':'#ac3d4d',room?'#4c283e':'#842e43');
+  }
+  band(COASTER_HALF_WIDTH,-COASTER_HALF_WIDTH,-.48,-.48,'#292731','#733047','#4b2237');
+}
+
 function buildCoasterSteel(course) {
   const {frames}=course, width=COASTER_HALF_WIDTH, steel=COASTER_STEEL, step=4;
   for (let i=0; i<COASTER_LENGTH; i+=step) {
     const a=frames[i], b=frames[Math.min(COASTER_LENGTH,i+step)];
     const mesh=coasterMesh(course,a.point,8);
-    // The matching upper and lower skins meet the continuous box girders.
-    const indoor=i>=GHOST_TRAIN.entry&&i<GHOST_TRAIN.exit;
-    const colors=indoor?ghostTrainRoom(i).palette.deck:['#32323d','#343440'];
-    const paint=buildWorldDeck(mesh,a,b,width,colors[(i/step)%2],.48,'#292731');
-    const finishDeck=i===0||i===COASTER_LENGTH-step;
-    if(finishDeck){
+    if(i===0||i===COASTER_LENGTH-step){
+      const paint=buildWorldDeck(mesh,a,b,width,'#523846',.48,'#292731');
       paintWorldFinishRow(paint,width-COASTER_RAIL_INSET,step*course.metresPerSegment,i===0);
-    } else if (i%12===0) {
-      paint.strip(-.10,.10,.024,indoor?'#8b829d':'#aaa3ab',.08,.90);
+    }else{
+      const indoor=i>=GHOST_TRAIN.entry&&i<GHOST_TRAIN.exit;
+      buildCoasterSpan(mesh,a,b,indoor?ghostTrainRoom(i).palette:null);
     }
-    const dropping=i>=COASTER_DROP_START&&i<COASTER_DROP_END;
     for (const side of [-1,1]) {
-      if(!indoor&&!finishDeck&&i>step&&i%(dropping?24:40)===0){
-        const inside=side*(width-2),outside=side*(width-.75);
-        paint.strip(Math.min(inside,outside),Math.max(inside,outside),.023,'#796a78',.55,.68);
-      }
       const outer=side*(width+.13);
       addWorldRail(mesh,a,b,side,width-COASTER_RAIL_INSET,width+.13,.24,-.55,
         [steel.top,steel.side,steel.shade,steel.red]);
@@ -12120,6 +12147,45 @@ function buildCoasterSteel(course) {
   }
 }
 
+// The striped roofs and their lamps are visible from above on the first drop.
+function buildMidwayTent(course,x,z,r,accent){
+  const mesh=coasterMesh(course,[x,r*.72,z],r*1.35);
+  const at=(i,radius,h)=>[x+Math.cos(i*Math.PI/8)*radius*r,h*r,z+Math.sin(i*Math.PI/8)*radius*r];
+  const tip=at(0,0,1.28);
+  for(let i=0;i<16;i++){
+    const a=at(i,1,.49),b=at(i+1,1,.49),p=at(i,.4,.82),q=at(i+1,.4,.82);
+    const color=i%2?'#ffcd93':accent;
+    mesh.faces.push([[a,b,q,p],color],[[p,q,tip],i%2?'#ffe6b0':accent],
+      [[a,b,at(i+1,.98,.38),at(i,.98,.38)],i%2?accent:'#fcac69'],
+      [[at(i,.95,.46),at(i+1,.95,.46),at(i+1,.95,0),at(i,.95,0)],i%2?'#64385a':'#ab425b']);
+    mesh.beams.push([a,b,.16,'#ffb559']);
+    course.props.push({kind:'bulb',point:at(i,1.01,.46),size:.23,color:'#fff3ae'});
+  }
+  mesh.beams.push([tip,at(0,0,1.61),.18,'#cf987a']);
+  mesh.faces.push([[at(0,0,1.61),at(0,.42,1.51),at(0,0,1.4)],'#ff5561']);
+}
+
+// Model the balloons in world space so they stay over the same attractions
+// when the cars turn back under the helix.
+function buildMidwayBalloon(course,x,y,z,r,colors){
+  // Reuse the distant-scenery pass. From inside the station the balloon
+  // is already visible through the exit, beyond the normal ride cutoff.
+  const mesh=islandWide(coasterMesh(course,[x,y-.5*r,z],r*1.75));
+  const rings=[[0,1],[.71,.78],[1,.18],[.91,-.36],[.66,-.8],[.21,-1.32]];
+  const at=(i,[radius,h])=>[x+Math.cos(i*Math.PI/8)*radius*r,y+h*r,z+Math.sin(i*Math.PI/8)*radius*r];
+  for(let i=0;i<16;i++){
+    for(let j=0;j<rings.length-1;j++){
+      const a=rings[j],b=rings[j+1];
+      const color=j===3?(i%2?'#ffbd70':'#fff0aa'):colors[i%2+(j>=2?2:0)];
+      const panel=[at(i,a),at(i+1,a),at(i+1,b),at(i,b)];
+      if(j===0)panel.shift();
+      mesh.faces.push([panel,color]);
+    }
+    if(i%4===0)mesh.beams.push([at(i,rings.at(-1)),at(i,[.14,-1.66]),.12,'#60374e']);
+  }
+  coasterBox(mesh,x-r*.14,y-r*1.81,z-r*.14,x+r*.14,y-r*1.64,z+r*.14,'#97524c','#583954','#ffb464');
+}
+
 function buildCoasterFair(course) {
   const plots=[
     // Each plaza is below the racing deck and has its own small cluster of rides and stalls.
@@ -12185,17 +12251,45 @@ function buildCoasterFair(course) {
     }
   }
 
+  // Light the footpaths between the rides. These paths face the drop, where
+  // the roof colours alone used to look like isolated stalls in the dark.
+  for(const [x,z1,z2] of [[56,244,313],[91,239,319],[120,254,338],[-106,162,200]]){
+    const path=coasterMesh(course,[x,0,(z1+z2)/2],(z2-z1)/2+4,course.ground);
+    path.faces.push([[[x-3,.12,z1],[x+3,.12,z1],[x+3,.12,z2],[x-3,.12,z2]],'#7c505f']);
+    for(let z=z1+1;z<z2-1;z+=3){
+      for(const side of [-1,1]){
+        const u=x+side*2.7;
+        path.faces.push([[[u-.25,.16,z],[u+.25,.16,z],[u+.25,.16,z+.96],[u-.25,.16,z+.96]],'#ffc184']);
+      }
+    }
+  }
+  // Pennants on the loading platform and along the main concourses.
+  for(const [x,z,length] of [[43,17,45],[77,250,59],[94,279,38],[55,250,42]]){
+    const flags=coasterMesh(course,[x,5,z+length/2],length/2+6);
+    const at=i=>[x,8.35-1.6*Math.abs(Math.sin(i*Math.PI/6)),z+i*length/18];
+    for(let j=0;j<18;j++){
+      const a=at(j),b=at(j+1),tip=at(j+.5);
+      if(j%6===0)flags.beams.push([a,[x,0,a[2]],.14,'#97596c']);
+      tip[1]-=1.38;
+      flags.faces.push([[a,b,tip],['#ff6376','#ffce74','#63c7c2','#ffe6ab'][j%4]]);
+      flags.beams.push([a,b,.085,'#f9b979']);
+      course.props.push({kind:'bulb',point:a,size:.19,color:'#ffe5ac'});
+    }
+    flags.beams.push([at(18),[x,0,z+length],.14,'#97596c']);
+  }
+
   const platform=coasterMesh(course,[42,1,40],30);
   coasterBox(platform,38,0,16,44,2.26,62,'#725565','#4e4154','#9b7277');
   platform.beams.push([[44,2.35,16],[44,2.35,62],.17,'#cb9d87']);
   for(let i=0;i<16;i++){
     const x=39.2+(i%3)*1.47, z=22+i*2.34;
     course.visitors.push({x,z,elevation:2.27,phase:i*.67,height:1.53+i%4*.10,
-      color:['#db7779','#e9af74','#88c3c7','#b397cc'][i%4],skin:'#dfa680',walking:i%5===0,balloon:i%6===0});
+      color:['#db7779','#e9af74','#88c3c7','#b397cc'][i%4],skin:'#dfa680',
+      walking:i%5===0,balloon:i%6===0,wave:i%3===2});
   }
   // Colourful roofs matter from above the drop; low walls leave queues visible.
-  for(const [x,z,r,tint] of [[50,274,4.6,'#c57583'],[99,294,4.9,'#6c9ba1'],[112,313,4.9,'#b8815c'],
-      [42,290,4.4,'#758cae'],[-108,189,4.5,'#927ca3'],[-118,86,4.7,'#c28d5f'],[-78,22,4.5,'#ab697e']]){
+  for(const [x,z,r,tint] of [[52,268,4.6,'#c57583'],[99,294,4.9,'#6c9ba1'],[112,313,4.9,'#b8815c'],
+      [-112,188,4.5,'#927ca3'],[-118,86,4.7,'#c28d5f'],[-78,22,4.5,'#ab697e']]){
     const tent=coasterMesh(course,[x,3.2,z],r+2);
     for(let i=0;i<8;i++){
       const a=i*Math.PI/4,b=a+Math.PI/4;
@@ -12205,8 +12299,13 @@ function buildCoasterFair(course) {
       if(i%2===0)tent.beams.push([l,[l[0],0,l[2]],.12,'#7b6071']);
     }
   }
-  course.rides.push({kind:'wheel',point:[97,0,320],radius:19.5});
-  course.rides.push({kind:'carousel',point:[21,0,280],radius:10.5});
+  buildMidwayTent(course,37,285,13.2,'#d93857');
+  buildMidwayTent(course,-99,196,9.3,'#9b477e');
+  buildMidwayTent(course,73,64,10.6,'#c84160');
+  buildMidwayBalloon(course,39,89,305,10.8,['#fc5b64','#ffcf81','#c13b66','#fc8661']);
+  buildMidwayBalloon(course,-116,62,171,8.5,['#55c1bf','#ffe493','#51538a','#bc7c9a']);
+  course.rides.push({kind:'wheel',point:[99,0,320],radius:24});
+  course.rides.push({kind:'carousel',point:[14,0,281],radius:10.5});
   course.rides.push({kind:'swing',point:[-122,0,104],radius:10});
   course.rides.push({kind:'ship',point:[-5,0,152],radius:14});
   buildCoasterHouse(course);
@@ -12258,9 +12357,15 @@ function worldLocalBox(mesh,frame,left,bottom,front,right,top,back,colors) {
   return near;
 }
 
-const GHOST_GALLERY = {wall:'#54313b',outer:'#553344',roof:'#291e31',floor:'#58323f',trim:'#99634f',light:'#ffbd79',deck:['#382e3a','#362d38']};
-const GHOST_CEMETERY = {wall:'#253740',outer:'#314049',roof:'#1d2939',floor:'#24434a',trim:'#456873',light:'#a5e7d1',deck:['#293940','#2b3a42']};
-const GHOST_STATION = {wall:'#37314c',outer:'#413c56',roof:'#252137',floor:'#3c3150',trim:'#796184',light:'#ffc97e',deck:['#362e43','#383045']};
+// Tight half-extents in units of sprite height keep the translucent
+// effects from allocating screen-size texture slots through the tunnel.
+const GHOST_SPRITE_BOUNDS = {
+  hauntLight:[.56,.71],hauntFog:[.78,.28],hauntBat:[.86,1.02],
+  hauntClock:[.44,.56],hauntMoon:[.54,.72],ghost:[.81,1.15],ghostConductor:[1.49,1.23]
+};
+const GHOST_GALLERY = {wall:'#54313b',outer:'#553344',roof:'#291e31',floor:'#58323f',trim:'#99634f',light:'#ffbd79',deck:['#402e3c','#533848']};
+const GHOST_CEMETERY = {wall:'#253740',outer:'#314049',roof:'#1d2939',floor:'#24434a',trim:'#456873',light:'#a5e7d1',deck:['#27363f','#344954']};
+const GHOST_STATION = {wall:'#37314c',outer:'#413c56',roof:'#252137',floor:'#3c3150',trim:'#796184',light:'#ffc97e',deck:['#352c43','#483755']};
 
 function ghostTrainRoom(index) {
   const {galleryEnd,cemeteryEnd}=GHOST_TRAIN;
@@ -12345,22 +12450,26 @@ function buildCoasterHouse(course) {
   buildGhostTrainPortal(course,entry,true);
   buildGhostTrainPortal(course,exit,false);
 
-  for(const [i,side,style] of [[1961,1,0],[1973,-1,1],[1988,1,2],[2000,-1,0],[2012,1,1]]){
+  for(const [i,side,style] of [[1966,1,0],[1977,-1,1],[1989,1,2],[2001,-1,0],[2014,1,1]]){
     buildGhostTrainPortrait(course,i,side,style);
   }
-  for(const i of [1975,2007]){
+  for(const i of [1975,2001]){
     course.ghostTrain.chandeliers.push(ghostTrainFrame(course,i));
   }
+  // The flock crosses under the second chandelier, clear of the cars.
+  course.ghostTrain.bats=[1998,2004,2009,2012].map((index,j)=>({
+    kind:'hauntBat',index,frame:ghostTrainFrame(course,index),size:[2.45,1.9,2.1,1.7][j],phase:j*1.9
+  }));
   for(const [i,side] of [[2035,1],[2050,-1],[2064,1],[2083,-1],[2095,1]]){
     buildGhostTrainGraves(course,i,side);
   }
-  for(const [i,side,size] of [[2046,1,3.0],[2060,-1,2.7],[2078,1,3.0],[2091,-1,3.5]]){
+  for(const [i,side,size] of [[2049,1,3.45],[2063,-1,3.0],[2078,1,3.25],[2102,-1,3.8]]){
     const frame=ghostTrainFrame(course,i);
-    course.ghostTrain.spirits.push({kind:'ghost',frame,index:i,side,size,phase:i*.79});
+    course.ghostTrain.spirits.push({kind:'ghost',frame,index:i,side,size,phase:i*.79,cross:i===2049||i===2102});
     course.ghostTrain.fog.push({frame,side,phase:i*.72});
   }
-  const moonFrame=ghostTrainFrame(course,2055);
-  course.props.push({kind:'hauntMoon',point:ghostTrainPoint(moonFrame,-9.6,6.0),size:3.15});
+  const moonFrame=ghostTrainFrame(course,2069);
+  course.props.push({kind:'hauntMoon',point:ghostTrainPoint(moonFrame,7.3,7.42),size:4.75});
   buildGhostTrainFinale(course);
 }
 
@@ -12448,17 +12557,21 @@ function buildGhostTrainSign(mesh,frame,marque) {
 function buildGhostTrainPortrait(course,index,side,style){
   const frame=ghostTrainFrame(course,index), room=ghostTrainRoom(index);
   const mesh=coasterMesh(course,ghostTrainPoint(frame,side*(room.width-1.2),3),5);
-  const at=(u,v,depth=0)=>ghostTrainPoint(frame,side*(room.width-.92-.38*u-depth),2.9+v,1.7*u);
-  const poly=(points,color,depth)=>mesh.faces.push([points.map(([x,y])=>at(x,y,depth)),color]);
-  poly([[-1.24,-1.65],[1.24,-1.65],[1.24,1.65],[-1.24,1.65]],'#553036',0);
+  // Face into the bend, above the high rail on the outside of the turn.
+  const at=(u,v,depth=0)=>ghostTrainPoint(frame,side*(room.width-2.04-1.36*u-depth),4.6+v*1.84,1.05*u);
+  const framePlane=[at(-1.24,-1.65),at(1.24,-1.65),at(1.24,1.65),at(-1.24,1.65)];
+  const poly=(points,color,depth)=>mesh.faces.push([points.map(([x,y])=>at(x,y,depth)),color,false,0,framePlane,depth]);
+  mesh.faces.push([framePlane,'#553036']);
   poly([[-1.14,-1.55],[1.14,-1.55],[1.14,1.55],[-1.14,1.55]],'#c38454',.025);
   poly([[-1,-1.4],[1,-1.4],[1,1.4],[-1,1.4]],['#472940','#624050','#23414a'][style],.045);
   poly([[-.93,-1.4],[-.78,-.82],[-.31,-.59],[.4,-.56],[.8,-.89],[.93,-1.4]],['#323040','#382836','#124458'][style],.062);
   poly([[-.48,.47],[-.40,.95],[.09,1.10],[.49,.81],[.54,.27],[.37,-.24],[.02,-.56],[-.34,-.34]],['#cd9f82','#a689a9','#99b0a1'][style],.071);
   poly([[-.54,.61],[-.56,.92],[-.25,1.18],[.39,1.12],[.59,.79],[.49,.6],[.25,.80],[-.28,.74]],'#292537',.092);
+  poly([[-.62,-.69],[-.27,-.55],[0,-.8],[.31,-.54],[.6,-.64],[0,-1.13]],'#f7ce9a',.10);
+  poly([[-.22,-.12],[0,-.2],[.24,-.12],[.08,-.32],[-.09,-.31]],'#421b32',.108);
   for(const u of [-.2,.22]){
-    poly([[u-.122,.22],[u+.12,.24],[u+.08,.40],[u-.09,.4]],'#482940',.105);
-    course.props.push({kind:'bulb',point:at(u,.32,.15),size:.065,color:'#ff9b83'});
+    poly([[u-.16,.23],[u+.14,.22],[u+.14,.43],[u-.125,.43]],'#381a30',.12);
+    course.props.push({kind:'hauntLight',point:at(u,.32,.18),size:.8,color:'#ff354a'});
   }
 }
 
@@ -12467,20 +12580,22 @@ function buildGhostTrainGraves(course,index,side){
   const mesh=coasterMesh(course,ghostTrainPoint(frame,side*8.6,2),8);
   const moss=['#52676a','#526169','#61797a'];
   for(let j=0;j<3;j++){
-    const across=side*(7.75+j*.95), fore=-2.1+j*1.9, h=1.28+j*.34, half=.55+j*.07;
+    const across=side*(7.75+j*.95), fore=-2.1+j*1.9, h=2.5+j*.7, half=.72+j*.09;
     const at=(x,y,z=0)=>ghostTrainPoint(frame,across+x,y,fore+z);
     ghostTrainBox(mesh,frame,across-half,-.24,fore-.25,across+half,h*.6,fore+.25,[moss[j],'#384951','#6e7e7b']);
     for(const z of [-.25,.25])mesh.faces.push([[
       at(-half,h*.59,z),at(half,h*.59,z),at(half*.8,h*.9,z),at(0,h,z),at(-half*.8,h*.9,z)
     ],moss[j]]);
-    mesh.beams.push([at(-.22,h*.43,-.29),at(.22,h*.43,-.29),.06,'#93a9a1']);
+    mesh.beams.push([at(-.4,h*.58,-.29),at(.4,h*.58,-.29),.13,'#b3d6c6'],
+      [at(0,h*.36,-.29),at(0,h*.78,-.29),.14,'#b3d6c6']);
   }
-  const tree=ghostTrainPoint(frame,side*10.37,2.6,1.4);
+  const tree=ghostTrainPoint(frame,side*10.37,4.4,1.4);
   mesh.beams.push([ghostTrainPoint(frame,side*10.14,-.18,1.3),tree,.44,'#29363d']);
-  for(const [y,x,z] of [[4.48,9.8,1.8],[3.9,8.83,.75],[4.4,11.1,2.3]]){
+  for(const [y,x,z] of [[7.48,9.8,1.8],[6.9,7.63,.75],[6.4,11.1,2.3]]){
     const branch=ghostTrainPoint(frame,side*x,y,z);
-    mesh.beams.push([tree,branch,.19,'#29363d'],
-      [branch,ghostTrainPoint(frame,side*(x-.44),y+.49,z+.18),.09,'#34414a']);
+    mesh.beams.push([tree,branch,.32,'#172335'],
+      [branch,ghostTrainPoint(frame,side*(x-.23),y+1.52,z+.18),.13,'#172335'],
+      [branch,ghostTrainPoint(frame,side*(x-1.6),y+.7,z-.13),.18,'#172335']);
   }
 }
 
@@ -12495,7 +12610,7 @@ function buildGhostTrainFinale(course){
     mesh.beams.push([at(x-1.4,2.45,-.89),at(x+1.4,2.45,-.89),.15,'#a1859c']);
     course.props.push({kind:'bulb',point:at(x,1.58,-1.7),size:.27,color:'#efa97d'});
   }
-  course.ghostTrain.conductor={kind:'ghostConductor',frame,index:2147,size:6.05};
+  course.ghostTrain.conductor={kind:'ghostConductor',frame,index:2147,size:5.48};
   for(const i of [2159,2175,2191]){
     const beam=ghostTrainFrame(course,i), lamp=coasterMesh(course,ghostTrainPoint(beam,0,8),11);
     const local=(x,y,z=0)=>ghostTrainPoint(beam,x,y,z);
@@ -12505,9 +12620,9 @@ function buildGhostTrainFinale(course){
       course.props.push({kind:'bulb',point:local(x,6.7,-.09),size:.3,color:'#ffe2a5'});
     }
   }
-  const clock=ghostTrainFrame(course,2176),dial=coasterMesh(course,ghostTrainPoint(clock,0,9.8),5);
-  dial.beams.push([ghostTrainPoint(clock,0,11.6),ghostTrainPoint(clock,0,9.1),.15,'#a7898c']);
-  course.props.push({kind:'hauntClock',point:ghostTrainPoint(clock,0,8.2),size:2.65});
+  const clock=ghostTrainFrame(course,2182),dial=coasterMesh(course,ghostTrainPoint(clock,0,9.8),5);
+  dial.beams.push([ghostTrainPoint(clock,0,11.6,.6),ghostTrainPoint(clock,0,8.66,.6),.15,'#a7898c']);
+  course.ghostTrain.clock={kind:'hauntClock',point:ghostTrainPoint(clock,0,7.24),size:3.38};
 }
 
 function drawGhostTrainMotion(course,painter,time){
@@ -12518,39 +12633,50 @@ function drawGhostTrainMotion(course,painter,time){
   for(let j=0;j<model.chandeliers.length;j++){
     const frame=model.chandeliers[j],sway=reduced?0:Math.sin(time*1.7+j*2.1)*.42;
     const top=ghostTrainPoint(frame,0,10.38);
-    const hub=ghostTrainPoint(frame,sway,7.02);
+    const hub=ghostTrainPoint(frame,sway,6.82);
     painter.beam(top,hub,.13,'#947252');
     const ring=[];
     for(let k=0;k<6;k++){
       const angle=k*Math.PI/3;
-      ring.push(ghostTrainPoint(frame,sway+Math.cos(angle)*1.53,6.92,Math.sin(angle)*1.45));
+      ring.push(ghostTrainPoint(frame,sway+Math.cos(angle)*1.9,6.62,Math.sin(angle)*1.85));
     }
     for(let k=0;k<ring.length;k++){
       const tip=ring[k],next=ring[(k+1)%ring.length];
-      const candle=[tip[0],tip[1]+.42,tip[2]];
+      const candle=[tip[0],tip[1]+.68,tip[2]];
       painter.beam(tip,next,.12,'#b68a58');
       painter.beam(hub,tip,.105,'#ac805a');
       painter.beam(tip,candle,.14,'#dec69c');
-      painter.sprite({kind:'bulb',point:candle,size:.16,color:'#ffda8b'});
+      if(k%2===0)painter.beam([hub[0],hub[1]+2.5,hub[2]],tip,.06,'#d7a364');
+      painter.sprite({kind:'hauntLight',point:candle,size:1.75,color:'#ff923e'});
     }
   }
+  // Drive the crossings by distance, so they also play out at turbo speed.
+  const ease=value=>{const t=clamp(value,0,1);return t*t*(3-2*t);};
+  for(const bat of model.bats){
+    const flight=reduced?.42:ease((along-bat.index+53)/48);
+    const x=6.65-13.2*flight+Math.sin(bat.phase)*1.82;
+    const y=5.8+Math.cos(bat.phase)*.9-.83*Math.sin(flight*Math.PI);
+    painter.sprite(bat,ghostTrainPoint(bat.frame,x,y));
+  }
   for(const spirit of model.spirits){
-    const {frame,index,side,phase}=spirit;
-    const rise=clamp((along-index+43)/22,0,1);
-    const lift=rise*rise*(3-2*rise);
-    const drift=reduced?0:Math.sin(time*2.4+phase)*.25;
-    const y=.03+lift*2.68+drift;
-    painter.sprite(spirit,ghostTrainPoint(frame,side*(7.6+drift),y));
+    const {frame,index,side,phase,cross}=spirit;
+    const rise=reduced?1:ease((along-index+60)/24);
+    const glide=cross&&!reduced?ease((along-index+45)/44):0;
+    const drift=reduced?0:Math.sin(time*2.4+phase)*.24;
+    const x=side*(7.3-14.4*glide-.9*rise+drift);
+    const y=1.15+rise*(side>0?4.05:3.7)+1.35*Math.sin(glide*Math.PI)+drift;
+    painter.sprite(spirit,ghostTrainPoint(frame,x,y));
   }
   for(const {frame,side,phase} of model.fog){
     const drift=reduced?0:Math.sin(time*.74+phase)*.9;
-    painter.sprite({kind:'hauntFog',size:4.7,phase},
-      ghostTrainPoint(frame,side*(9.0+drift*.23),.11,drift));
+    painter.sprite({kind:'hauntFog',size:5.7,phase},
+      ghostTrainPoint(frame,side*(7.9+drift*.33),side>0?3.48:1.7,drift));
   }
   const conductor=model.conductor;
-  const approach=clamp((along-conductor.index+54)/23,0,1);
-  const lean=reduced?0:Math.sin(time*2.0)*.22;
-  painter.sprite({...conductor,approach},ghostTrainPoint(conductor.frame,8.15+lean,3.55+approach*.88));
+  const approach=reduced?1:ease((along-conductor.index+55)/35);
+  const lean=reduced?0:Math.sin(time*2.0)*.16;
+  painter.sprite({...conductor,approach},ghostTrainPoint(conductor.frame,8.02-approach*.36+lean,3.98+approach*.51));
+  painter.sprite({...model.clock,midnight:reduced?1:ease((along-2129)/39)});
 }
 
 function worldCarFrame(course,car){
@@ -12660,9 +12786,9 @@ const worldReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 function makeCoasterMountainPanorama(){
   const panorama=document.createElement('canvas');
-  panorama.width=2048;
-  panorama.height=128;
-  const art=panorama.getContext('2d'),base=panorama.height;
+  panorama.width=3072;
+  panorama.height=202;
+  const art=panorama.getContext('2d'),base=128;
   // Bake a periodic silhouette once, so its peaks keep the same shape through turns.
   for(const [layer,color,height] of [[0,'#6c5475',base],[1,'#4d405e',base*.66]]){
     art.fillStyle=color;
@@ -12676,12 +12802,34 @@ function makeCoasterMountainPanorama(){
     art.lineTo(panorama.width,base);
     art.fill();
   }
+  // Bake the far edge of the fair into the same wrap as the mountains.
+  // Distant bulbs and windows never change position between frames.
+  const town=art.createLinearGradient(0,base-28,0,base+74);
+  town.addColorStop(0,'#61415b');town.addColorStop(.52,'#442e4d');town.addColorStop(1,'#332c45');
+  art.fillStyle=town;art.fillRect(0,base,panorama.width,74);
+  for(let x=0;x<panorama.width;x+=12){
+    const y=base-4-Math.round(coastSceneryNoise(x+5)*21);
+    art.fillStyle=town;art.fillRect(x,y,12,base-y);
+    for(let i=0;i<3;i++){
+      art.fillStyle=['#c47679','#ae6d7f','#eaac7a'][i];
+      if(coastSceneryNoise(x+i)>.36)art.fillRect(x+1+4*i,y+4,2,3);
+    }
+  }
+  for(let x=0;x<panorama.width;x+=4){
+    const y=base+8+Math.sin(x*Math.PI/96)*6;
+    art.fillStyle=x%12?'#c86d68':'#ffb57e';
+    art.fillRect(x,y,2,2);
+    art.fillStyle=x%20?'#80526b':'#da7b7c';
+    art.fillRect(x,base+21+coastSceneryNoise(x)*23,3,2);
+  }
   return panorama;
 }
 
 function drawCoasterSky(yaw,mountains) {
-  // Distant scenery tracks the heading while the foreground camera banks and pitches.
-  const at=H*.535,focalX=W*.94;
+  // Keep the far edge of the fair below the distant skyline on the drop.
+  // A single smooth arc avoids pitching the mountains with every rail joint.
+  const drop=clamp((player.z/SEGMENT_LENGTH-COASTER_DROP_START+20)/(COASTER_DROP_END-COASTER_DROP_START+40),0,1);
+  const at=H*(.535-.195*Math.sin(Math.PI*drop)**2),focalX=W*.94;
   const backdrop=makeWorldCamera(null,[0,0,0],yaw,0,0,{focalX,focalY:H*.57,centerX:W*.5,centerY:at});
   const top=Math.min(0,at-H*.62);
   const sky=ctx.createLinearGradient(0,top,0,Math.max(H*.22,at+H*.15));
@@ -12691,8 +12839,11 @@ function drawCoasterSky(yaw,mountains) {
   const sun=backdrop.view([404,82,740]);
   if(sun.z>130) {
     const [sx,sy]=backdrop.screen(sun), radius=W*.089;
-    if(sx>-radius&&sx<W+radius) {
+    if(sx>-radius*3&&sx<W+radius*3) {
       ctx.save();
+      const glow=ctx.createRadialGradient(sx,sy,radius*.7,sx,sy,radius*3);
+      glow.addColorStop(0,'rgba(255,157,83,.52)');glow.addColorStop(1,'rgba(253,121,121,0)');
+      ctx.fillStyle=glow;ctx.fillRect(sx-3*radius,sy-3*radius,6*radius,6*radius);
       ctx.beginPath();ctx.arc(sx,sy,radius,0,Math.PI*2);ctx.clip();
       ctx.fillStyle='#ffcf9b';ctx.fillRect(sx-radius,sy-radius,radius*2,radius*2);
       ctx.fillStyle='#df9293';
@@ -12714,7 +12865,7 @@ function drawCoasterSky(yaw,mountains) {
   const center=W*.5-yaw*focalX;
   // Wrap the panoramic texture without reshaping it as the camera pans.
   for(let x=center-Math.ceil(center/span)*span;x<W;x+=span){
-    ctx.drawImage(mountains,x,at-height,span,height);
+    ctx.drawImage(mountains,x,at-height,span,height*mountains.height/128);
   }
 }
 
@@ -12891,6 +13042,10 @@ function projectWorldSprite(object, point, camera, viewDistance) {
       (currentLevel===LEVEL_VENICE&&acquaSpray(actor.car)>0);
     halfWidth = width*(spraying?1.82:.84)+23;
     above = below = width*.82+22;
+  } else if(currentLevel===LEVEL_COASTER&&GHOST_SPRITE_BOUNDS[actor.kind]){
+    const [w,h]=GHOST_SPRITE_BOUNDS[actor.kind],size=actor.size*actor.scaleY;
+    halfWidth=w*size+2;
+    above=below=h*size+2;
   } else if(actor.kind==='island'){
     halfWidth=actor.size*actor.scaleX*.54+3;
     above=actor.size*actor.scaleX*actor.above+3;
@@ -13129,7 +13284,7 @@ function createWorldDepthRenderer() {
   function drawStaticGeometry(course,camera){
     const {buffer,batches}=staticGeometry(course);
     const inView=worldSphereTest(camera,course.islands?320:course.viewDistance+100);
-    const panorama=course.islands?worldSphereTest(camera,3200):null;
+    const panorama=course.islands||course===coasterCourse?worldSphereTest(camera,3200):null;
     bindBuffer(solid,buffer,[3,3,2]);
     for(const batch of batches){
       if(batch.showAt>player.z||!(batch.wide?panorama:inView)(camera.view(batch.center),batch.radius))continue;
@@ -13335,16 +13490,19 @@ function drawCoasterRides(painter,time,camera) {
       }
       for(let j=0;j<rings.length;j++){
         const p=rings[j], q=rings[(j+1)%rings.length];
-        beam(p,q,.33,'#d4b6c7');
+        const glow=['#ff9572','#ffdd95','#78e6dc','#f99cb3'][Math.floor(j/6)];
+        beam(p,q,.55,glow);
         const inner=a=>[x+(a[0]-x)*.92,h+(a[1]-h)*.92,z+.8];
-        beam(inner(p),inner(q),.20,'#9882ac');
+        beam(inner(p),inner(q),.27,'#de86ad');
         beam(inner(p),p,.17,'#9d84a6');
         if(j%2===0){
-          beam([x,h,z],p,.14,j%4?'#b36f94':'#8c94bf');
-          sprite({kind:'gondola',point:p,size:1.72,color:['#bd697f','#dea779','#78b7c6'][j/2%3]});
-        }else sprite({kind:'bulb',point:p,size:.25,color:'#ffdead'});
+          beam([x,h,z],p,.26,j%4?'#df8fb3':'#99baf0');
+          const star=(v,f)=>[x+(v[0]-x)*f,h+(v[1]-h)*f,z-.36];
+          face([[x,h,z-.36],star(rings[(j+23)%24],.16),star(p,.43),star(q,.16)],glow);
+          sprite({kind:'gondola',point:p,size:2.05,color:['#bd697f','#dea779','#78b7c6'][j/2%3]});
+        }else sprite({kind:'bulb',point:p,size:.47,color:'#fff1ab'});
       }
-      sprite({kind:'bulb',point:[x,h,z-.35],size:.87,color:'#ffd4ac'});
+      sprite({kind:'bulb',point:[x,h,z-.55],size:1.45,color:'#fffaca'});
     } else if(ride.kind==='ship'){
       // The hull and its A-frames are inside the helix, with the midway below.
       const pivot=[x,21,z], angle=Math.sin(time*1.16)*.86;
@@ -13400,11 +13558,37 @@ function drawCoasterRides(painter,time,camera) {
   }
 }
 
+function ghostTrainGlow(x,y,r,color) {
+  const halo=ctx.createRadialGradient(x,y,0,x,y,r);
+  halo.addColorStop(0,color+'df');halo.addColorStop(.38,color+'65');halo.addColorStop(1,color+'00');
+  ctx.fillStyle=halo;ctx.fillRect(x-r,y-r,2*r,2*r);
+}
+
 function drawHauntedActor(actor,time) {
+  if(actor.kind==='hauntLight'){
+    ghostTrainGlow(0,0,.7,actor.color);
+    ctx.fillStyle='#ffedb9';ctx.beginPath();ctx.ellipse(0,0,.11,.14,0,0,Math.PI*2);ctx.fill();
+    return;
+  }
+  if(actor.kind==='hauntBat'){
+    const flap=worldReducedMotion.matches?.2:Math.sin(time*13+actor.phase)*.38;
+    ctx.rotate(Math.sin(actor.phase)*.24);
+    for(const side of [-1,1]){
+      ctx.save();ctx.scale(side,1);
+      const wing=[[.04,-.04],[.35,-.3+flap*.54],[.78,-.37+flap],[.94,-.24+flap],
+        [.76,-.19+flap],[.64,.08+flap*.76],[.46,.035+flap*.55],[.34,.19+flap*.45],[.22,.13+flap*.23],[.06,.24]];
+      scenePoly(wing,'#180f28');
+      sceneLine(wing.slice(0,4),'#d77764',.032);
+      ctx.restore();
+    }
+    scenePoly([[-.19,-.29],[0,-.14],[.19,-.29],[.15,.12],[0,.32],[-.15,.12]],'#130f22');
+    for(const x of [-.08,.08]){ctx.fillStyle='#ff8d48';ctx.fillRect(x-.03,-.065,.06,.062);}
+    return;
+  }
   if(actor.kind==='hauntFog'){
-    ctx.fillStyle='rgba(156,220,211,.14)';
+    ctx.fillStyle='rgba(123,218,195,.21)';
     for(let i=0;i<3;i++){
-      ctx.beginPath();ctx.ellipse((i-1)*.34,-i*.048,.53-i*.055,.11-i*.015,.02*i,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.ellipse((i-1)*.34,-i*.048,.61-i*.055,.18-i*.015,.02*i,0,Math.PI*2);ctx.fill();
     }
     return;
   }
@@ -13426,14 +13610,14 @@ function drawHauntedActor(actor,time) {
       sceneLine([[x*.32,y*.32],[x*.365,y*.365]],'#4b354a',i%3===0?.037:.014);
     }
     sceneLine([[.024,.055],[-.032,-.303]],'#3e3045',.034);
-    const minute=worldReducedMotion.matches?0:Math.sin(time*3.1)*.15;
-    sceneLine([[0,.046],[minute,-.25]],'#955a59',.022);
+    const angle=(actor.midnight-1)*Math.PI*1.7;
+    sceneLine([[0,.046],[.32*Math.sin(angle),-.32*Math.cos(angle)]],'#a33242',.032);
     ctx.fillStyle='#553b49';ctx.beginPath();ctx.arc(0,0,.052,0,Math.PI*2);ctx.fill();
     return;
   }
   if(actor.kind==='ghostConductor'){
     const bob=worldReducedMotion.matches?0:Math.sin(time*2.4)*.044;
-    ctx.translate(0,bob);ctx.rotate((1-actor.approach)*.16);
+    ctx.translate(0,bob);ctx.scale(-Math.min(.97,actor.scaleX/actor.scaleY),1);ctx.rotate((1-actor.approach)*.16);
     scenePoly([[-.69,.73],[-.54,.19],[-.34,.02],[.37,.02],[.63,.22],[.72,.73]],'#392b4b');
     scenePoly([[-.59,.67],[-.46,.24],[-.23,.08],[-.02,.45],[.05,.76]],'#78608d');
     scenePoly([[.05,.76],[.15,.44],[.27,.06],[.54,.22],[.61,.7]],'#5c537b');
@@ -13447,7 +13631,8 @@ function drawHauntedActor(actor,time) {
     for(const side of [-1,1]){
       const x=side*.163;
       ctx.fillStyle='#44334c';ctx.beginPath();ctx.ellipse(x,-.26,.119,.099,-side*.09,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#affff1';ctx.beginPath();ctx.ellipse(x+side*.025,-.245,.039,.059,0,0,Math.PI*2);ctx.fill();
+      ghostTrainGlow(x+.028,-.245,.146,'#32f4cf');
+      ctx.fillStyle='#daffed';ctx.beginPath();ctx.ellipse(x+.028,-.245,.039,.059,0,0,Math.PI*2);ctx.fill();
     }
     scenePoly([[0,-.222],[-.061,-.066],[.05,-.061]],'#675368');
     for(const x of [-.115,-.04,.039,.115])sceneLine([[x,.062],[x,.161]],'#746176',.014);
@@ -13455,14 +13640,22 @@ function drawHauntedActor(actor,time) {
     scenePoly([[-.51,-.66],[-.47,-.76],[.44,-.78],[.51,-.66]],'#936464');
     scenePoly([[-.55,-.57],[-.3,-.64],[.47,-.63],[.56,-.55],[.29,-.46],[-.38,-.47]],'#423150');
     scenePoly([[-.08,-.88],[.11,-.87],[.13,-.72],[.02,-.67],[-.09,-.73]],'#e9b884');
-    // The raised lantern stays on the stage side of the barrier.
-    sceneLine([[.42,.43],[.77,.36],[.91,.07]],'#87726d',.103);
-    ctx.fillStyle='#a6745d';ctx.fillRect(.79,-.02,.26,.31);
-    ctx.fillStyle='#ffe09b';ctx.fillRect(.835,.018,.17,.221);
-    sceneLine([[.79,-.025],[.91,-.095],[1.04,-.028]],'#cda073',.045);
+    // The conductor on the right raises his lamp over the train.
+    const lift=.13-actor.approach*.74;
+    sceneLine([[.42,.43],[.84,.3+lift*.64],[1.15,lift]],'#aa7c72',.124);
+    ctx.translate(1.15,lift);
+    ctx.fillStyle='#e2d6bf';ctx.fillRect(-.086,-.073,.172,.15);
+    sceneLine([[-.15,.14],[0,0],[.15,.14]],'#eec181',.035);
+    ghostTrainGlow(0,.27,.68,'#ff912a');
+    ctx.fillStyle='#733d3c';ctx.fillRect(-.17,.126,.34,.33);
+    ctx.fillStyle='#ffec98';ctx.fillRect(-.134,.15,.268,.275);
+    scenePoly([[-.2,.14],[-.09,.062],[.09,.062],[.2,.14]],'#b17c42');
+    sceneLine([[-.19,.46],[.19,.46]],'#f8b25a',.046);
+    ctx.fillStyle='#fff9d8';ctx.beginPath();ctx.ellipse(0,.31,.06,.107,0,0,Math.PI*2);ctx.fill();
     return;
   }
   const ripple=worldReducedMotion.matches?0:Math.sin(time*4+actor.phase)*.11;
+  ghostTrainGlow(0,-.12,1.02,'#5fffd7');
   const mist=ctx.createLinearGradient(0,-.73,0,.59);
   mist.addColorStop(0,'#edf4e1');mist.addColorStop(.48,'rgba(187,230,218,.87)');mist.addColorStop(1,'rgba(108,187,182,.25)');
   ctx.fillStyle=mist;
@@ -13542,13 +13735,17 @@ function drawCoasterActor(actor,time) {
     sceneLine([[.06,-.42],[.07+stride,-.015]],'#332f42',.075);
     scenePoly([[-.11,-.75],[.11,-.75],[.15,-.42],[-.14,-.42]],actor.color);
     sceneLine([[-.1,-.69],[-.21-stride*.35,-.46]],actor.color,.069);
-    sceneLine([[.1,-.7],[.19+stride*.38,-.46]],actor.color,.069);
+    if(actor.wave){
+      const hand=.32+(worldReducedMotion.matches?0:Math.sin(time*5+actor.phase)*.1);
+      sceneLine([[.1,-.7],[.29,-.77],[hand,-1.03]],actor.color,.073);
+      ctx.fillStyle=actor.skin;ctx.fillRect(hand-.04,-1.09,.08,.105);
+    }else sceneLine([[.1,-.7],[.19+stride*.38,-.46]],actor.color,.069);
     ctx.fillStyle=actor.skin;ctx.beginPath();ctx.ellipse(0,-.856,.088,.102,0,0,Math.PI*2);ctx.fill();
     if (actor.balloon) {
       sceneLine([[.19,-.49],[.27,-1.19]],'#d0ac96',.018);
       ctx.fillStyle='#dc7689';ctx.beginPath();ctx.ellipse(.27,-1.29,.097,.118,.11,0,Math.PI*2);ctx.fill();
     }
-  } else if (kind==='ghost'||kind==='ghostConductor'||kind==='hauntClock'||kind==='hauntMoon'||kind==='hauntFog') {
+  } else if (GHOST_SPRITE_BOUNDS[kind]) {
     drawHauntedActor(actor,time);
   } else if (kind==='horse') {
     scenePoly([[-.54,.21],[-.43,-.33],[.15,-.3],[.34,-.68],[.59,-.56],[.68,-.32],[.47,-.21],[.24,-.24],[.21,.18]],actor.color);
