@@ -299,7 +299,7 @@ canvas{position:absolute;top:0;left:0;width:100%;height:100%}
   <img data-course="9" src="./assets/courses/coast-to-coast.webp" alt="A yellow racer passes the Route 66 shield and Starlite Motel at sunset." width="768" height="576">
   <img data-course="10" src="./assets/courses/drive-in-dreams.webp" alt="The illuminated Starlight marquee marks the entrance to a drive-in cinema." width="768" height="576">
   <img data-course="11" src="./assets/courses/redline-rush.webp" alt="A yellow racer dives down the red rails toward the big top and the Ferris wheel." width="768" height="576">
-  <img data-course="12" src="./assets/courses/backyard-blast.webp" alt="An orange toy track curves around a suburban backyard." width="768" height="576">
+  <img data-course="12" src="./assets/courses/backyard-blast.webp" alt="A yellow toy racer rounds the orange track past sunflowers and a tire swing." width="768" height="576">
   <img data-course="14" src="./assets/courses/venice.webp" alt="Palazzi and carnival lights frame the moonlit canal and an arched bridge." width="768" height="576">
   <img data-course="15" src="./assets/courses/kyoto.webp" alt="Lanterns frame a five-storey pagoda against the moon at the end of the torii tunnel." width="768" height="576">
   <img data-course="16" src="./assets/courses/andes.webp" alt="A condor glides over a suspension bridge beside a waterfall in the Andes." width="768" height="576">
@@ -16148,13 +16148,15 @@ const BACKYARD_STATIONS = [
   [174,174,14],[179,135,12],[169,108,7],[170,81,5],[190,55,4.5],[191,24,4],[168,7,6],
   [147,-3,12],[126,-13,12],[101,-18,8],[78,-29,4],[62,-27,2.5],[59,-14,2.5]
 ];
-const BACKYARD_BOOSTS = new Map([[58,.39],[236,-.46],[471,-.38],[713,.45],[1007,-.42],[1297,.42],[1599,-.45]]);
+// Alternate sides, with an easy first pickup and a clear stretch for the cat.
+// Keep even the inner edges of the launchers outside a centred car's tyres.
+const BACKYARD_BOOSTS = new Map([[58,.23],[236,-.48],[471,-.47],[1007,.46],[1297,-.46]]);
 const BACKYARD_PADS = [
-  {start:104,lane:-.43},{start:312,lane:.44},{start:676,lane:.40},
-  {start:852,lane:-.43},{start:1148,lane:-.44},{start:1480,lane:.42},{start:1676,lane:.37}
+  {start:312,lane:.52},{start:676,lane:.52},{start:852,lane:-.52},
+  {start:1480,lane:.52},{start:1652,lane:-.52}
 ];
 const BACKYARD_PAD_LENGTH = 12;
-const BACKYARD_PAD_HALF = .365;
+const BACKYARD_PAD_HALF = .28;
 const BACKYARD_CHEVRON_TIME = 1.35;
 const BACKYARD_CAT_CROSSING = 1235;
 let backyardCatJumpAt = null, backyardCatDeparted = false;
@@ -16261,6 +16263,227 @@ function buildBackyardTrack(course) {
   }
 }
 
+// Snap-together blocks made from the same few moulds as the track supports.
+function backyardBrick(mesh,x,y,z,studs,ink){
+  const half=studs*1.48;
+  coasterBox(mesh,x-half,y,z-2.85,x+half,y+2.86,z+2.85,ink,shadeColor(ink,-31),shadeColor(ink,23));
+  coasterBox(mesh,x-half,y,z-2.87,x+half,y+.2,z+2.87,shadeColor(ink,-35),shadeColor(ink,-48),ink);
+  for(let i=0;i<studs;i++)for(const dz of [-1.46,1.46]){
+    const cx=x-half+(i+.5)*2.96;
+    const ring=Array.from({length:8},(_,j)=>[cx+.91*Math.cos(j*Math.PI/4),y+3.46,z+dz+.91*Math.sin(j*Math.PI/4)]);
+    mesh.faces.push([ring,shadeColor(ink,37)]);
+    for(let j=0;j<8;j++){
+      const a=ring[j],b=ring[(j+1)%8];
+      mesh.faces.push([[a,b,[b[0],y+2.85,b[2]],[a[0],y+2.85,a[2]]],shadeColor(ink,j%4===0?-32:-10)]);
+    }
+  }
+}
+
+function buildBackyardFinish(course){
+  const gate=coasterMesh(course,[60,10,4],19);
+  const red='#e74438',blue='#257acc',gold='#ffd331';
+  for(const x of [51.12,68.88]){
+    for(let j=0;j<5;j++){
+      const color=[blue,red,gold,blue,red][j];
+      // The next block covers the studs below it.
+      coasterBox(gate,x-2.94,j*2.88,1.15,x+2.94,(j+1)*2.88-.04,6.85,color,shadeColor(color,-28),shadeColor(color,28));
+    }
+  }
+  backyardBrick(gate,60,14.4,4,8,blue);
+  for(let col=0;col<16;col++){
+    const l=48.2+col*1.475,r=l+1.475;
+    for(let row=0;row<2;row++){
+      const low=14.44+row*1.4;
+      gate.faces.push([[[l,low,1.10],[r,low,1.10],[r,low+1.4,1.10],[l,low+1.4,1.10]],(col+row)%2?'#253653':'#fff9e6']);
+    }
+  }
+  for(const x of [51.12,68.88]){
+    gate.beams.push([[x,17.4,4],[x,25,4],.46,'#355d80']);
+    gate.faces.push([[[x,25,4],[x+5,23.3,4],[x,21.9,4]],red]);
+  }
+}
+
+function backyardShade(course,x,z,rx,rz){
+  const mesh=coasterMesh(course,[x,.14,z],Math.max(rx,rz)+1,course.ground);
+  const shade=Array.from({length:16},(_,i)=>[x+rx*Math.cos(i*Math.PI/8),.14,z+rz*Math.sin(i*Math.PI/8)]);
+  mesh.faces.push([shade,'#538d46']);
+}
+
+// A few large blooms above the smaller grass clumps give the cars scale.
+// Petals, leaves and stems share a world-space anchor, even on banked turns.
+function backyardBloom(course,x,z,h,r,yaw,sunflower){
+  const mesh=coasterMesh(course,[x,h*.5,z],h*.5+r+1);
+  const c=Math.cos(yaw),s=Math.sin(yaw);
+  const at=(u,v,w=0)=>[x+c*u+s*w,h+v,z-s*u+c*w];
+  const base=at(.08*h,-h),middle=at(-.04*h,-h*.5);
+  mesh.beams.push([base,middle,h*.044,'#51803d'],[middle,at(0,0),h*.039,'#669335']);
+  for(const side of [-1,1]){
+    const y=side>0?-.69:-.48;
+    const foot=at(0,h*y),tip=at(side*h*.33,h*(y+.17),.7);
+    mesh.faces.push([[foot,at(side*h*.14,h*(y+.19),-.65),tip],'#98bb36'],
+      [[foot,tip,at(side*h*.21,h*(y+.015),r*.48)],'#568b31']);
+  }
+  const count=sunflower?15:10;
+  const point=(i,radius,depth)=>{
+    const a=2*Math.PI*i/count;
+    return at(Math.cos(a)*radius*r,Math.sin(a)*radius*r,r*depth);
+  };
+  const disc=[];
+  for(let i=0;i<count;i++){
+    const a=point(i-.5,.46,.05),b=point(i+.5,.46,.05),p=point(i,.99+(i%3)*.035,-.08);
+    const color=sunflower?(i%2?'#ffcd22':'#ffb717'):(i%2?'#fff5d5':'#fffdf3');
+    mesh.faces.push([[a,point(i-.35,.86,.04),p,point(i+.35,.86,.04),b],color]);
+    const d=point(i-.5,.35,.12);
+    mesh.faces.push([[d,a,b,point(i+.5,.35,.12)],sunflower?'#e98b13':'#ffbe28']);
+    disc.push(d);
+  }
+  mesh.faces.push([disc,sunflower?'#783e26':'#ffdf40']);
+  if(sunflower)for(let i=0;i<8;i++){
+    const q=i*count/8;
+    mesh.faces.push([[point(q-.45,.21,.13),point(q,.3,.13),point(q+.45,.21,.13)],'#b56a30']);
+  }
+}
+
+function buildBackyardFlowers(course){
+  for(const [x,z,height,angle] of [
+    [77,34,13,3.54],[-101,171,17,1.7],[-190,21,24,1.2],[-196,87,20,2.95],
+    [-144,144,24,-2.62],[142,243,21,-1.82],[206,146,29,-1.3],[204,55,17,-1.73]
+  ]){
+    backyardBloom(course,x,z,height,height*.25,angle,true);
+    backyardBloom(course,x+Math.cos(angle)*6,z-Math.sin(angle)*6,height*.71,height*.19,angle+.28,true);
+  }
+  for(const [x,z,angle] of [[48,41,2.6],[134,86,-1.61],[82,206,2.35],[-82,143,1.36],[-139,14,.32],
+    [-201,74,2.6],[-191,169,2.6],[-112,230,-1.23],[124,246,-1.53],[196,180,-1.15],[162,45,-.66]]){
+    backyardBloom(course,x,z,8.5,2.53,angle,false);
+    backyardBloom(course,x+3.1,z+1.6,6.1,1.9,angle-.18,false);
+  }
+  course.pinwheels=[[73,25,18,3.46],[154,128,26,-2.14],[-172,224,24,2.7],[163,239,30,-1.94]];
+  for(const [x,z,h] of course.pinwheels){
+    const rod=coasterMesh(course,[x,h*.5,z],h*.51+1);
+    rod.beams.push([[x,0,z],[x,h,z],.55,'#eed0a3']);
+  }
+}
+
+function drawBackyardPinwheels(course,painter,camera,time){
+  for(const [x,z,h,yaw] of course.pinwheels){
+    const p=camera.view([x,h,z]);
+    if(p.z< -10||p.z>course.viewDistance||Math.abs(p.x)>.7*p.z+10)continue;
+    const spin=worldReducedMotion.matches?.4:time*2.15+Math.sin(time+z)*.8;
+    const radius=h*.285,c=Math.cos(yaw),s=Math.sin(yaw);
+    const at=(angle,r,w)=>{
+      const u=Math.cos(angle)*r*radius;
+      return [x+u*c+w*s,h+Math.sin(angle)*r*radius,z-u*s+w*c];
+    };
+    const hub=at(0,0,1.4);
+    for(let i=0;i<4;i++){
+      const a=i*Math.PI/2+spin,edge=at(a,1,.48),fold=at(a+Math.PI*.25,.71,.12);
+      const ink=['#ef4e54','#ffcf22','#269ecb','#55be84'][i];
+      painter.face([hub,edge,fold],ink);
+      painter.face([hub,fold,at(a+1.68,.54,1.5)],shadeColor(ink,-38));
+      painter.face([edge,fold,at(a+.34,.72,.3)],shadeColor(ink,30));
+    }
+    painter.beam([x,h,z],at(0,0,1.9),radius*.18,'#fff3c6');
+  }
+}
+
+// A spun metal can, seen from the treehouse descent. Its spout points
+// along the lawn, away from the orange track.
+function buildBackyardCan(course){
+  const x=-158,z=9;
+  const can=coasterMesh(course,[x,11,z],25);
+  backyardShade(course,x-1,z,11,7.6);
+  const ring=(i,y,r)=>[x+Math.cos(i*Math.PI/8)*r,y,z+Math.sin(i*Math.PI/8)*r*.77];
+  const profile=[[0,7.9],[.8,8.35],[1.3,7.95],[11.3,7.85],[12.1,8.18],[12.6,7.93],[14,7.85],[14.65,8.2]];
+  const inks=['#147980','#81d8c6','#22a6a6','#67cbbb','#20989a','#37b7ac','#90e0cc'];
+  for(let i=0;i<16;i++){
+    const light=Math.round(24*Math.cos((i-3)*Math.PI/8));
+    for(let j=0;j<inks.length;j++){
+      const a=profile[j],b=profile[j+1];
+      can.faces.push([[ring(i,...a),ring(i+1,...a),ring(i+1,...b),ring(i,...b)],shadeColor(inks[j],light)]);
+    }
+  }
+  can.faces.push([Array.from({length:16},(_,i)=>ring(i,14.57,8.14)),'#165466']);
+  for(const top of [true,false]){
+    let last;
+    for(let i=0;i<=12;i++){
+      const a=i*Math.PI/12;
+      const p=top?[x+Math.cos(a)*6,13+Math.sin(a)*9,z]:[x+7+Math.sin(a)*7,7.4+Math.cos(a)*5.5,z];
+      if(last)can.beams.push([last,p,top?1.38:1.04,top&&i>=5&&i<=8?'#efb94c':'#177f8c']);
+      last=p;
+    }
+  }
+  const tip=(i,length,r)=>{
+    const t=Math.cos(i*Math.PI/6)*r;
+    return [x-6-length*.8+t*.6,5+length*.6+t*.8,z+Math.sin(i*Math.PI/6)*r];
+  };
+  for(let i=0;i<12;i++){
+    for(const [start,a,end,b,color] of [[0,2.7,14,1.12,'#269d9f'],[14,1.25,16.3,3.07,'#f3a941'],[16.3,3.07,16.84,3.16,'#ffdb7c']]){
+      can.faces.push([[tip(i,start,a),tip(i+1,start,a),tip(i+1,end,b),tip(i,end,b)],shadeColor(color,i%6*6-18)]);
+    }
+  }
+  can.faces.push([Array.from({length:12},(_,i)=>tip(i,16.84,3.16)),'#d7a254']);
+}
+
+// The children painted a rocket on the side facing the climb.
+function decorateBackyardCabin(mesh){
+  for(let y=39;y<65;y+=3){
+    mesh.beams.push([[-148,y,90.13],[-114,y,90.13],.2,'#ac7050'],
+      [[-113.9,y,62],[-113.9,y,90],.23,'#9b664a']);
+  }
+  for(const z of [62,90]){
+    mesh.beams.push([[-113.86,37,z],[-113.86,65,z],1.28,'#f5cb91']);
+  }
+  mesh.beams.push([[-150.5,65,93],[-111.3,65,93],1.21,'#73ada0']);
+  const paint=(points,color,layer=0)=>{
+    mesh.faces.push([points.map(([u,v])=>[-123-u,51+v,90.4+layer*.065]),color,false,layer*.03]);
+  };
+  paint([[-7,-9],[7,-9],[7,10],[-7,10]],'#ffdd94');
+  paint([[-6.45,-8.5],[6.45,-8.5],[6.45,9.5],[-6.45,9.5]],'#226393',1);
+  paint([[-5,-7],[-2,-1],[0,-4]],'#ffb42c',2);
+  paint([[-3,-5],[-4,.3],[.3,.5],[3,-4]],'#ea4c3b',2);
+  paint([[-2,-2],[-2,2],[.4,6],[4,4],[2,-.4],[.2,-3]],'#fff9cd',3);
+  paint([[.4,6],[4.4,8.2],[4,4]],'#f95140',4);
+  paint([[-.8,2],[0,3.5],[1.6,3],[2,1.5],[.5,.7]],'#369fc9',4);
+  for(const [x,y] of [[-4.1,5.5],[3.9,-1.7],[-4.7,2.1]]){
+    paint([[x-.85,y],[x,y+1.16],[x+.85,y],[x,y-1.16]],'#ffdf53',2);
+  }
+  // The cord hangs between two porch posts, well above the highest bank.
+  const at=t=>[-114+25*t,57-13*t*(1-t),91];
+  for(const x of [-114,-89])mesh.beams.push([[x,37,91],[x,58,91],.78,'#b38954']);
+  for(let i=0;i<8;i++){
+    const a=at(i/8),b=at((i+1)/8),tip=at((i+.5)/8);
+    tip[1]-=3.45;
+    mesh.beams.push([a,b,.19,'#fff0c7']);
+    mesh.faces.push([[a,b,tip],['#e74f43','#fff1cb','#3898b8','#ffbc29'][i%4]]);
+  }
+}
+
+const BACKYARD_SWING=[-188,80,106];
+function drawBackyardSwing(painter,camera,time){
+  const [x,y,z]=BACKYARD_SWING;
+  const view=camera.view([x,y*.55,z]);
+  if(view.z< -40||view.z>175||Math.abs(view.x)>view.z*.7+36)return;
+  // The pivot stays in the branch. The rope and tyre move as one pendulum.
+  const angle=worldReducedMotion.matches?0:.051*Math.sin(time*1.72);
+  const cx=x+62*Math.sin(angle),cy=y-62*Math.cos(angle);
+  const rim=(i,r,d)=>{
+    const a=i*Math.PI/10;
+    return [cx+Math.cos(a)*r,cy+Math.sin(a)*r,z+d];
+  };
+  for(let i=0;i<20;i++){
+    const a=rim(i,7.4,-2),b=rim(i+1,7.4,-2),c=rim(i+1,3.96,-2),d=rim(i,3.96,-2);
+    painter.face([a,b,c,d],'#303443');
+    painter.face([rim(i,7.4,2),rim(i+1,7.4,2),rim(i+1,3.96,2),rim(i,3.96,2)],'#303443');
+    painter.face([a,b,rim(i+1,7.4,2),rim(i,7.4,2)],i%2?'#414755':'#535766');
+    painter.face([d,c,rim(i+1,3.96,2),rim(i,3.96,2)],'#212536');
+    painter.face([rim(i,6.51,-2.05),rim(i+1,6.51,-2.05),rim(i+1,6.08,-2.05),rim(i,6.08,-2.05)],'#c6c2ab');
+  }
+  painter.beam(BACKYARD_SWING,[cx,cy+6,z],.92,'#c89e61');
+  for(const s of [-1,1]){
+    painter.beam([cx,cy+8,z],[cx,cy+4.1,z+s*2.35],.83,'#d7ad71');
+  }
+}
+
 function buildBackyardGarden(course){
   const plot=coasterMesh(course,[0,0,118],320,course.ground);
   for(let z=-38,i=0;z<262;z+=20,i++){
@@ -16294,6 +16517,9 @@ function buildBackyardGarden(course){
   buildBackyardTreehouse(course);
   buildBackyardTable(course);
   buildBackyardLawnProps(course);
+  buildBackyardFinish(course);
+  buildBackyardFlowers(course);
+  buildBackyardCan(course);
 
   // Grass clumps sit alongside low stretches; their bases stay in one patch
   // of lawn as the camera goes past at the height of the wheels.
@@ -16327,7 +16553,8 @@ function addBackyardGrass(course,point,size,seed,flowers){
 }
 
 function buildBackyardFence(course){
-  const segments=[[-218,-42,-218,260],[222,-42,222,260],[-218,260,222,260]];
+  const segments=[[-218,-42,-218,260],[222,-42,222,260],[-218,260,222,260],
+    [-218,-42,-97,-42],[187,-42,222,-42]];
   for(const [x1,z1,x2,z2] of segments){
     const length=Math.hypot(x2-x1,z2-z1),dx=(x2-x1)/length,dz=(z2-z1)/length;
     const board=(u,y)=>[x1+dx*u,y,z1+dz*u];
@@ -16354,6 +16581,20 @@ function buildBackyardFence(course){
       [[[x-53,55,z+36],[x-53,77,z],[x+53,77,z],[x+53,55,z+36]],roof],
       [[[x-48,55,z-31],[x-48,77,z],[x-48,55,z+31]],wall],
       [[[x+48,55,z-31],[x+48,55,z+31],[x+48,77,z]],wall]);
+    if(Math.abs(x)>218){
+      const side=-Math.sign(x);
+      const wall=(low,high,u,v,color,bias)=>{
+        const front=x+side*(49+bias);
+        mesh.faces.push([[[front,low,z+u],[front,low,z+v],[front,high,z+v],[front,high,z+u]],color,false,bias]);
+      };
+      for(const mid of [-13,13]){
+        wall(29,48,mid-7,mid+7,'#fff2d6',.18);
+        wall(30,47,mid-6,mid+6,'#82adb9',.27);
+        wall(30,47,mid-.42,mid+.42,'#fbedd1',.36);
+        wall(38,39,mid-6,mid+6,'#fbedd1',.38);
+      }
+      for(let y=57;y<67;y+=2)wall(y,y+1.1,-5,5,'#929d9e',.24);
+    }
     for(const dx of [-24,24]){
       const a=x+dx-7,b=x+dx+7, front=z-31.15;
       mesh.faces.push([[[a-2,28,front],[b+2,28,front],[b+2,46,front],[a-2,46,front]],'#f2e7cf',false,.08],
@@ -16459,7 +16700,10 @@ function buildBackyardTreehouse(course){
     const crown=coasterMesh(course,[cx,y,cz],Math.max(rx,ry,rz)+4);
     backyardFoliage(crown,cx,y,cz,rx,ry,rz,cx+cz,y>105);
   }
+  const branch=coasterMesh(course,[-181,84,104],13);
+  branch.beams.push([[-174,89,102],BACKYARD_SWING,4.2,'#845e40']);
   const porch=coasterMesh(course,[-120,38,74],51);
+  decorateBackyardCabin(porch);
   for(const [left,right] of [[-153,-110],[-96.5,-88]]){
     coasterBox(porch,left,34.3,55,right,36.7,96,'#b28a60','#95704c','#bc956b');
     for(let z=57;z<96;z+=4.4)porch.beams.push([[left+.2,36.75,z],[right-.2,36.75,z],.22,'#9f7958']);
@@ -16496,7 +16740,19 @@ function buildBackyardTable(course){
   coasterBox(table,left,top-3.1,front,right,top,back,'#a56c53','#8a5946','#c17f5d');
   const underside=top-3.15;
   table.faces.push([[[left,underside,front],[right,underside,front],[right,underside,back],[left,underside,back]],'#93604c',true]);
-  // The gingham is one-sided on the top and drapes over the side.
+  for(let i=1;i<5;i++){
+    const z=front+(back-front)*i/5;
+    table.beams.push([[left,underside-.06,z],[right,underside-.06,z],.32,'#6d453a']);
+  }
+  // Wrap the cloth over the two faces visible from the descending track.
+  const hem=(a,b,i)=>{
+    const at=(p,h)=>[p[0],top+.09-h,p[1]];
+    const edge=j=>7.3+.38*Math.cos(j*2.7);
+    for(let row=0;row<2;row++){
+      const lo=row*3.65,color=(i+row)%2?'#ffebc4':row?'#e26a58':'#c94341';
+      table.faces.push([[at(a,lo),at(b,lo),at(b,row?edge(i+1):3.65),at(a,row?edge(i):3.65)],color]);
+    }
+  };
   for(let col=0;col<8;col++){
     const l=left+col*(right-left)/8,r=left+(col+1)*(right-left)/8;
     for(let row=0;row<5;row++){
@@ -16504,10 +16760,16 @@ function buildBackyardTable(course){
       table.faces.push([[[l,top+.09,a],[l,top+.09,b],[r,top+.09,b],[r,top+.09,a]],
         (col+row)%2?'#fff0cf':row%2?'#d45a57':'#e57c72',true,.05]);
     }
+    hem([l,back+.12],[r,back+.12],col);
     table.faces.push([[[l,top-.04,front-.11],[r,top-.04,front-.11],[r,top-6,front-.18],[l,top-6,front-.18]],
       col%2?'#fff0cf':'#d7605a']);
   }
+  for(let row=0;row<4;row++){
+    const z=front+(back-front)*row/4;
+    hem([right+.12,z],[right+.12,z+(back-front)/4],row);
+  }
   for(const x of [110,161]){
+    table.beams.push([[x,underside-.7,front],[x,underside-.7,back],1.7,'#794835']);
     table.beams.push([[x,0,-31],[x,top-2,-23],2.65,'#a27258'],[[x,0,17],[x,top-2,4],2.65,'#a27258']);
   }
   for(const z of [-33.2,13.6]){
@@ -16534,7 +16796,8 @@ function buildBackyardTable(course){
   grill.beams.push([[161,30,-35],[167,30,-35],1.3,'#665a46']);
 }
 
-const BACKYARD_SPRINKLER = [94,0,116];
+const BACKYARD_SPRINKLER = [52,0,82];
+const BACKYARD_POOL = [146,76];
 const BACKYARD_LINES = [
   {x:17,start:115,end:196,clothes:[
     {z:126,width:18,height:19,color:'#ebcc9f',style:'towel'},
@@ -16576,15 +16839,25 @@ function buildBackyardLawnProps(course){
       stand.beams.push([[x,backyardLineHeight(line,a),a],[x,backyardLineHeight(line,b),b],.28,'#ede1c0']);
     }
   }
-  const px=105,pz=145,r=14;
-  const pool=coasterMesh(course,[px,2.4,pz],r+3);
-  const rim=(i,y,rad)=>[px+Math.cos(i*Math.PI/9)*rad,y,pz+Math.sin(i*Math.PI/9)*rad];
-  pool.faces.push([Array.from({length:18},(_,i)=>rim(i,2.62,r-.83)),'#7cc7d7']);
-  for(let i=0;i<18;i++){
-    pool.faces.push([[rim(i,.07,r),rim(i+1,.07,r),rim(i+1,3.4,r),rim(i,3.4,r)],i%3?'#579fc7':'#67afd1']);
-    pool.beams.push([rim(i,3.4,r),rim(i+1,3.4,r),.88,'#a5dbdd']);
+  // Stack three rounded vinyl rings. The pool sits on the inside of the
+  // downhill bend, where the racer is high enough to see the water.
+  const [px,pz]=BACKYARD_POOL;
+  const pool=coasterMesh(course,[px,4,pz],18);
+  backyardShade(course,px,pz,16.5,16.1);
+  const rim=(i,y,r)=>[px+Math.cos(i*Math.PI/12)*r,y,pz+Math.sin(i*Math.PI/12)*r];
+  pool.faces.push([Array.from({length:24},(_,i)=>rim(i,5.56,14.4)),'#59d1e4']);
+  const bands=['#2186af','#55c7e4','#107fa7'];
+  for(let i=0;i<24;i++){
+    const tint=Math.round(12*Math.cos((i-3)*Math.PI/12));
+    for(let j=0;j<3;j++){
+      const y=j*2.15+.05;
+      pool.faces.push([[rim(i,y,15),rim(i+1,y,15),rim(i+1,y+1.4,15.8),rim(i,y+1.4,15.8)],shadeColor(bands[j],tint)],
+        [[rim(i,y+1.4,15.8),rim(i+1,y+1.4,15.8),rim(i+1,y+2.15,15),rim(i,y+2.15,15)],shadeColor(bands[j],tint+39)]);
+    }
+    pool.faces.push([[rim(i,6.5,15),rim(i+1,6.5,15),rim(i+1,6.5,13.4),rim(i,6.5,13.4)],'#d6f8ee'],
+      [[rim(i,6.5,13.4),rim(i+1,6.5,13.4),rim(i+1,5.5,13.4),rim(i,5.5,13.4)],'#50abc3']);
   }
-  course.props.push({kind:'ball',point:[108,5,pz+3],size:4.8,color:'#ffb263',stripe:'#faf1c8'});
+  course.props.push({kind:'ball',point:[px+7,8,pz+6],size:5.7,color:'#ff6662',stripe:'#fff0af'});
   course.props.push({kind:'ball',point:[181,3.1,38],size:5.9,color:'#e78440',stripe:'#80553b'});
 
   // A raised vegetable box, a few terracotta planters, and flowers near the path.
@@ -16642,8 +16915,8 @@ function drawBackyardCatMotion(painter){
   const walking=Math.max(0,age-.94);
   const frame=backyardCourse.frames[BACKYARD_CAT_CROSSING];
   const point=coasterOffset(frame,-15+24*jump+8*walking);
-  point[1]=.08+28*jump*(1-jump);
-  const actor=painter.sprite({kind:'gardenCat',size:2.55,jump,sit:1-windup,
+  point[1]=.08+33*jump*(1-jump);
+  const actor=painter.sprite({kind:'gardenCat',size:3.15,jump,sit:1-windup,
     crouch:Math.sin(windup*Math.PI),gait:Math.sin(walking*6*Math.PI)},point);
   // Retire the cat only when its own silhouette leaves the view after landing.
   if(walking>0&&!actor)backyardCatDeparted=true;
@@ -16651,6 +16924,8 @@ function drawBackyardCatMotion(painter){
 
 function drawBackyardMotion(painter,time,camera){
   drawBackyardCatMotion(painter);
+  drawBackyardSwing(painter,camera,time);
+  drawBackyardPinwheels(backyardCourse,painter,camera,time);
   for(const line of BACKYARD_LINES){
     const viewer=camera.view([line.x,32,(line.start+line.end)/2]);
     if(viewer.z<-57||viewer.z>220||Math.abs(viewer.x)>.65*viewer.z+72)continue;
@@ -16680,18 +16955,25 @@ function drawBackyardMotion(painter,time,camera){
     }
   }
 
+  const t=worldReducedMotion.matches?0:time;
+  const [px,pz]=BACKYARD_POOL;
+  painter.sprite({kind:'rubberDuck',size:10.2,rock:Math.sin(t*1.6)},
+    [px-3+Math.sin(t*.87)*1.1,5.6+Math.cos(t*2.1)*.26,pz+1]);
   const [sx,,sz]=BACKYARD_SPRINKLER, pivot=[sx,4.8,sz];
   const water=camera.view(pivot);
-  if(water.z<-31||water.z>113||Math.abs(water.x)>water.z*.62+32)return;
-  const angle=time*1.86;
+  if(water.z<-24||water.z>114||Math.abs(water.x)>water.z*.62+26)return;
   for(let side=0;side<3;side++){
-    const dir=angle+side*Math.PI*2/3, dx=Math.cos(dir),dz=Math.sin(dir);
-    const tip=[sx+dx*4.1,4.2,sz+dz*4.1];
-    painter.beam(pivot,tip,.81,'#ceb17b');
-    for(let j=0;j<10;j++){
-      const t=(time*1.68+j/10)%1;
-      const target=[sx+dx*(4.05+t*16),4.2+33*t*(1-t)-3.9*t,sz+dz*(4.05+t*16)];
-      painter.sprite({kind:'waterDrop',size:.17+(1-t)*.12},target);
+    // The head turns under the airborne water. Each droplet keeps the
+    // direction it had at release and falls short of the orange track.
+    const stream=f=>{
+      const dir=(t-.76*f)*1.67+side*Math.PI*2/3,d=4.05+9.1*f;
+      return [sx+Math.cos(dir)*d,4.25+43*f*(1-f)-3.95*f,sz+Math.sin(dir)*d];
+    };
+    painter.beam(pivot,stream(0),.97,'#e1ae49');
+    for(let i=0;i<5;i++)painter.beam(stream(i*.07),stream((i+1)*.07),.36-i*.04,i%2?'#82ddec':'#cefaff');
+    for(let j=0;j<16;j++){
+      const f=.28+.72*((t/(.76*.72)+j/16)%1);
+      painter.sprite({kind:'waterDrop',size:.28+(1-f)*.16},stream(f));
     }
   }
 }
@@ -16801,9 +17083,30 @@ function drawBackyardActor(actor,time){
     drawBackyardCat(actor);
     return true;
   }
+  if(kind==='rubberDuck'){
+    if(size*scaleY<3)return true;
+    ctx.save();ctx.translate(x,y);ctx.scale(scaleX*size,scaleY*size);
+    sceneEllipse(0,.01,.77,.085,'#2ba5c4');
+    sceneEllipse(.03,.04,.64,.04,'#c7fcf4');
+    ctx.rotate(actor.rock*.06);
+    scenePoly([[.24,-.26],[.59,-.41],[.57,-.19],[.32,-.04]],'#ffba17');
+    sceneEllipse(.04,-.24,.51,.264,'#ffb619');
+    sceneEllipse(.02,-.29,.49,.222,'#ffdf31');
+    sceneEllipse(.14,-.27,.243,.113,'#efa116',-.26);
+    sceneEllipse(.13,-.30,.241,.104,'#fff075',-.26);
+    sceneEllipse(-.212,-.63,.304,.294,'#ffd322');
+    sceneEllipse(-.233,-.663,.28,.249,'#ffe33e');
+    sceneEllipse(-.26,-.84,.113,.04,'#fff7b2',-.24);
+    sceneEllipse(-.306,-.70,.049,.063,'#272e48');
+    sceneEllipse(-.321,-.72,.016,.018,'#fff');
+    sceneEllipse(-.51,-.537,.176,.065,'#dc5724');
+    sceneEllipse(-.527,-.588,.194,.058,'#ff8224');
+    ctx.restore();return true;
+  }
   if(kind==='waterDrop'){
-    const r=clamp(size*scaleX,.25,1.6);
-    ctx.fillStyle='#cfedeb';ctx.fillRect(x-r*.5,y-r,r*1.7,r*2.5);
+    const r=clamp(size*scaleX*.6,.34,2.25);
+    sceneEllipse(x,y,r,1.6*r,'#77cce9');
+    sceneEllipse(x-.22*r,y-.58*r,r*.62,r*.92,'#edffff');
     return true;
   }
   if(kind==='toyTurbo'){

@@ -11,7 +11,8 @@ Bei jeder Fahrt prüfen, ob man die Kurven rechtzeitig lesen kann, wo sich
 - [x] **3. Redline Rush** – Stahlschienen und rote Schwellen, Blick von der Kuppe auf den beleuchteten Rummel und sechs freie Blitze pro Runde. In der Geisterbahn fliegen Fledermäuse und Geister über die Wagen. Der Schaffner hebt die Laterne und der Minutenzeiger der Bahnhofsuhr dreht sich auf zwölf.
 - [ ] **4. Ocean Drive** – Wasser, Brandung, Felsen und Strandparty aufwerten. Den Sonnenuntergang über drei Runden entwickeln. Kurven und Turboverteilung beibehalten.
 - [ ] **5. Sunset Hills** – Villen, Poolparty und Aussicht auf die Stadt verfeinern. Pastellfarben und enge Umleitung erhalten.
-- [ ] **6. Backyard Blast** – Mit einzelnen Gartendetails den Spielzeugmaßstab betonen. Das Zusammenspiel von sieben Blitzen und sieben Beschleunigungsfeldern pro Runde prüfen. Keine Baustellen oder Verkehrspylonen.
+- [x] **6. Backyard Blast** – Baumhaus mit Wimpeln und Reifenschaukel, Sonnenblumen, Windräder, Planschbecken und ein Zielbogen aus Steckbausteinen. Pro Runde fünf Blitze und fünf Beschleunigungsfelder. Auf der Mittellinie bekommt man nur den ersten Blitz. Die Passage mit der Katze bleibt frei.
+  - Für die [Gegnerüberarbeitung](level-concepts/README.md#offene-aufgabe-für-alle-strecken) bleibt eine Beobachtung aus je drei automatisierten Rennen mit fünf Gegnern. Mit drei Blitzen und zwei Feldern pro Runde blieb das Feld eng beisammen. Wer alle Extras traf und sofort nutzte, fuhr in allen drei Rennen die meiste Zeit allein an der Spitze.
 - [ ] **7. Drive-In Dreams** – Die Streckenführung in den drei Filmwelten aufwerten. Die sanften Pendelkurven durch anspruchsvollere, gut lesbare Kurvenfolgen ergänzen. Überholstellen und Turbos so platzieren, dass die Linienwahl zählt. Die Filmszenen erhalten.
 
 ## Deep Space
