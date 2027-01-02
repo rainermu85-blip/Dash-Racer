@@ -12,16 +12,18 @@ Straße, Fahrzeuge und HUD erhalten keinen vollflächigen Farbfilter.
 | Ort | Szene |
 | --- | --- |
 | 135, Pink Palace | Hochzeit mit Blumenbogen, Paar, Gästen und weißem Cabrio in der vorhandenen Vorfahrt |
-| 424, 435 und 446, rechte Hangseite | Erst Liegen unter gestreiften Schirmen, dann ein türkis leuchtender Pool mit Flamingo und Tänzern, zuletzt ein DJ mit Tanzfläche |
+| 414–453, rechte Hangseite | Seitlicher Balkon, Pool vor der offenen Arkade, Rundturm und ein schmiedeeisernes Gartentor |
 | 790–905, linke Aussichtspassage | Ein Paar am Geländer neben seinem Cabrio, dahinter die bewohnten Hänge mit beleuchteten Straßen und die Skyline |
 | 930, rechter Hang | Kleine Sonnenuhr am Gehweg; direkt gezeichnet, ohne eigene Grafikfläche |
 | 1060, rechte Villenzufahrt | Filmset mit Kamerakran, Stativen, Crew, Cabrio und langsam über die Fassade wanderndem Licht |
 
-Die drei Terrassen folgen dem Gefälle der Linkskurve. So bleibt die Party
-länger sichtbar und die Sicht auf die Umleitung frei. Bei reduzierter
-Bewegung ruhen die Tänzer, der Flamingo und die Wellen. Die Villen haben
-je nach Baustil Ziegeldächer, Fensterläden, Glasbalkone und Blumenkästen.
-Mit der Dämmerung leuchten einzelne Fenster auf.
+In der Abfahrt um Segment 400 öffnet sich rechts der Blick in einen
+Villengarten. Die Anordnung von Pool, Treppe und Arkade orientiert sich am
+historischen Gartenfoto von [The Beverly Estate](https://www.beverlyestate.com/).
+Die eigene Architektur verbindet Terrakottadächer, helle Putzwände und
+Eisenbalkone. Mehrere Gäste unterhalten sich auf der Treppe und am Wasser.
+Bei reduzierter Bewegung ruhen die Gäste und die Wellen. Abends gehen
+einzelne Fenster und Gartenlaternen an und spiegeln sich im Becken.
 
 An den Kuppen kommt die Stadt über dem Hügelkamm zum Vorschein. Die Höhe
 der Skyline folgt der interpolierten Höhe des Fahrzeugs auf der Strecke.
@@ -34,14 +36,29 @@ die ursprüngliche, periodische Hügelkontur. Häuser und Schriftzug bleiben an
 diesem Gelände verankert. Fenster- und Straßenlichter liegen in einem kleinen,
 einmal vorbereiteten Bild an den passenden Positionen auf dem Hang.
 
-## Prüfung der neuen Terrassen und der Skyline
+## Prüfung der Hangvilla und der Skyline
 
-`hills-neighborhood` prüft die Sicht auf alle drei Terrassen einzeln.
+`hills-neighborhood` prüft aus allen drei Spuren, ob die Mauer dem Gehweg
+folgt und sich Vorder- und Hinterkante des Pools in der Kurve relativ
+zueinander verschieben. `hills-evening` prüft in den Segmenten 400, 410
+und 417, ob die Villa sichtbar ist und die Fahrbahn frei bleibt.
+`hills-stability` kontrolliert beim Wechsel des Straßensegments, ob Balkon,
+Pool und Turm ihre Position ohne Sprung verändern.
+
+Die Testfahrt mit fünf Gegnern auf 320 × 760 Pixeln führte mit Turbo
+links, rechts und mittig durch die Kurve. Bei der Anfahrt von rechts war
+die Unterseite der Hecke zu sehen. Die Stirnseite des Gartens reicht jetzt
+bis zum Gehweg. Zur Entlastung des Browsers werden die Palmen vor dem
+Start vorbereitet. Straßenteile, die mit beiden Gehwegen und Grundstücken
+außerhalb des Sichtfelds liegen, werden beim Zeichnen übersprungen.
+
 `hills-evening` vergleicht das Bild auf der Kuppe mit und ohne Stadt und
 prüft den transparenten Abstand zwischen den Grafiken für Tag und Nacht.
 Dieser Abstand verhindert eine feine horizontale Linie am Nachthimmel.
 
-Beim Vergleich mit Version `4507f1d` dauerten die drei Runden mit denselben
+## Frühere Messung der drei inzwischen entfernten Terrassen
+
+Beim Vergleich von `d8b5916` mit `4507f1d` dauerten die drei Runden mit denselben
 Lenkeingaben und fünf Gegnern in beiden Versionen 2:10,824 Minuten.
 In Chromium mit zweifacher CPU-Drosselung lag der Median der Bildabstände
 in allen vier Stichproben bei 16,7 ms. Die rechnerische Größe der

@@ -19,9 +19,20 @@ module.exports=async function assessHillsStability(browser,baseUrl,output){
         let anchor,estates=new Map();
         drawCarSprite=(...args)=>{if(!args[4])anchor={x:args[0],y:args[1],scale:args[2]};originalCar(...args);};
         drawPolishScene=s=>{if(s.kind==='hills_estate'&&s.sc>=.025&&s.x+160*s.sc>=0&&s.x-160*s.sc<=W)estates.set(s.segIdx,{x:s.x,y:s.y,scale:s.sc});originalScene(s);};
-        const jumps=[];
+        const jumps=[],projectVilla=hillsVillaProjection;
+        // Check the leading wing, pool and tower while the camera crosses
+        // successive road boundaries, including the first slice of the plot.
+        hillsVillaProjection=(...args)=>{
+          const view=projectVilla(...args);
+          for(const [name,s,d,h]of[['balcony',423,3.55,934],['pool',434,.74,12],['tower',443,4,1350]]){
+            const [x,y]=view.point(s,d,h);
+            if(x>=0&&x<=W)estates.set(name,{x,y});
+          }
+          return view;
+        };
+        let villaSamples=0;
         try{
-          for(const lap of[1,2,3])for(const index of[73,200,350,490,522,554,580,600,650,700,740,850,1000,1199]){
+          for(const lap of[1,2,3])for(const index of[73,200,350,398,410,414,417,422,490,522,554,580,600,650,700,740,850,1000,1199]){
             player.lap=lap;player.pitch=segments[index].hillDelta;
             const frames=[];
             for(const delta of[-.001,.001]){
@@ -33,10 +44,12 @@ module.exports=async function assessHillsStability(browser,baseUrl,output){
             const [a,b]=frames;
             if(!a.anchor||!b.anchor){jumps.push({lap,index,missing:true});continue;}
             const delta=(x,y)=>Math.max(Math.abs(x.x-y.x),Math.abs(x.y-y.y));
+            for(const id of a.estates.keys())if(typeof id==='string'&&b.estates.has(id))villaSamples++;
             const scenery=[...a.estates].filter(([i])=>b.estates.has(i)).map(([i,p])=>delta(p,b.estates.get(i)));
             jumps.push({lap,index,car:delta(a.anchor,b.anchor),scenery:Math.max(0,...scenery)});
           }
           record(`camera-crossings-cars-and-estates-${W}`,jumps.every(j=>!j.missing&&j.car<.01&&j.scenery<.01),{boundaries:jumps.length,maxCarJump:Math.max(...jumps.map(j=>j.car||0)),maxEstateJump:Math.max(...jumps.map(j=>j.scenery||0)),outliers:jumps.filter(j=>j.scenery>=.01)});
+          record(`villa-visible-at-camera-crossings-${W}`,villaSamples>=9,{villaSamples});
           // The paired endpoints of a frame are the same at the lap seam.
           const frames=[];
           for(const after of[false,true]){
@@ -57,7 +70,7 @@ module.exports=async function assessHillsStability(browser,baseUrl,output){
             gaps.push(anchor.x-o.bw*.475-pose.x-p.bw*.475);
           }
           record(`hills-contact-edges-follow-rendered-cars-${W}`,gaps.every(g=>g>=-4&&g<8),{gaps});
-        }finally{drawCarSprite=originalCar;drawPolishScene=originalScene;}
+        }finally{drawCarSprite=originalCar;drawPolishScene=originalScene;hillsVillaProjection=projectVilla;}
         const plots=segments.flatMap(s=>(s.polishScenes||[]).filter(p=>p.kind==='hills_estate'));
         record(`villas-modernism-and-apartment-cap-${W}`,plots.some(p=>p.estateStyle===5)&&plots.filter(p=>p.estateStyle===4).length/plots.length<=.4&&!plots.some(p=>p.estateGrand&&p.estateStyle===4),{plots:plots.length,apartments:plots.filter(p=>p.estateStyle===4).length,modernVillas:plots.filter(p=>[1,5].includes(p.estateStyle)).length});
         // A real uphill view used to show a pale road/wall band across the sky.

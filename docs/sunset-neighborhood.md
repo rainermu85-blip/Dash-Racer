@@ -12,12 +12,12 @@ bleiben fest mit derselben zwischengespeicherten Landschaft verbunden.
 | 30–120 | SUNSET PLAZA: offene Einkaufsstraße mit Schaufenstern, schwarzen Markisen und Messinglaternen |
 | 120–220 | Rosa PINK PALACE mit grün-weißen Markisen, eigener Vorfahrt, Limousine und Portier; anschließend private Villen |
 | 220–400 | Heckengärten, Zypressen, Brunnenhof und SUNSET TENNIS |
-| 400–522 | Drei Partyterrassen mit Liegen, Pool und DJ, dann das große Anwesen vor der Umleitung |
+| 400–522 | Hangvilla mit Pool und Rundturm, Gartentor zwischen Zypressen und großes Anwesen vor der Umleitung |
 | 522–765 | Bestehende schmale Umleitung mit hohen Grundstücksmauern |
 | 765–960 | Blick über die Hänge zur Stadt, Paar am Geländer mit geparktem Cabrio und kleine Sonnenuhr am Gehweg |
 | Ab 960 | Moderne Villen, Filmset, Agaven und Pergola mit Gartenskulptur |
 
-Die elf größeren Blickfänge liegen bei 135, 225, 345, 424, 435, 446, 490,
+Die neun größeren Blickfänge liegen bei 135, 225, 345, 435, 490,
 865, 930, 1000 und 1060. Dazu kommen sechs Ladenensembles bei 48, 60, 72,
 84, 96 und 108. Ihre Straßenseite ist auf die Sicht in der jeweiligen Kurve
 abgestimmt. Die Brunnenanlage steht vor der Baustelle und wird nicht vom
@@ -40,13 +40,21 @@ Canvas-Bildern vor der Fahrt vorbereitet.
 
 ## Bodenkontakt
 
-Jedes Grundstück besitzt eine feste Höhenebene über seinem gesamten
+Die gewöhnlichen Villengrundstücke besitzen eine feste Höhenebene über ihrem
 Höhenprofil. Eine flache Plattform trägt Gebäude, Garten und Zufahrt;
 Stützmauern reichen bis unter das tatsächliche Gelände an beiden Kanten.
 Die Flächen werden abschnittsweise mit der Straße projiziert und in ihrer
 Tiefenreihenfolge gezeichnet. Der gezeichnete Hausfuß verwendet dieselbe
 Weltebene wie die Plattform. Bepflanzung und Wagen innerhalb des Grundstücks
 stehen ebenfalls auf dieser Ebene.
+
+Die Villa bei 435 erstreckt sich über die Segmente 414 bis 453. Hier folgt
+die Vorderkante des Gartens dem Gehweg. Nur das Becken und sein Hof liegen
+waagerecht. Die Seitenflügel, Säulen, Dachflächen und der Turm werden aus
+räumlichen Eckpunkten projiziert. Der zweite Fluchtpunkt gibt dem Haus
+Tiefe. Beim Einlenken sieht man zwischen den Säulen andere Teile der
+zurückgesetzten Türen. Die Baumstämme und Kronen verwenden vorbereitete
+Grafiken, jeder Baum hat einen eigenen Standort im Garten.
 
 Die Hausgrafik enthält nur das Gebäude samt durchgehendem Sockel. Früher
 abgeschnittene Gartenstücke und halbe Sträucher sind entfernt. Pools und
@@ -63,8 +71,8 @@ diesen Umbau unverändert.
 
 `node scripts/assess-game.cjs hills-neighborhood` prüft die Tragflächen über
 dem ganzen Hangprofil, Grundstücksabstände, die tatsächliche Deckung von
-gezeichnetem Hausfuß und Plattform sowie die Sichtbarkeit aller siebzehn
-Blickfänge einschließlich der Ladenfronten. Die Testfahrt umfasst eine Runde
+gezeichnetem Hausfuß und Plattform sowie die Sichtbarkeit der Blickfänge
+einschließlich der Ladenfronten. Die Testfahrt umfasst eine Runde
 mit echten Physikschritten und Lenkeingaben.
 
 `hills-stability` und `detour` prüfen zusätzlich die frühere Fahrzeugunruhe,

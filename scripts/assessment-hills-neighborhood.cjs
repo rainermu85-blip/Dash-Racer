@@ -36,6 +36,36 @@ module.exports=async function assessHillsNeighborhood(browser,baseUrl,output){
    record('rendered-buildings-meet-their-projected-terraces',residual.length>=8&&residual.every(r=>r<1e-5),{samples:residual.length,maxError:Math.max(...residual)});
    record('pools-are-present-on-separate-front-terraces',lots.filter(l=>l.pool).length>=10,{pools:lots.filter(l=>l.pool).length});
    record('sunset-has-distinct-neighborhood-sections',new Set(scenes.map(s=>s.estateLot.district)).size>=5&&scenes.some(s=>s.kind==='hills_fountain')&&scenes.some(s=>s.kind==='hills_pergola')&&scenes.some(s=>s.kind==='tennis'),{districts:[...new Set(scenes.map(s=>s.estateLot.district))]});
+   // The villa is one projected building. A test of a sprite's bounding
+   // rectangle cannot detect three frontal panels sliding across a bend.
+   const villa=lots.find(l=>l.kind==='hills_villa');
+   const continuous=villa&&segments.slice(414,454).every(seg=>seg.hillsLots?.includes(villa));
+   record('one-villa-follows-the-outside-bend',continuous&&!scenes.some(s=>['hills_cabana','pool_party','hills_dance'].includes(s.kind)),{plot:villa?.id});
+   const projection=hillsVillaProjection,views=[];
+   let maxEdgeError=0,projections=0,panels=0;
+   drawPolishScene=s=>{if(s.kind==='hills_villa')panels++;art(s);};
+   hillsVillaProjection=(...args)=>{
+    const view=projection(...args),{point,verge}=view;
+    projections++;
+    for(let i=414;i<454;i++){
+     if(i<player.z/SEGMENT_LENGTH+1)continue;
+     const [x,y]=point(i,0,verge(i)),s=segments[i];
+     maxEdgeError=Math.max(maxEdgeError,Math.hypot(x-s.proj_rx1-1.5*s.proj_w1,y-s.proj_y1));
+    }
+    const near=point(434,.74,12),far=point(434,4.55,12);
+    views.push({x:near[0],depth:near[1]-far[1],offset:(far[0]-near[0])/near[2]});
+    return view;
+   };
+   try{
+    for(const lane of[-.78,0,.78])for(const i of[401,410,417]){
+     player.z=(i+.3)*SEGMENT_LENGTH;player.x=lane;player.pitch=segments[i].hillDelta;
+     curveCamera.look=0;for(let j=0;j<60;j++)updateCurveCamera(1/60);
+     render(1000);
+    }
+   }finally{hillsVillaProjection=projection;drawPolishScene=art;}
+   record('villa-wall-meets-sidewalk-from-either-lane',maxEdgeError<1e-5&&projections===9&&panels===0,{maxEdgeError,projections,panels});
+   const lines=[0,3,6].map(j=>views.slice(j,j+3));
+   record('pool-shows-depth-and-changing-perspective',lines.every(v=>v.length===3&&v[1].depth>12&&v[1].x>0&&v[1].x<W&&v[0].offset-v[2].offset>.24),views);
    const shop=drawHillsShopLotSlice,texture=drawHillsShopTexture;
    let activeShop=null,fronts=[],strips=0,nonFinite=0,mirrored=0,maxFootError=0,frameEnds=new Map(),maxJoinError=0;
    drawHillsShopLotSlice=(road,lot)=>{
@@ -66,7 +96,7 @@ module.exports=async function assessHillsNeighborhood(browser,baseUrl,output){
    return checks;
   });
   // The prominent scenes must have a useful view before the driver passes.
-  for(const [index,ahead,height]of[[48,24,215],[60,24,215],[72,24,215],[84,24,215],[96,24,215],[108,24,215],[135,40,315],[225,28,130],[345,26,185],[424,24,237],[435,20,180],[446,26,252],[490,28,475],[865,22,80],[930,34,145],[1000,28,150],[1060,36,275]]){
+  for(const [index,ahead,height]of[[48,24,215],[60,24,215],[72,24,215],[84,24,215],[96,24,215],[108,24,215],[135,40,315],[225,28,130],[345,26,185],[490,28,475],[865,22,80],[930,34,145],[1000,28,150],[1060,36,275]]){
    const view=await page.evaluate(({index,ahead,height})=>{
     const i=index-ahead;player.z=(i+.3)*150;player.x=hillsDetourCenter(i);player.speed=4320;player.pitch=0;for(let j=0;j<20;j++)player.pitch+=segments[(i+j)%1200].hillDelta/20;curveCamera.look=0;for(let j=0;j<60;j++)updateCurveCamera(1/60);
     for(const id of['introScreen','overlay','cntNum'])document.getElementById(id).style.display='none';

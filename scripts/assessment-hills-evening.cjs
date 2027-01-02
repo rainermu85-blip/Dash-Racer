@@ -11,7 +11,7 @@ module.exports=async function assessHillsEvening(browser,baseUrl,output){
    const checks=[],shots=[],record=(name,pass,actual)=>checks.push({name,pass,actual});
    const position=(index,lap)=>{player.z=(index+.3)*SEGMENT_LENGTH;player.lap=lap;player.x=hillsDetourCenter(index);player.pitch=0;for(let j=0;j<20;j++)player.pitch+=segments[(index+j)%1200].hillDelta/20;curveCamera.look=0;for(let j=0;j<60;j++)updateCurveCamera(1/60);};
    const scenes=segments.flatMap(s=>(s.polishScenes||[]).map(p=>({index:s.index,...p})));
-   record('landmarks-replace-existing-properties',scenes.some(s=>s.index===435&&s.kind==='pool_party')&&scenes.some(s=>s.index===930&&s.kind==='hills_sundial')&&scenes.some(s=>s.index===1060&&s.kind==='film_set'),{landmarks:scenes.filter(s=>['pool_party','hills_sundial','film_set'].includes(s.kind)).map(s=>[s.index,s.kind])});
+   record('landmarks-replace-existing-properties',scenes.some(s=>s.index===435&&s.kind==='hills_villa')&&scenes.some(s=>s.index===930&&s.kind==='hills_sundial')&&scenes.some(s=>s.index===1060&&s.kind==='film_set'),{landmarks:scenes.filter(s=>['hills_villa','hills_sundial','film_set'].includes(s.kind)).map(s=>[s.index,s.kind])});
    record('valley-view-keeps-an-open-foreground',!scenes.some(s=>s.index>=790&&s.index<=905&&s.x<0&&s.kind==='hills_estate'),{});
    let sunY;const paint=drawHillsStaticImage;
    drawHillsStaticImage=(img,...args)=>{if(img===sunCanvas)sunY=args[1]+sunCanvas.height/2;paint(img,...args);};
@@ -52,12 +52,39 @@ module.exports=async function assessHillsEvening(browser,baseUrl,output){
    record('downtown-visible-over-the-ridge',pixels>1200,{pixels});
    const edge=city.getContext('2d').getImageData(0,HILLS_CITY_HEIGHT-1,city.width,2).data;
    record('city-textures-have-a-transparent-gap',!edge.some((v,i)=>i%4===3&&v>0),{});
-   for(const lap of[1,3])for(const [name,index]of[['wedding',95],['cabana',400],['party',410],['dj',420],['sundial',896],['film-set',1024]]){
+   for(const lap of[1,3])for(const [name,index]of[['wedding',95],['villa-wing',398],['courtyard',410],['tower',417],['villa-gate',429],['sundial',896],['film-set',1024]]){
     position(index,lap);chapterTime=3400;render(3400);shots.push({name:`${name}-lap-${lap}`,image:C.toDataURL()});
    }
-   // Render each animated scene in isolation: all changed pixels must stay in
-   // its local area. In particular, the set light cannot reach the street.
-   for(const [kind,bounds]of[['film_set',[-178,-204,177,-58]],['pool_party',[-132,-120,150,-19]],['hills_dance',[-115,-90,120,-28]]]){
+   // Exercise the real villa pass in isolation. Inspect visible pixels, not
+   // nominal image bounds, and check both lanes with a moving pool and guests.
+   const villa=drawHillsVilla;
+   for(const [index,lane]of[[400,-.78],[410,0],[417,.78]]){
+    position(index,3);player.x=lane;
+    let args;
+    drawHillsVilla=(...a)=>{args=a;villa(...a);};
+    try{render(3400);}finally{drawHillsVilla=villa;}
+    const sample=t=>{
+     chapterTime=t;ctx.clearRect(0,0,W,H);villa(...args);
+     return ctx.getImageData(0,0,W,H).data;
+    };
+    const a=sample(0),b=sample(2300);
+    let area=0,changed=0,onRoad=0;
+    for(let i=3;i<a.length;i+=4){
+     if(a[i-3]+a[i-2]+a[i-1]>60)area++;
+     if(Math.abs(a[i-3]-b[i-3])+Math.abs(a[i-2]-b[i-2])+Math.abs(a[i-1]-b[i-1])>35)changed++;
+    }
+    for(let i=index+2;i<454;i++){
+     const s=segments[i],y=Math.round(s.proj_y1);
+     if(y<0||y>=H)continue;
+     for(let x=Math.max(0,Math.ceil(s.proj_rx1-s.proj_w1*.94));x<Math.min(W,s.proj_rx1+s.proj_w1*.94);x++){
+      const k=(y*W+x)*4;
+      if(a[k]+a[k+1]+a[k+2]>60)onRoad++;
+     }
+    }
+    record('villa-visible-and-clear-of-road-'+index,area>12000&&onRoad===0&&(index!==410||changed>60),{lane,area,changed,onRoad});
+   }
+   // The film set light remains within the building.
+   for(const [kind,bounds]of[['film_set',[-178,-204,177,-58]]]){
     const sample=t=>{ctx.clearRect(0,0,W,H);ctx.save();ctx.translate(W/2,H*.65);ctx.scale(.65,.65);drawHillsLifeScene(kind,t);ctx.restore();return ctx.getImageData(0,0,W,H).data;};
     hillsEvening=getHillsEvening(.85);const a=sample(0),b=sample(2900);let changed=0,outside=0;
     for(let y=0;y<H;y++)for(let x=0;x<W;x++){
