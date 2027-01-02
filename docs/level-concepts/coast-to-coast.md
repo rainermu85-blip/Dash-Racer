@@ -36,13 +36,26 @@ durchfahren. Die letzte Ladung lässt sich bis zur Zielgeraden aufsparen.
 | Great Plains | Ein gelbes Agrarflugzeug über den Feldern. Die Pfeile an der Main Street kündigen den Getreidelaster an. |
 | Rocky Mountains | Ein gestaffelter Anstieg mit Schneegalerie, roten Seilbahngondeln, einem Felsbogen und einer Links-rechts-Kombination hinter der Kuppe. |
 | Grand Canyon | Die Fahrt folgt der Felswand am Colorado. Nach der letzten Kuppe stehen sich das Schild der Route 66 und das Starlite Motel gegenüber. |
-| Las Vegas | Die Straße führt unter dem Leuchtdach hindurch und am Springbrunnen vorbei. Der Tunnel hinter den letzten beiden Kurven gibt den Blick auf den Pazifik frei. |
+| Las Vegas | Die erste Kurve führt am Moon Palace mit seinen geschwungenen Dächern und am Riesenrad vorbei. Hinter dem Leuchtdach sieht man die Kuppeln des Oasis Club durch die Fontänen. Die roten Würfel von Lucky 7 stehen in der Kurve hinter der Sperre. Der Tunnel gibt den Blick auf den Pazifik frei. |
 | Kalifornien | Zwischen den Palmen geht es bergab zur Küste. Die letzte Linkskurve endet auf dem Holzpier. Der beleuchtete Zielbogen steht genau über der Ziellinie neben dem Riesenrad. |
+
+## Orientierung bei Renntempo
+
+Über den letzten Feldern steigen die Rockies aus dem Horizont auf. Beim
+Wechsel zum Canyon sinken die hohen Gipfel hinter die neue Landschaft.
+`drawCoastBackdrop` verschiebt die beiden Panoramen abhängig von der
+zurückgelegten Strecke. Die Kamera behält dabei ihre Höhe.
+
+Die 18 Gebäude am Strip haben jeweils eine feste Adresse, einen eigenen
+Umriss und einen eigenen Namen. Bei der Anfahrt zählt zuerst der Umriss.
+Prüfe bei einer Änderung auch die Außenkurve im Hochformat. Schon wenige
+Segmente Versatz können ein Gebäude hinter dem nächsten Schild verstecken.
 
 ## Prüfen
 
 Der Browsertest `node scripts/assess-game.cjs coast-to-coast` prüft auf
-Handy- und Desktopgröße die Sicht auf die Boote, die freie Fahrbahn und
-jede Pylonengasse. Er fährt jeweils außen vorbei, durch den Blitz und mit
+Handy- und Desktopgröße die Beschriftungen und Hotelumrisse, die Sicht
+auf die Boote, die freie Fahrbahn und jede Pylonengasse.
+Er fährt jeweils außen vorbei, durch den Blitz und mit
 aktivem Turbo durch den Blitz. Die Konfiguration steht in
 [assessment.md](../assessment.md).

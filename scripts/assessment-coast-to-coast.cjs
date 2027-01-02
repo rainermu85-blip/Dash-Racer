@@ -1,4 +1,5 @@
-// Compare the rendered road with and without scenery, then drive the closures.
+// Check the places drivers see, compare the rendered road with and without
+// scenery, then drive the closures.
 module.exports = async function runCoastToCoast(browser, baseUrl) {
   const results = [];
   for (const viewport of [{width:390,height:844}, {width:1280,height:800}]) {
@@ -11,6 +12,61 @@ module.exports = async function runCoastToCoast(browser, baseUrl) {
         requestAnimationFrame = () => 0;
       });
       await page.goto(baseUrl);
+      const venues = await page.evaluate(() => {
+        // Inspect what was actually painted, including duplicate names under
+        // different cache keys. Road warnings and place names may repeat.
+        const signs = new WeakMap();
+        const pen = CanvasRenderingContext2D.prototype, drawText = pen.fillText;
+        try {
+          pen.fillText = function (text, ...args) {
+            if (text.length > 1) signs.set(this.canvas, [...(signs.get(this.canvas) || []), text]);
+            return drawText.call(this, text, ...args);
+          };
+          coastScenery.clear();
+          selectLevel(9);
+          startRace();
+        } finally {
+          pen.fillText = drawText;
+        }
+        const places = new Set(['cityBlock','warehouse','dock','store','garage','diner','farmStand',
+          'lodge','lookout','casino','neonMarquee','stripMarquee','coastHouse','coastMarket','beachShack','lifeguard']);
+        const images = new Map(), names = new Map(), roofs = new Map(), duplicates = [], missing = [];
+        const record = (table,key,index,what) => {
+          if (table.has(key)) duplicates.push({what,first:table.get(key),index});
+          else table.set(key,index);
+        };
+        for (const [index,segment] of segments.entries()) {
+          for (const {kind,variant} of segment.coastItems || []) {
+            if (!places.has(kind)) continue;
+            const {image} = getCoastScenery(kind,variant);
+            record(images,image,index,kind);
+            const label = (signs.get(image) || []).join(' ');
+            if (label) record(names,label,index,label);
+            if (kind !== 'casino') continue;
+            if (!label) missing.push(index);
+            // Sample the top of the opaque building, ignoring colour, text and
+            // scale. A recoloured hotel with a fresh name is still a copy.
+            const {width:w,height:h} = image;
+            const data = image.getContext('2d').getImageData(0,0,w,h).data;
+            const heights = [];
+            for (let x=4; x<w; x+=9) {
+              let y=0;
+              while (y<h && data[(y*w+x)*4+3]<180) y++;
+              heights.push(h-y);
+            }
+            const tallest = Math.max(...heights);
+            if (!tallest) missing.push(index);
+            const profile = heights.map(v=>Math.round(v*12/tallest)).join(',');
+            record(roofs,profile,index,'casino silhouette');
+          }
+        }
+        return {places:images.size,signs:names.size,casinoProfiles:roofs.size,duplicates,missing};
+      });
+      results.push({
+        name:'coast-to-coast-distinct-venues-'+viewport.width,
+        pass:!errors.length && venues.casinoProfiles>=10 && !venues.duplicates.length && !venues.missing.length,
+        actual:venues,errors
+      });
       const frames = await page.evaluate(() => {
         selectLevel(9);
         startRace();
@@ -31,7 +87,9 @@ module.exports = async function runCoastToCoast(browser, baseUrl) {
         const checks = [];
         try {
           for (const [index, subject] of [[548,'towboat'],[579,'towboat'],[668,'towboat'],[695,'towboat'],
-              [51,'land'],[197,'land'],[949,'land'],[1724,'land'],[1748,'land'],[2020,'land'],[2234,'land'],[2516,'land'],[2937,'land'],[2967,'land'],[3216,'land'],[3252,'land'],[3452,'land'],[3780,'land'],[3821,'land'],
+              [51,'land'],[197,'land'],[949,'land'],[1724,'land'],[1748,'land'],[2020,'land'],[2234,'land'],[2516,'land'],
+              [2775,'land'],[2804,'land'],[2835,'land'],[2884,'land'],[2937,'land'],[2967,'land'],[3015,'land'],[3080,'land'],[3140,'land'],
+              [3216,'land'],[3252,'land'],[3452,'land'],[3780,'land'],[3821,'land'],
               [3490,'sailboat'],[3497,'sailboat'],[3703,'sailboat'],[3717,'sailboat'],[3726,'sailboat']]) {
             player.z = (index + .35) * SEGMENT_LENGTH;
             player.x = 0;
